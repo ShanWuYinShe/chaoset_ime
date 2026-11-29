@@ -1826,7 +1826,7 @@ impl Session {
                     }
                     ';' if self.dp_pending.is_none() => {
                         // 没有暂存首键时 ';' 只能是标点：走完整 punct 语义（含
-                        // 半角、同键循环与「组词中先上屏首选」），上屏文本放进
+                        // 半角与「组词中先上屏首选」），上屏文本放进
                         // committed。不处理同一 text 中 ';' 之后的字符：punct 已
                         // 结束本轮组词，壳按单键转发。
                         let out = self.punct(";", half_width)?;
@@ -1885,7 +1885,6 @@ impl Session {
         self.dp_pending = None;
         self.dp_lens.clear();
         self.page = 0;
-        self.punct_state.reset();
         if self.shuangpin_decoder.is_some() {
             // 双拼退格按「按键事件」整段回滚：重建后没有按键栈，回滚粒度取
             // 首选切分的各音节长度（与逐键解码时的 dp_lens 同构）。
@@ -1924,7 +1923,7 @@ impl Session {
     }
 
     /// 追加音节后的公共状态（Go afterAppend）：截断超长输入、同步双拼退格栈、
-    /// 回第一页、打断标点循环。
+    /// 回第一页。
     fn after_append(&mut self) {
         const MAX_INPUT_RUNES: usize = 64;
         let chars: Vec<char> = self.input_raw.chars().collect();
@@ -1938,7 +1937,6 @@ impl Session {
             total -= self.dp_lens.remove(0);
         }
         self.page = 0;
-        self.punct_state.reset();
     }
 
     /// 用于拼音**匹配**的小写视图（对齐 Go matchInput）。
@@ -1965,12 +1963,10 @@ impl Session {
                 self.input_raw = chars[..keep].iter().collect();
             }
             self.page = 0;
-            self.punct_state.reset();
             return self.compose();
         }
         self.input_raw.pop();
         self.page = 0;
-        self.punct_state.reset();
         self.compose()
     }
 
@@ -2007,7 +2003,6 @@ impl Session {
             }
         }
         self.page = 0;
-        self.punct_state.reset();
         self.compose()
     }
 
@@ -2152,7 +2147,6 @@ impl Session {
         self.dp_lens.clear();
         self.seq_segs.clear();
         self.page = 0;
-        self.punct_state.reset();
         self.compose();
         Ok(text)
     }
@@ -2295,33 +2289,43 @@ impl Session {
         Ok(word.to_string())
     }
 
-    /// 处理标点输入（组词中先上屏首选词再上屏标点）
+    /// 处理标点输入（组词中先上屏首选词再上屏标点）。
+    ///
+    /// 标点意味着本轮组词结束，无论有没有候选都要把用户已经敲进来的东西交代
+    /// 清楚：有候选先上屏首选；**没有候选**（残缺拼音、`v` 这类非法音节）把原
+    /// 始输入串原样上屏——旧实现直接清空输入串，打 `v` 再按 `,` 只得到「，」，
+    /// 用户打过的字符凭空消失。双拼暂定的半键同样属于「用户看得见的输入」，
+    /// 随标点一起上屏并清掉，否则它会与下一个字母配对成凭空出现的音节
+    /// （`m` + `.` + `a` 会拼出「吗」）。
     pub fn punct(&mut self, key: &str, half_width: bool) -> Result<String, String> {
         let c = key.chars().next().ok_or("标点键为空")?;
         if !crate::punct::is_punct_key(c) {
             return Err(format!("未知标点键 {:?}", key));
         }
 
+        let mut committed = String::new();
         if !self.input_raw.is_empty() {
             if c == '\'' {
                 return Err("组词中的 ' 是音节分隔符，不作为标点提交".to_string());
             }
 
-            let committed = if !self.all_candidates.is_empty() {
-                self.select(0)?
+            if !self.all_candidates.is_empty() {
+                committed = self.select(0)?;
             } else {
-                self.input_raw.clear();
+                committed = std::mem::take(&mut self.input_raw);
                 self.tokens.clear();
                 self.all_candidates.clear();
-                String::new()
-            };
-
-            let punct_str = self.punct_state.process(c, half_width);
-            Ok(format!("{}{}", committed, punct_str))
-        } else {
-            let punct_str = self.punct_state.process(c, half_width);
-            Ok(punct_str)
+                self.seq_segs.clear();
+            }
         }
+        // 结束本轮组词：双拼半键一并上屏并作废，退格栈随之清空。
+        if let Some(pending) = self.dp_pending.take() {
+            committed.push(pending);
+        }
+        self.dp_lens.clear();
+
+        let punct_str = self.punct_state.process(c, half_width);
+        Ok(format!("{}{}", committed, punct_str))
     }
 }
 
@@ -3156,6 +3160,63 @@ mod tests {
         let comp = sess.backspace();
         assert_eq!(comp.input, "ni", "暂存首键的退格只清暂存");
     }
+
+    /// 组词中按标点：先上屏首选，再出中文标点（三端壳只转发按键）。
+    #[test]
+    fn test_punct_commits_top_candidate() {
+        let mut sess = create_test_session();
+        sess.input("nihao", false).unwrap();
+        assert_eq!(sess.punct(",", false).unwrap(), "你好，");
+        assert!(sess.compose().input.is_empty(), "标点后组词应结束");
+    }
+
+    /// 标点键永远出中文标点：旧实现同键连按会在「。⇄.」「，⇄,」间循环，
+    /// 用户在句号后按空格/回车/点鼠标再按句号就会莫名得到英文句号。
+    #[test]
+    fn test_punct_never_cycles_to_ascii() {
+        let mut sess = create_test_session();
+        for _ in 0..4 {
+            assert_eq!(sess.punct(".", false).unwrap(), "。");
+            assert_eq!(sess.punct(",", false).unwrap(), "，");
+        }
+        // 半角是壳显式下发的宽度，不是「连按」推断出来的。
+        assert_eq!(sess.punct(".", true).unwrap(), ".");
+        assert_eq!(sess.punct(".", false).unwrap(), "。");
+    }
+
+    /// 无候选的残缺组词也必须保住用户敲过的字符：打 `v` 再按 `,` 不得只出「，」。
+    #[test]
+    fn test_punct_keeps_raw_input_without_candidates() {
+        let mut sess = create_test_session();
+        let comp = sess.input("v", false).unwrap();
+        assert!(comp.candidates.is_empty(), "测试前提：v 无候选");
+        assert_eq!(sess.punct(",", false).unwrap(), "v，");
+        assert_eq!(sess.compose().input, "", "原始输入已随标点上屏");
+    }
+
+    /// 双拼暂定的半键随标点作废：否则 `m` + `.` + `a` 会拼出凭空出现的「吗」。
+    #[test]
+    fn test_punct_clears_shuangpin_pending() {
+        let mut sess = create_test_session();
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        sess.input("m", false).unwrap();
+        assert_eq!(sess.punct(".", false).unwrap(), "m。");
+        let comp = sess.input("a", false).unwrap();
+        assert!(comp.input.is_empty(), "半键不得与后续按键配对: {:?}", comp);
+        assert_eq!(comp.dp_pending, "a", "a 应作为新的暂存首键");
+    }
+
+    /// 引号配对跨组词仍然有效：`"` + 「你好」 + `"` 必须是「“你好”」。
+    #[test]
+    fn test_punct_quote_pairing_survives_composition() {
+        let mut sess = create_test_session();
+        assert_eq!(sess.punct("\"", false).unwrap(), "“");
+        sess.input("nihao", false).unwrap();
+        assert_eq!(sess.select(0).unwrap(), "你好");
+        assert_eq!(sess.punct("\"", false).unwrap(), "”");
+        assert_eq!(sess.punct("\"", false).unwrap(), "“");
+    }
+
     /// 错拼输入不追加单字兜底（项目硬约束，Go 同口径）：lianxiagn 的候选里
     /// 不得出现只靠 rankSingleBackfill 层才会召回的冷僻同音字。
     #[test]
