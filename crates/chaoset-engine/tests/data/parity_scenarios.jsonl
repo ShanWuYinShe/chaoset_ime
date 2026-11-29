@@ -19,7 +19,7 @@
 {"name":"punct-full","steps":[{"op":"punct","key":","}]}
 {"name":"punct-half","steps":[{"op":"punct","key":",","half":true}]}
 {"name":"punct-compose","steps":[{"op":"input","text":"nihao"},{"op":"punct","key":","}]}
-{"name":"punct-cycle","steps":[{"op":"punct","key":"."},{"op":"punct","key":"."},{"op":"punct","key":"."}]}
+{"name":"punct-repeat-no-ascii","steps":[{"op":"punct","key":"."},{"op":"punct","key":"."},{"op":"punct","key":"."}]}
 {"name":"associate-basic","steps":[{"op":"input","text":"nihao"},{"op":"select","index":0},{"op":"associate","sylls":["ni","hao"]}]}
 {"name":"associate-select","steps":[{"op":"input","text":"nihao"},{"op":"select","index":0},{"op":"associateSelect","word":"现在","sylls":["xian","zai"]}]}
 {"name":"typo-lianxiagn","steps":[{"op":"input","text":"lianxiagn"}]}
