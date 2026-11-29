@@ -28,3 +28,82 @@ enum AssociateSetting {
         enabled = !enabled
     }
 }
+
+// MARK: - 中英状态（作用域与持久化）
+
+// 设置中心写入的中英状态作用域（docs/ui-parity.md「中英状态作用域」）。
+// 读取口径必须与设置中心/daemon 一致：只有 `system`（全局共享，默认）与
+// `process`（每应用独立）两档；旧三档值 `window` 归一化为 process，未知 → system。
+enum ModeScopeSetting {
+    static let key = "ChaosetModeScope"
+
+    enum Scope: String {
+        case system
+        case process
+    }
+
+    static var current: Scope {
+        guard let raw = UserDefaults.standard.string(forKey: key)?.lowercased() else {
+            return .system
+        }
+        switch raw {
+        case "process", "window": return .process
+        default: return .system
+        }
+    }
+}
+
+// 中英状态存储：`system` = 所有应用共享一份状态；`process` = 每个宿主应用各自
+// 记住自己的状态（同一应用多个输入框共用）。状态持久化在 UserDefaults 里，
+// 输入法进程重启后保持；键与设置中心共享（ChaosetModeScope 决定读写哪一份）。
+// 以前 `enMode` 是每个 controller 的实例变量：切应用/换输入框就回中文，
+// 设置中心的「中英状态作用域」完全没生效（2026-11-30 审查）。
+enum ModeState {
+    static let systemKey = "ChaosetEnglishMode"
+    static let processKey = "ChaosetProcessEnglishMode"
+
+    private static func slot(_ bundleId: String?) -> String {
+        bundleId ?? "unknown"
+    }
+
+    static func english(bundleId: String?) -> Bool {
+        switch ModeScopeSetting.current {
+        case .system:
+            return UserDefaults.standard.bool(forKey: systemKey)
+        case .process:
+            let map = UserDefaults.standard.dictionary(forKey: processKey) ?? [:]
+            return (map[slot(bundleId)] as? Bool) ?? false
+        }
+    }
+
+    static func setEnglish(_ value: Bool, bundleId: String?) {
+        switch ModeScopeSetting.current {
+        case .system:
+            UserDefaults.standard.set(value, forKey: systemKey)
+        case .process:
+            var map = UserDefaults.standard.dictionary(forKey: processKey) ?? [:]
+            map[slot(bundleId)] = value
+            UserDefaults.standard.set(map, forKey: processKey)
+        }
+    }
+
+    /// 翻转并返回新状态（Shift 空按的唯一入口）。
+    static func toggle(bundleId: String?) -> Bool {
+        let next = !english(bundleId: bundleId)
+        setEnglish(next, bundleId: bundleId)
+        return next
+    }
+}
+
+// MARK: - 全/半角标点（壳本地持久化）
+
+// 全/半角标点开关由壳本地持有并随 punct 请求下发；状态持久化到 UserDefaults，
+// 切应用/重启输入法不再回全角（2026-11-30 体验审查）。候选窗 toast 用同一值。
+enum PunctWidthSetting {
+    static let key = "ChaosetHalfWidthPunct"
+
+    static var halfWidth: Bool {
+        get { UserDefaults.standard.bool(forKey: key) }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+}

@@ -123,6 +123,7 @@ IbusEngineState::IbusEngineState(EngineOptions options, IBusEngine* engine)
           assocFlagSet_(gOptions.associateFlagSet),
           dpScheme_(knownDpScheme(gOptions.shuangpin) ? gOptions.shuangpin : std::string()) {
         wake_->state.store(this);
+        gEngineState = this;
         UserConfig cfg;
         if (readUserConfig(configPath_, &cfg)) {
             if (!assocFlagSet_) assocOn_ = cfg.associate;
@@ -130,6 +131,7 @@ IbusEngineState::IbusEngineState(EngineOptions options, IBusEngine* engine)
     }
 
 IbusEngineState::~IbusEngineState() {
+        if (gEngineState == this) gEngineState = nullptr;
         stopLostTimer();
         if (toastId_ != 0) {
             g_source_remove(toastId_);
@@ -352,17 +354,24 @@ bool IbusEngineState::processKeyEvent(guint keyval, guint keycode, guint state) 
             commit(raw);
             return true;
         }
-        if (isArrowKey(keyval) && isComposing() && !isLoadingCandidates() && !last_.candidates.empty()) {
-            if (keyval == kKeysymUp || keyval == kKeysymDown) {
-                flipPage(keyval == kKeysymDown);
-            } else {
-                moveLookup(keyval == kKeysymRight ? 1 : -1);
+        // 方向键：组词中的方向键属于输入法。结果还在飞（loading）时消费并等待，
+        // 绝不放行给宿主移动光标；有真实候选时按既有语义翻页/移动预选。
+        // 2026-11-30 三端对齐（此前 loading 时放行，会把组词收尾并丢拼音）。
+        if (isArrowKey(keyval) && isComposing()) {
+            if (isLoadingCandidates() || !pendingOps_.empty()) return true;
+            if (!last_.candidates.empty()) {
+                if (keyval == kKeysymUp || keyval == kKeysymDown) {
+                    flipPage(keyval == kKeysymDown);
+                } else {
+                    moveLookup(keyval == kKeysymRight ? 1 : -1);
+                }
+                return true;
             }
-            return true;
         }
         if (keyval == kKeysymPageUp || keyval == kKeysymPageDown) {
-            if (!isComposing() || isLoadingCandidates()) return false;
-            if (last_.candidates.empty() && pendingOps_.empty()) {
+            if (!isComposing()) return false;
+            if (isLoadingCandidates() || !pendingOps_.empty()) return true;
+            if (last_.candidates.empty()) {
                 flushConfirmedAndReset();
                 return false;
             }
@@ -370,7 +379,8 @@ bool IbusEngineState::processKeyEvent(guint keyval, guint keycode, guint state) 
             return true;
         }
         if (keyval == '-' || keyval == '=' || keyval == '[' || keyval == ']') {
-            if (isComposing() && !isLoadingCandidates() && !last_.candidates.empty()) {
+            if (isComposing() && (isLoadingCandidates() || !pendingOps_.empty())) return true;
+            if (isComposing() && !last_.candidates.empty()) {
                 submitPage(keyval == '=' || keyval == ']');
                 return true;
             }
@@ -836,6 +846,9 @@ static void parse_options(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     parse_options(argc, argv);
+    // 设置中心在杀掉 daemon 之前先发 SIGHUP：引擎内存配置与「下次拉起 daemon」
+    // 的参数都必须用新值（2026-11-30 用户反馈：Linux 改模糊音/双拼不生效）。
+    installSettingsReload();
     logLine("配置生效：模糊音=" + std::string(gOptions.fuzzy ? "true" : "false") +
             " 繁体=" + std::string(gOptions.traditional ? "true" : "false") +
             " 双拼=\"" + gOptions.shuangpin + "\" 联想=" +

@@ -1,5 +1,6 @@
 pub mod bridge;
 pub mod events;
+pub mod events_settings;
 pub mod open_url;
 
 slint::include_modules!();

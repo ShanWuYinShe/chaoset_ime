@@ -399,16 +399,16 @@ func checkCandidateMouseUpSemantics(fsys fs.FS, problems *[]string) {
 				*problems = append(*problems, fmt.Sprintf(
 					"%s：%s 的 mouseUp 未在空白区点击时 onDismiss?()", group, macPanel))
 			}
-			// 视图声明 onDismiss 不等于控制器接线：Controller.show 必须把回调
-			// 接到 hide()，hide() 时清空，避免面板/闭包残留。
-			for _, needle := range []string{
-				"v.onDismiss = { CandidatePanelController.hide() }",
-				"view?.onDismiss = nil",
-			} {
-				if !strings.Contains(text, needle) {
-					*problems = append(*problems, fmt.Sprintf(
-						"%s：%s 的 CandidatePanelController 未接线或未清理 %s", group, macPanel, needle))
-				}
+			// 视图声明 onDismiss 不等于控制器接线：普通展示（show）与 loading
+			// 占位（showLoading）都必须接到 hide()（2026-11-30：loading 点击不再
+			// 静默吞掉），hide() 时清空，避免面板/闭包残留。
+			if n := strings.Count(text, "v.onDismiss = { CandidatePanelController.hide() }"); n < 2 {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 onDismiss 接线只有 %d 处（show 与 showLoading 都要接）", group, macPanel, n))
+			}
+			if !strings.Contains(text, "view?.onDismiss = nil") {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 CandidatePanelController.hide() 未清理 onDismiss", group, macPanel))
 			}
 		}
 	}
@@ -670,8 +670,10 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, group, winShell,
 		"kVkLeft", "kVkUp", "kVkRight", "kVkDown",
 		"bool ChaosetTIP::isArrowKey(WPARAM vk)",
-		"isArrowKey(vk) && hasCandidates()",
-		"isArrowKey(vk) && isComposing() && hasCandidates()",
+		// 2026-11-30：loading 时也要消费等待（放行会让宿主移动光标并收尾组词），
+		// 无候选的残缺组词仍放行；可见性守卫仍必须存在。
+		"isArrowKey(vk) && isComposing()",
+		"hasCandidates() && candidateWnd_.itemCount() > 0",
 		"moveCompositionSelection(", "moveAssociateSelection(",
 		"flipCompositionPage(", "flipAssociatePage(",
 		"flipCompositionPage(vk == kVkDown, pic)",
@@ -705,9 +707,12 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 		// hasCandidates()（只有联想分支可以只看 assoc_.candidates 非空）。
 		if body, _, ok := cppFunctionBody(text, "bool ChaosetTIP::wouldHandle(WPARAM vk) const"); ok {
 			code := stripCppComments(body)
-			if !strings.Contains(code, "isArrowKey(vk) && hasCandidates()") {
+			// 2026-11-30：组词中 loading 时也消费（等待结果）；无候选且不在 loading
+			// 时仍放行。消费条件必须同时保留 isComposing 与可见性守卫。
+			if !strings.Contains(code, "isArrowKey(vk) && isComposing()") ||
+				!strings.Contains(code, "hasCandidates() && candidateWnd_.itemCount() > 0") {
 				*problems = append(*problems, fmt.Sprintf(
-					"%s：%s 的 wouldHandle 未把方向键消费限制在 hasCandidates()（无候选时必须放行宿主）",
+					"%s：%s 的 wouldHandle 方向键消费条件必须限定在组词态且保留候选可见性守卫（无候选时放行宿主）",
 					group, winShell))
 			}
 		}
@@ -736,7 +741,10 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 		"static var selectedIndex", "static func moveSelection",
 		"CandidatePanelController.moveSelection(", "CandidatePanelController.setSelectedIndex(",
 		"frame.index == selectedIndex",
-		"isComposing, hasCandidates",
+		// 2026-11-30：结果在飞（loading）时组词中的方向键必须消费等待，
+		// 不能再落到 passThrough 把组词收尾、剩余拼音丢掉。
+		"if isComposing, let dir = Self.arrowDirection(event.keyCode)",
+		"hasCandidates, CandidatePanelController.itemCount > 0",
 		"case 126: return .prevPage", "case 125: return .nextPage",
 		"case 123: return .prevItem", "case 124: return .nextItem",
 	)

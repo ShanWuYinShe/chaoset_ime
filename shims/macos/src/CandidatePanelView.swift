@@ -510,8 +510,10 @@ final class CandidatePanelView: NSView {
               hitAreas.contains(where: { $0.index == index && $0.rect.contains(point) })
         else {
             // 按在候选/齿轮/翻页上但抬起时已移出：不执行动作即可；
-            // 若按下本就在空白区，则收起候选窗，避免静默吞掉这次点击（loading 期间保持显示）。
-            if !isLoading, wasIndex == nil, !wasSettings { onDismiss?() }
+            // 若按下本就在空白区，则收起候选窗，避免静默吞掉这次点击。
+            // loading 占位（isLoading=true）同样收起：占位不是可点击内容，
+            // 把点击吞掉会让用户觉得输入法卡死（2026-11-30 体验审查）。
+            if wasIndex == nil, !wasSettings { onDismiss?() }
             return
         }
         switch index {

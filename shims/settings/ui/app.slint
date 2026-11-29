@@ -19,6 +19,8 @@ export component MainWindow inherits Window {
     in-out property <string> mode_scope: "system"; // system | process
     in-out property <string> current_theme: "system"; // system | light | dark
     in-out property <string> user_stats_text: "正在读取统计信息...";
+    // 设置读写失败提示：读失败不得用默认值冒充，写失败不得假装成功（2026-11-30）。
+    in-out property <string> status_text: "";
     in-out property <string> version_text: "Chaoset 版本";
 
     // 回调事件（由 Rust 宿主监听执行）
@@ -478,6 +480,14 @@ export component MainWindow inherits Window {
                             horizontal-alignment: center;
                         }
                     }
+                }
+
+                // 设置读写失败提示（读写失败都要让用户看见，2026-11-30）。
+                if root.status_text != "" : Text {
+                    text: root.status_text;
+                    font-size: 11px;
+                    color: Theme.danger;
+                    wrap: word-wrap;
                 }
             }
         }

@@ -142,6 +142,9 @@ var shimModuleBudgets = []shimModuleBudget{
 	// Linux 原生引擎（shims/linux/engine/）：此前不在模块地图与预算内，是
 	// 「大文件回潮」的盲区；docs/architecture.md §3.4 同步登记。
 	{"shims/linux/engine/main.cpp", 900},
+	// 设置中心改配置后的 SIGHUP 热重载（2026-11-30）：常驻引擎的内存配置与
+	// 下次拉起 daemon 的参数都来自这里，独立模块避免 main.cpp 继续膨胀。
+	{"shims/linux/engine/settings_reload.cpp", 150},
 	// Linux 异步引擎管线（issue #149 三端统一）：按键只入队 + 乐观渲染，
 	// 引擎 I/O 在每实例线程；声明/管线与 daemon 传输分文件（职责见模块地图）。
 	{"shims/linux/engine/engine_state.hpp", 300},
@@ -158,6 +161,9 @@ var shimModuleBudgets = []shimModuleBudget{
 	{"shims/settings/src/bridge.rs", 300},
 	{"shims/settings/src/open_url.rs", 60},
 	{"shims/settings/src/events.rs", 150},
+	// 设置项事件绑定与失败提示（2026-11-30）：写失败必须回退 UI 并提示，
+	// 从 events.rs 抽出，保持两个文件都在防屎山预算内。
+	{"shims/settings/src/events_settings.rs", 250},
 	{"shims/settings/src/lib.rs", 150},
 	{"shims/settings/src/main.rs", 150},
 }

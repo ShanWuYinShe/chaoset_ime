@@ -504,13 +504,13 @@ func TestCheckCandidateMouseUpSemantics(t *testing.T) {
 
 	// 变异 5：删 macOS 控制器 onDismiss 接线（视图声明仍在，不能算通过）。
 	mutatedMac = strings.Replace(string(macText),
-		"        v.onDismiss = { CandidatePanelController.hide() }\n", "", 1)
+		"        v.onDismiss = { CandidatePanelController.hide() }\n", "", -1)
 	if mutatedMac == string(macText) {
 		t.Fatal("变异 5 未生效：源码里找不到 onDismiss 接线")
 	}
 	problems = nil
 	checkCandidateMouseUpSemantics(fsys(string(winText), mutatedMac), &problems)
-	if joined = strings.Join(problems, "\n"); !strings.Contains(joined, "CandidatePanelController") {
+	if joined = strings.Join(problems, "\n"); !strings.Contains(joined, "onDismiss 接线只有") {
 		t.Fatalf("macOS 控制器 onDismiss 未接线应被捕获，实际：%v", problems)
 	}
 }

@@ -71,6 +71,7 @@ chaoset::Daemon::Options makeDaemonOptions(EngineOptions options);
 std::int64_t monotonicMs();
 void backspaceLocally(chaoset::Comp& comp, std::string& pending, bool shuangpin, bool bySyllable);
 
+
 struct ResultWake;
 void scheduleResultsIdle(const std::shared_ptr<ResultWake>& wake);
 
@@ -87,6 +88,9 @@ public:
     void pageUp();
     void pageDown();
     void candidateClicked(guint index);
+    // 设置中心改完模糊音/双拼后由 SIGHUP 触发：更新内存配置并让进行中的组词
+    // 按新配置重来（旧解释下的组词继续下去只会与 daemon 不一致）。
+    void reloadConfig(const UserConfig& cfg);
 
 private:
     void ensurePump();
@@ -181,6 +185,11 @@ private:
     guint64 toastSeq_ = 0;
     guint lostTimerId_ = 0;
 };
+
+// 当前输入法引擎实例（主循环线程独占，settings_reload.cpp 定义）。
+extern IbusEngineState* gEngineState;
+// 接管 SIGHUP：设置中心改完输入行为配置后让常驻引擎重载（见 settings_reload.cpp）。
+void installSettingsReload();
 
 // 工作线程只置 scheduled 并投一个 idle 源；主循环取结果。state 在析构时置空，
 // 迟到 idle 只会看到 nullptr，绝不访问已销毁对象。

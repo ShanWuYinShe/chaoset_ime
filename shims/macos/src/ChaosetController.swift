@@ -65,10 +65,31 @@ final class ChaosetController: IMKInputController {
     // 切换手势为 Shift **空按**：按下先装填，松开时若期间没有其它按键才切换。
     // 这样即便系统把 Shift 的按下与松开都路由进来也只切一次，Shift+A 之类的
     // 组合也不会误切换（旧实现按下/松开各切一次，净效果为不切换）。
-    var enMode = false
-    /// 全/半角标点开关：壳本地持有（2026-10-29 起），随 punct 请求下发
-    var halfWidth = false
+    // 中英状态按设置中心的作用域读写（system 全应用共享 / process 每应用独立，
+    // 持久化在 UserDefaults，见 CandidateSettings.swift 的 ModeState）。
+    var enMode: Bool {
+        get { ModeState.english(bundleId: currentBundleId) }
+        set { ModeState.setEnglish(newValue, bundleId: currentBundleId) }
+    }
+    /// 全/半角标点开关：壳本地持有并持久化（2026-11-30 起），随 punct 请求下发。
+    var halfWidth: Bool {
+        get { PunctWidthSetting.halfWidth }
+        set { PunctWidthSetting.halfWidth = newValue }
+    }
     var shiftArmed = false
+    /// Shift 按下的时刻（`NSEvent.timestamp`，秒）：松开时若按住时间超过阈值，
+    /// 视为组合用途而不是「空按切中英」。IMK 收不到鼠标事件（Shift+点击/滚轮/
+    /// 拖拽），只能靠时长兜底，见 KeyRouter 的说明。
+    var shiftDownAt: TimeInterval = 0
+    /// 当前输入上下文所属宿主应用的 bundle id（process 作用域的状态键）。
+    /// IMKTextInput 不暴露 bundle id，用前台应用推断；取不到时沿用上一次的值。
+    private var cachedBundleId: String?
+    var currentBundleId: String {
+        if let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier {
+            cachedBundleId = id
+        }
+        return cachedBundleId ?? "unknown"
+    }
 
     // MARK: - 事件声明（按键处理主流程见 KeyRouter.swift）
 
@@ -121,6 +142,11 @@ final class ChaosetController: IMKInputController {
     /// 只对「忽略空插入」的客户端多走一步，正常路径行为完全不变。
     func clearMarkedText(_ client: (any IMKTextInput)?) {
         guard let client else { return }
+        // ⓪ 没有标记区就什么都不做。`insertText("")` 在 NSTextView 里等价于
+        //   「用空字符串替换当前选区」：有选区时按一次退格会**多删一个字**
+        //   （2026-11-30 用户反馈）。预编辑收尾只在客户端确实还有 marked 区时
+        //   才有意义，先探测再动手。
+        guard clientMarkedLength(client) > 0 else { return }
         // ① 既有收尾：空插入。多数客户端（含 NSTextView）清掉标记区并结束会话。
         client.insertText("", replacementRange: NSRange(location: NSNotFound, length: 0))
         // ② 仍有标记区 → 该客户端忽略了空插入：用 setMarkedText("") 显式清空内容
@@ -247,7 +273,10 @@ final class ChaosetController: IMKInputController {
         if associatePage >= pageCount { associatePage = pageCount - 1 }
         let start = associatePage * Self.associatePageSize
         let slice = Array(candidates[start..<min(start + Self.associatePageSize, candidates.count)])
-        let items = slice.map { CandidatePanelView.Item(text: $0.text, fromUser: false) }
+        // 联想候选同样要显示学习标记（*）：daemon 的候选条目本来就带 from_user，
+        // 这里曾硬编码 false，导致 macOS 联想窗看不到「这个词我学过」
+        // （2026-11-30 体验审查；Windows 一直显示）。
+        let items = slice.map { CandidatePanelView.Item(text: $0.text, fromUser: $0.fromUser) }
         let screen = Self.screenForCursor(client) ?? NSScreen.main
         CandidatePanelController.onSelect = { [weak self] index in
             // index 是**当前页切片**内的序号（视图按页渲染），查全局列表

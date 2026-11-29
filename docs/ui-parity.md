@@ -193,15 +193,16 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
 | Windows UI 宿主 | — | `chaoset-ui.exe`（**不写登录 Run 项；TIP 首次激活带 --mode 懒启动；托盘可见性事件驱动（无周期定时器/心跳）：TSF 激活状态变化时 TIP 上报带中英值与 pid 的 `active 1`（显示并把该进程设为 owner）或 `active 0`（用户切到其它输入法；300ms 防抖后隐藏，失焦/前台离开/Deactivate 只退场不隐藏，owner 进程退出只清 owner 不隐藏），UI 宿主用 `OpenProcess`+`RegisterWaitForSingleObject` 监听 owner 退出并清理，隐藏保留 300ms 防抖；mode 只更新图标；启动 --mode 不显示**；`Local\ChaosetUi-<SID>` 单例）；托盘 + 设置窗唯一宿主，UI 实现仍在 `ChaosetIME.dll` | — | TSF 会把 TIP 加载进每个宿主进程，进程内自绘托盘会出现多个图标；升级/便携包必须清掉旧版 `ChaosetUi` Run 项 |
 | 关闭联想即时性 | 设置中心写入后，候选窗**下一次显示**时读取并收起联想 | 同左；候选窗自身保留 `Chaoset.AssociateChanged` 处理，齿轮快捷切换等进程内路径仍然即时 | 同左 | 设置中心是独立进程，不再有跨进程通知链（旧原生设置窗时代遗留）；文档口径为「下一次显示生效」 |
 | 学习数据管理 | 统一设置中心：统计/清空（二次确认）/导出，经同目录 `chaosetctl userdict` | 同左 | 同左 | 数据都在 daemon；设置中心不直接读写用户词典文件 |
-| 中英状态作用域 | UserDefaults ChaosetModeScope | HKCU Software\Chaoset\ModeScope | 配置文件 mode_scope | 三端统一两档：`system`（全局共享，默认）/ `process`（每进程独立）；旧三档值读取时归一化（window→process，未知→system），新写入只写 system/process |
+| 中英状态作用域 | UserDefaults ChaosetModeScope | HKCU Software\Chaoset\ModeScope | 配置文件 mode_scope | 三端统一两档：`system`（全局共享，默认）/ `process`（每进程独立）；旧三档值读取时归一化（window→process，未知→system），新写入只写 system/process。macOS 壳按该键读写「全局模式」`ChaosetEnglishMode` 或「每应用模式」`ChaosetProcessEnglishMode[frontmost bundleId]`，Shift 空按即写入对应档，设置中心改档后下一次按键生效 |
+| 输入行为设置生效（模糊音/双拼） | 写 UserDefaults，daemon 启动时读取 | 写注册表，TIP/daemon 读取 | 写 config.json；设置中心先 SIGHUP 常驻引擎重载（含下次拉起 daemon 的参数）再重启 daemon | 引擎常驻且只在启动时读配置：只杀 daemon 会让旧参数把新 daemon 拉起来（2026-11-30 Linux 修复）；macOS/Windows 由 daemon 启动时读平台设置 |
 | 词库导入 | 统一设置中心：选择文件 → `chaosetctl import -o … -backup` → 自动重启 daemon | 同左 | 同左 | 合并/备份/原子替换唯一实现是 Rust `crates/chaoset-tools`（CLI 入口 `chaosetctl import`，macOS app 内副本 `chaoset-import` 是同一 Rust 二进制）；mac 安装器 Setup.app 仍保留导入面板 |
 | 鼠标点选候选 | 候选窗点击（按下记录、抬起上屏） | 同左（onLButtonDown 记录 / onLButtonUp 上屏） | CandidateClicked（ibus 面板决定点击语义） | 与数字键同语义；左键动作统一 mouseup（2026-11-06 用户要求） |
-| 候选窗空白区点击 | 收起候选窗，不静默吞掉点击；命中候选/齿轮/翻页时不收起 | 同左（onLButtonUp 空白区 hide；翻页命中分支 return） | ibus 面板自绘，不可控 | 2026-10-29 鼠标零干扰契约；2026-11-06 改 mouseup 时漏回，现恢复；空白区 hide 必须在所有命中分支之后，翻页后保持候选窗 |
+| 候选窗空白区点击 | 收起候选窗，不静默吞掉点击；命中候选/齿轮/翻页时不收起 | 同左（onLButtonUp 空白区 hide；翻页命中分支 return） | ibus 面板自绘，不可控 | 2026-10-29 鼠标零干扰契约；2026-11-06 改 mouseup 时漏回，现恢复；空白区 hide 必须在所有命中分支之后，翻页后保持候选窗；loading 占位（单条 `...`）期间点空白区同样收起，不静默吞掉 |
 | 滚轮翻页 | 未实现 | 不可行：候选窗不获得焦点，需全局鼠标钩子 | 不适用 | 三端不做，避免干扰游戏鼠标 |
 | 无障碍 | VoiceOver 候选文字/窗口级 | UIA 窗口级 provider | 由 ibus/桌面读屏决定 | Windows 候选子项未实现 |
 | Windows per-monitor DPI | 系统自动 | GetDpiForMonitor 按锚点/窗口 DPI，处理 WM_DPICHANGED | 由桌面环境决定 | 混合 DPI 多屏需真机验收 |
 | 双拼 mspy ; | 支持 | 支持 | 支持 | 引擎下发 shuangpin，壳路由到 input |
-| 学习标记 * | 显示 | 显示 | 不适用 | ibus 无独立装饰层 |
+| 学习标记 * | 显示（组词与联想候选都显示） | 显示 | 不适用 | ibus 无独立装饰层 |
 | 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | 不透明预混合色 + 1pt 描边 + CS_DROPSHADOW；**Win11 申请 DWM 抗锯齿圆角（DWMWCP_ROUND，自带系统阴影，不再套 region）**，Win10 申请失败保持 SetWindowRgn 圆角（region 轮廓有锯齿，属已知旧系统限制） | 候选窗与 Toast 同处理；Win11 圆角观感/阴影是否叠加 CS_DROPSHADOW 需真机验收；Windows 无毛玻璃 |
 | 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
 | 全屏免打扰 | 无 AppKit 对应机制 | D3D 全屏/演示模式抑制候选窗；FullscreenSuppress 注册表可关 | 只抑制显示，不改变按键/组词；无边框全屏不触发 |
@@ -400,6 +401,9 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
 - 交互契约：单实例（`src/single_instance.rs`：Unix 本地 socket / Windows 命名互斥体 +
   `FindWindowW` 前置已有窗口），重复启动只转发页号或前置窗口；导入成功/模糊音/双拼
   修改后自动重启 daemon；清空学习数据先二次确认。
+- 读写失败提示：设置读取失败（`chaosetctl config get` 不可用/输出不可解析）或写入失败时，
+  内容区底部显示红色状态条；写失败同时把控件回退到真实配置，**不得用默认值冒充真实设置、
+  也不得 `let _ =` 假装成功**（2026-11-30 体验审查）。
 - 已知差异：关闭联想后，已显示的候选窗在下一次显示时才收起（「下一次显示」生效；
   设置中心与输入法壳是独立进程，不再有跨进程广播链）。
 - 禁止色：0A84FF / F5EFE6 / FFFCF7 / C9703F / A85427 / E8DCCC / F6E6D9 / D16B29 / 994014
@@ -533,11 +537,11 @@ Backspace/Delete 按音节回退、Shift/Ctrl/Super+Backspace/Delete 全部删�
 | 字母/撇号 | 组词；双拼按两两成对解码。**大写字母同样入组词**：保留原样供回车原样上屏（CommitRaw），拼音匹配走小写口径——用户不必为了输大写英文切到英文模式；三端壳都不得把大写字母放行给宿主（Windows 上 `CapsLock` 只参与字母大小写 `shiftDown != capsOn`，不得混入 `shiftDown()` 影响数字/翻页/标点/`Ctrl+U` 与失步大小写） |
 | 数字 1-9（含小键盘） | 选本页候选（按序号直选，不移动页内预选）；越界收起联想/放行原键 |
 | 空格 | 组词态确认**页内预选项**（默认首选）并渐进上屏；有已确认段时拼接确认段+原始拼音上屏；联想态确认预选联想词 |
-| 方向键 上/下/左/右 | 组词/联想有候选时：**上/下 = 翻页**（上一页/下一页；翻页后预选归零，边界页保持不动且仍消费）；**左/右 = 页内预选移动**（前一项/后一项；页边界保持不动且仍消费）；空格确认预选项；无组词/无候选时放行宿主（绝不消费）；预选在新输入/翻页/选词后归零 |
+| 方向键 上/下/左/右 | 组词/联想有候选时：**上/下 = 翻页**（上一页/下一页；翻页后预选归零，边界页保持不动且仍消费）；**左/右 = 页内预选移动**（前一项/后一项；页边界保持不动且仍消费）；空格确认预选项；无组词/无候选时放行宿主（绝不消费）；**结果在飞（loading `...` 占位）时方向键一律消费等待**，绝不放行给宿主移动光标（三端一致，2026-11-30）；预选在新输入/翻页/选词后归零 |
 | 回车 | 确认段按文本 + 剩余按原始拼音一次上屏 |
 | - = [ ] PageUp/PageDown | 候选/联想翻页；无候选时 [ ] 输出【】；候选窗上/下箭头点击等效翻页（首页只有下箭头、末页只有上箭头、中间页两枚、单页置灰不可点） |
-| Shift 空按 | 切中英；已确认段先落盘；释放事件放行给宿主。记账必须是**幂等**的（Windows 用 `shiftHeld_` 位掩码，Linux 用 `shiftDown` 计数但 focusIn/focusOut 复位），任一端丢 KeyUp 都不得永久失效。**纯事件驱动，不得引入常驻定时器轮询**；宿主的焦点抖动（浏览器在地址栏/页面元素间搬焦点同样触发 `OnSetFocus(FALSE)`）只能**挂起**按住状态、不得直接复位，否则表现为「能打字但 Shift 切不了中英」；丢 KeyUp 时在**下一次按键**上自愈收口。Ctrl/Alt/Win 已按住时的 Shift **不算空按**（组合键里的修饰键；UI 宿主 `Ctrl+Shift+Space` 热键依赖这一点，否则会双翻转并 flush 组词） |
-| Shift+空格 | 组词态切全/半角标点；联想态选词不切 |
+| Shift 空按 | 切中英；已确认段先落盘；释放事件放行给宿主。记账必须是**幂等**的（Windows 用 `shiftHeld_` 位掩码，Linux 用 `shiftDown` 计数但 focusIn/focusOut 复位），任一端丢 KeyUp 都不得永久失效。**纯事件驱动，不得引入常驻定时器轮询**；宿主的焦点抖动（浏览器在地址栏/页面元素间搬焦点同样触发 `OnSetFocus(FALSE)`）只能**挂起**按住状态、不得直接复位，否则表现为「能打字但 Shift 切不了中英」；丢 KeyUp 时在**下一次按键**上自愈收口。Ctrl/Alt/Win 已按住时的 Shift **不算空按**（组合键里的修饰键；UI 宿主 `Ctrl+Shift+Space` 热键依赖这一点，否则会双翻转并 flush 组词）。macOS 没有 `GetAsyncKeyState` 这类物理键查询路径：事件修饰位含 Cmd/Ctrl/Option 时不装填；Shift+点击/滚轮/拖拽到不了 IMK，只能按**按住时长 >0.6s** 视为组合、不切换（best-effort） |
+| Shift+空格 | 组词态切全/半角标点；状态持久化到 UserDefaults（切应用/重启输入法保持）；联想态选词不切 |
 | 双拼 ; | mspy 下作为 ing 韵母键；其他模式/Shift+; 输出标点 |
 | 标点键 | 组词中先上屏首选，再输出中文标点；**无候选的残缺组词按「原始输入 + 标点」上屏**（与回车同语义，绝不丢已敲字符）；宽度只由 Shift+空格的全/半角决定，**输出必须是确定性的：同一个键 + 同一个宽度永远出同一个字符，与该键之前的输入历史无关**（退格/选词/切中英/空格/回车/鼠标都不影响；不做「连按全角⇄半角」循环——壳侧空格/回车/数字/鼠标都不经过引擎，引擎无法判断两次按键是否相邻）；双/单引号按开闭交替配对，配对状态**跨组词保留**（`"` + 「你好」 + `"` → `“你好”`）；组词中的撇号是音节分隔符 |
 | 退格/Delete | 逐字符；删空剩余拼音立即落盘已确认段 |

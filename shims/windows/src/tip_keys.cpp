@@ -517,7 +517,11 @@ bool ChaosetTIP::wouldHandle(WPARAM vk) {
         (vk == kVkPrior || vk == kVkNext) ||
         (!shiftDown() && (vk == kVkOemMinus || vk == kVkOemPlus ||
                             vk == kVkOemOpenBrackets || vk == kVkOemCloseBrackets));
-    if (isPageKey && isComposing()) return hasCandidates();
+    // 结果在飞（loading）时也预告吞键：翻页必须由输入法消费等待，
+    // 放行会让宿主滚动/移动光标并收尾组词（2026-11-30 三端对齐）。
+    if (isPageKey && isComposing()) {
+        return isLoadingCandidates() || !pendingOps_.empty() || hasCandidates();
+    }
     // 双拼模式下 ';' 是引擎的组词/解码键（见 handleKey 的 DP 路由），
     // 同样要在这里预告吞键——TSF 两阶段模型里 OnTestKeyDown 预告 FALSE
     // 时 OnKeyDown 可能根本收不到该键（参照上方字母/标点判定）。
@@ -528,10 +532,12 @@ bool ChaosetTIP::wouldHandle(WPARAM vk) {
     // !@# 等字符与本页没有的序号都放行（与 handleKey 的判定保持一致）。
     // 小键盘 1-9（VK_NUMPAD1-9）同样可选词，且不受 Shift 影响。
     const int digit = digitIndex(vk);
-    // 方向键只在组词态**有真实候选**时消费（loading 占位时放行/不移动到 ...）；无候选时放行给宿主。
+    // 方向键：组词态一律消费（结果在飞时静默等待，绝不放行给宿主移动光标）；
+    // 无候选的残缺组词仍放行给宿主（旧语义）。
     return vk == kVkBackspace || vk == kVkEscape || vk == kVkReturn || vk == kVkSpace ||
-           (isArrowKey(vk) && hasCandidates() && !isLoadingCandidates() &&
-            candidateWnd_.itemCount() > 0) ||
+           (isArrowKey(vk) && isComposing() &&
+            (isLoadingCandidates() || !pendingOps_.empty() ||
+             (hasCandidates() && candidateWnd_.itemCount() > 0))) ||
            (digit >= 0 && (vk >= kVkNumpad1 || !shiftDown()) &&
             ((!isLoadingCandidates() && digit < static_cast<int>(comp_.candidates.size())) ||
              !pendingOps_.empty()));
@@ -706,24 +712,32 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         (vk == kVkPrior || vk == kVkNext) ||
         (!shiftDown() && (vk == kVkOemMinus || vk == kVkOemPlus ||
                             vk == kVkOemOpenBrackets || vk == kVkOemCloseBrackets));
-    if (isPageKey && isComposing() && hasCandidates()) {
-        const bool isPrev = (vk == kVkOemMinus || vk == kVkOemOpenBrackets || vk == kVkPrior);
-        chaoset::win::EngineOp op;
-        op.kind = isPrev ? chaoset::win::EngineOpKind::kPrevPage
-                         : chaoset::win::EngineOpKind::kNextPage;
-        submitEngineOp(op);
-        return true;
+    if (isPageKey && isComposing()) {
+        // 结果在飞：消费等待（放行会让宿主滚动/移动光标并收尾组词）。
+        if (isLoadingCandidates() || !pendingOps_.empty()) return true;
+        if (hasCandidates()) {
+            const bool isPrev = (vk == kVkOemMinus || vk == kVkOemOpenBrackets || vk == kVkPrior);
+            chaoset::win::EngineOp op;
+            op.kind = isPrev ? chaoset::win::EngineOpKind::kPrevPage
+                             : chaoset::win::EngineOpKind::kNextPage;
+            submitEngineOp(op);
+            return true;
+        }
     }
 
     // 方向键：上/下 = 翻页，左/右 = 页内预选移动；空格随后确认预选项。
-    if (isArrowKey(vk) && isComposing() && hasCandidates() && !isLoadingCandidates() &&
-        candidateWnd_.itemCount() > 0) {
-        if (vk == kVkUp || vk == kVkDown) {
-            flipCompositionPage(vk == kVkDown, pic);
-        } else {
-            moveCompositionSelection(vk == kVkRight ? 1 : -1);
+    // 结果在飞（loading）时消费并等待：放行会让宿主移动光标，把组词收尾、
+    // 剩余拼音丢掉（2026-11-30 三端对齐）。
+    if (isArrowKey(vk) && isComposing()) {
+        if (isLoadingCandidates() || !pendingOps_.empty()) return true;
+        if (hasCandidates() && candidateWnd_.itemCount() > 0) {
+            if (vk == kVkUp || vk == kVkDown) {
+                flipCompositionPage(vk == kVkDown, pic);
+            } else {
+                moveCompositionSelection(vk == kVkRight ? 1 : -1);
+            }
+            return true;
         }
-        return true;
     }
 
     // 双拼模式的 ';'：路由到 input（引擎的组词/解码键），不是标点。

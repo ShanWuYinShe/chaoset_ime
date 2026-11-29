@@ -1,51 +1,11 @@
 //! 设置窗事件绑定（从 main.rs 抽出：main 只保留初始化与事件循环，控制文件预算）。
+//! 设置项读写（联想/模糊音/双拼/中英作用域/主题）在 events_settings.rs。
 
-use crate::{bridge, update_theme, MainWindow};
+use crate::{bridge, events_settings, MainWindow};
 use slint::ComponentHandle;
 
 pub fn wire(window: &MainWindow) {
-
-    // 4. 事件绑定：联想开关
-    window.on_associate_toggled(move |enabled| {
-        let _ = bridge::set_associate(enabled);
-    });
-
-    // 4.1 事件绑定：模糊音开关（daemon 启动时读取，改完重启 daemon 生效）
-    window.on_fuzzy_toggled(move |enabled| {
-        if bridge::set_fuzzy(enabled).is_ok() {
-            bridge::restart_daemon();
-        }
-    });
-
-    // 4.2 事件绑定：双拼方案（同样需要重启 daemon；重启失败也不改 UI 选中态）
-    let w_shuangpin = window.as_weak();
-    window.on_shuangpin_changed(move |scheme| {
-        if bridge::set_shuangpin(scheme.as_str()).is_ok() {
-            bridge::restart_daemon();
-            if let Some(w) = w_shuangpin.upgrade() {
-                w.set_shuangpin(scheme);
-            }
-        }
-    });
-
-    // 5. 事件绑定：中英状态作用域
-    let w_handle = window.as_weak();
-    window.on_mode_scope_changed(move |scope| {
-        let _ = bridge::set_mode_scope(scope.as_str());
-        if let Some(w) = w_handle.upgrade() {
-            w.set_mode_scope(scope);
-        }
-    });
-
-    // 6. 事件绑定：主题切换
-    let w_handle = window.as_weak();
-    window.on_theme_changed(move |theme| {
-        let _ = bridge::set_theme(theme.as_str());
-        if let Some(w) = w_handle.upgrade() {
-            w.set_current_theme(theme.clone());
-            update_theme(&w, theme.as_str());
-        }
-    });
+    events_settings::wire(window);
 
     // 7. 事件绑定：清空学习数据（不可恢复，先二次确认；删除学习数据前先停 daemon，
     // 防止内存态旧数据在退出时回写，由 bridge::clear_userdict 负责停/启）。

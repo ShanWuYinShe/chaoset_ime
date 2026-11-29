@@ -171,6 +171,8 @@ pub fn restart_daemon() {
     }
     #[cfg(target_os = "linux")]
     {
+        let _ = Command::new("pkill").args(["-HUP", "-x", "chaoset-engine"]).status();
+        std::thread::sleep(std::time::Duration::from_millis(120));
         let _ = Command::new("killall").arg("chaosetd").status();
     }
 }

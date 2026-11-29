@@ -112,9 +112,11 @@ export DBUS_SESSION_BUS_ADDRESS="$IBUS_ADDR"
 printf '测试词\tce shi ci\t99\n' > "$WORK/imported.tsv"
 
 echo "==> 启动 chaoset-engine（daemon 在首次按键时自动拉起）"
+printf '{"fuzzy":false,"shuangpin":"","associate":true}\n' > "$WORK/config.json"
 "$WORK/chaoset-engine" -ibus \
   -daemon "$WORK/chaosetd" \
   -socket "$WORK/chaoset.sock" \
+  -config "$WORK/config.json" \
   -log "$WORK/chaosetd.log" \
   -dict "$ROOT/data/dict_common.tsv" \
   -imported-dict "$WORK/imported.tsv" \
@@ -466,6 +468,23 @@ else
   exit 1
 fi
 press "$P1" 65307 0  # Esc 清空
+
+# ---- 配置热重载（2026-11-30）：设置中心改模糊音/双拼后先 SIGHUP 常驻引擎，
+# 再杀 daemon；引擎必须重读 config.json（含下次拉起 daemon 的参数），否则新
+# daemon 会被旧参数拉起来，用户改了设置却不生效。 ----
+printf '{"fuzzy":false,"shuangpin":"zrm","associate":true}\n' > "$WORK/config.json"
+kill -HUP "$ENGINE_PID"
+sleep 0.6
+if grep -q '配置已重载：双拼="zrm"' "$WORK/engine.log"; then
+  echo "PASS: SIGHUP 后常驻引擎重载双拼配置"
+else
+  echo "FAIL: SIGHUP 后引擎未重载配置（engine.log：）" >&2
+  tail -20 "$WORK/engine.log" >&2
+  exit 1
+fi
+printf '{"fuzzy":false,"shuangpin":"","associate":true}\n' > "$WORK/config.json"
+kill -HUP "$ENGINE_PID"
+sleep 0.3
 
 # ---- daemon 单实例（引擎首键拉起；不应因多次 auto-spawn 留下两个进程）----
 DAEMON_COUNT=$(pgrep -x chaosetd | wc -l | tr -d ' ')

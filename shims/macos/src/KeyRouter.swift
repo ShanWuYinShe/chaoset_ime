@@ -36,17 +36,34 @@ extension ChaosetController {
 
         let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
 
-        // Shift 空按：按下装填、松开且期间无其它按键时才切换中英
+        // Shift 空按：按下装填、松开且期间无其它按键时才切换中英。
+        // 2026-11-30 体验审查补两处守卫：
+        //   1) 其它修饰键已按住（Shift+Cmd/Ctrl/Option 组合）时绝不装填/切换，
+        //      否则按快捷键会顺手把中英状态翻掉；
+        //   2) IMK 收不到鼠标事件，Shift+点击/滚轮/拖拽后松 Shift 无法直接识别，
+        //      只能用「按住时长」兜底：超过阈值视为组合用途，不切中英。
         if Self.shiftKeyCodes.contains(event.keyCode) {
             if mods.contains(.shift) {
+                if mods.contains(.command) || mods.contains(.control) || mods.contains(.option) {
+                    shiftArmed = false
+                    return false
+                }
                 shiftArmed = true
+                shiftDownAt = event.timestamp
                 return false // 放行 Shift 按下事件，确保修饰键状态完整同步给宿主应用（如 Shift+点击多选、范围选择、快捷键）
             }
             if shiftArmed {
                 shiftArmed = false
-                enMode.toggle()
+                if mods.contains(.command) || mods.contains(.control) || mods.contains(.option) {
+                    return false
+                }
+                // 0.6s：正常「轻按切中英」远快于此；Shift+点击/拖拽通常更久。
+                if event.timestamp - shiftDownAt > 0.6 {
+                    return false
+                }
+                let nextEnglish = ModeState.toggle(bundleId: currentBundleId)
                 // 切到英文模式时收起联想窗（英文模式不展示中文联想）
-                if enMode {
+                if nextEnglish {
                     exitAssociate()
                 }
                 // 异步管线：本地立即丢弃组词并让引擎复位（不等待）。
@@ -57,7 +74,7 @@ extension ChaosetController {
                 // 已确认段随模式切换落盘：用户确认过的字不能丢（旧实现里这些
                 // 段早已写入文档，此处保持净效果一致）
                 flushConfirmed(client)
-                showToast(enMode ? "英文模式" : "中文模式", client: client)
+                showToast(nextEnglish ? "英文模式" : "中文模式", client: client)
                 refresh(client)
             }
             return false // 放行 Shift 释放事件，绝不吞掉宿主应用的按键状态机
@@ -190,17 +207,26 @@ extension ChaosetController {
         // 方向键（用户反馈调整）：**上/下 = 翻页**，左/右 = 页内预选移动
         // （前/后一项）。无组词/无候选时**不消费**，落到下方 passThrough
         // 放行给宿主；面板实际可见（itemCount > 0）才消费，隐藏/全屏抑制时放行。
-        if !isLoadingCandidates, isComposing, hasCandidates, CandidatePanelController.itemCount > 0,
-           let dir = Self.arrowDirection(event.keyCode) {
-            switch dir {
-            case .prevPage, .nextPage:
-                flipCompositionPage(next: dir == .nextPage, client: client)
-            case .prevItem:
-                _ = CandidatePanelController.moveSelection(-1)
-            case .nextItem:
-                _ = CandidatePanelController.moveSelection(1)
+        // 2026-11-30 体验审查：结果还在飞（loading）时方向键曾落到 passThrough，
+        // 把进行中的组词收尾、剩余拼音丢掉。组词中的方向键属于输入法：
+        //   - 有在飞请求时消费并等待结果（此刻候选窗显示 `...` 占位，没有可操作目标）；
+        //   - 面板可见时按既有语义翻页/移动预选；
+        //   - 无候选的残缺组词保持旧行为（落到下面按原键处理）。
+        if isComposing, let dir = Self.arrowDirection(event.keyCode) {
+            if isLoadingCandidates || !pendingOps.isEmpty {
+                return true
             }
-            return true
+            if hasCandidates, CandidatePanelController.itemCount > 0 {
+                switch dir {
+                case .prevPage, .nextPage:
+                    flipCompositionPage(next: dir == .nextPage, client: client)
+                case .prevItem:
+                    _ = CandidatePanelController.moveSelection(-1)
+                case .nextItem:
+                    _ = CandidatePanelController.moveSelection(1)
+                }
+                return true
+            }
         }
 
         // 联想模式：数字键选联想词直接上屏（并继续联想）；空格/回车结束
@@ -315,8 +341,11 @@ extension ChaosetController {
             let composing = isComposingOptimistic() || dpPending
             let associating = !(associateCandidates?.isEmpty ?? true)
             if composing || associating {
-                halfWidth.toggle()
-                showToast(halfWidth ? "半角标点" : "全角标点", client: client)
+                // 全/半角状态持久化：切应用/重启输入法后保持用户选择
+                // （2026-11-30 体验审查；与候选窗 toast 共用同一存储）。
+                let nextHalfWidth = !halfWidth
+                halfWidth = nextHalfWidth
+                showToast(nextHalfWidth ? "半角标点" : "全角标点", client: client)
                 return true
             }
             return passThrough(client)
@@ -400,11 +429,18 @@ extension ChaosetController {
         // - / =、[ / ]、PageUp / PageDown：候选翻页（组词中且有候选时消费；空组词放行原键/出标点）
         let isPageUp = chars == "-" || chars == "[" || event.keyCode == 116 || chars == "\u{F72C}"
         let isPageDown = chars == "=" || chars == "]" || event.keyCode == 121 || chars == "\u{F72D}"
-        if (isPageUp || isPageDown) && hasCandidates && !isLoadingCandidates {
-            // 异步管线：翻页只入队；失败保持当前页不动（不关候选窗、不清组词）。
-            submitPage(next: isPageDown)
-            refresh(client)
-            return true
+        if isPageUp || isPageDown {
+            // 结果在飞时翻页同样不能透传（passThrough 会把组词收尾并丢拼音），
+            // 消费等待结果；真正翻页仍只在有候选时入队。
+            if isComposing && (isLoadingCandidates || !pendingOps.isEmpty) {
+                return true
+            }
+            if hasCandidates {
+                // 异步管线：翻页只入队；失败保持当前页不动（不关候选窗、不清组词）。
+                submitPage(next: isPageDown)
+                refresh(client)
+                return true
+            }
         }
 
         // 双拼模式下 ';' 是引擎的组词/解码键（mspy 的 ing 韵母键，如 m;=ming），
