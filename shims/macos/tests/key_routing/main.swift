@@ -75,19 +75,24 @@ final class MockClient: NSObject, IMKTextInput {
 /// Shift 仍生效（Shift+A 返回 "A"）。默认与 characters 相同；CapsLock 大写
 /// 用例显式传小写 ignoring，才能复现旧壳把大写吞成小写的真实路径。
 func ev(_ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
-        _ type: NSEvent.EventType = .keyDown, ignoring: String? = nil) -> NSEvent {
-    NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+        _ type: NSEvent.EventType = .keyDown, ignoring: String? = nil,
+        ts: TimeInterval = 0) -> NSEvent {
+    NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ts, windowNumber: 0,
                      context: nil, characters: chars, charactersIgnoringModifiers: ignoring ?? chars,
                      isARepeat: false, keyCode: code)!
 }
 
 /// 合成 flagsChanged 事件：NSEvent.keyEvent(with: .flagsChanged…) 返回 nil，
 /// 与真机 IMK 投递路径对齐需要用 CGEvent 桥接（修饰键状态变化正是本组断言的输入）。
-func flagsEv(_ code: UInt16, _ flags: NSEvent.ModifierFlags = []) -> NSEvent {
+func flagsEv(_ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
+             ts: TimeInterval = 0) -> NSEvent {
     let cg = CGEvent(source: nil)!
     cg.type = .flagsChanged
     cg.setIntegerValueField(.keyboardEventKeycode, value: Int64(code))
     cg.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+    // 与 ev 的 timestamp 对齐：Shift 空按的时长守卫比较按下/松开的时刻。
+    // CGEvent 的时间戳单位是纳秒，NSEvent 暴露为秒。
+    cg.timestamp = CGEventTimestamp(ts * 1_000_000_000)
     return NSEvent(cgEvent: cg)!
 }
 
@@ -138,6 +143,22 @@ _ = k(ev("a", 0, [.shift]), client: m)              // Shift+A
 _ = k(ev("", 56, [], .flagsChanged), client: m)     // Shift 松开
 let r7 = k(ev("b", 11), client: m)
 check("Shift+字母不误切换（仍中文）", r7 == true, "ret=\(r7)")
+
+// Shift 空按守卫（2026-11-30 体验审查）：
+// 1) Shift+Cmd/Ctrl/Option 是组合键，不能顺手翻中英；
+// 2) IMK 收不到鼠标事件，Shift+点击/滚轮/拖拽只能靠按住时长兜底（>0.6s 不切）。
+_ = k(ev("", 56, [.shift, .command]), client: m)
+_ = k(flagsEv(56, [.command], ts: 0), client: m)
+let rShiftCmd = k(ev("a", 0), client: m)
+check("Shift+Cmd 松开不切中英", rShiftCmd == true, "ret=\(rShiftCmd)")
+_ = k(ev("", 53), client: m) // 清空组词
+
+_ = k(ev("", 56, [.shift], ts: 100), client: m)
+_ = k(flagsEv(56, [], ts: 101), client: m)
+let rLongShift = k(ev("a", 0), client: m)
+check("Shift 长按 >0.6s 不切中英（鼠标组合兜底）", rLongShift == true, "ret=\(rLongShift)")
+_ = k(ev("", 53), client: m)
+
 
 // 大写保留（用户反馈）：charactersIgnoringModifiers 会忽略 CapsLock（返回
 // 小写），修复前壳读它，CapsLock 大写在这一步就被吞成小写（Shift 不受影响，
@@ -547,10 +568,46 @@ check("在飞首键期间失焦：清空标记区与乐观输入",
       "opt=\(c.optimisticInput()) marked=\(m.marked)")
 c.settleEngineForTests()
 
+// ---- 体验回归（2026-11-30）：中英作用域 / 无标记区空插入 / 半角持久化 ----
+let defaults = UserDefaults.standard
+let savedScope = defaults.string(forKey: "ChaosetModeScope")
+let savedMode = defaults.object(forKey: "ChaosetEnglishMode")
+let savedProc = defaults.object(forKey: "ChaosetProcessEnglishMode")
+let savedHalf = defaults.object(forKey: "ChaosetHalfWidthPunct")
+func restoreDefaults() {
+    if let v = savedScope { defaults.set(v, forKey: "ChaosetModeScope") } else { defaults.removeObject(forKey: "ChaosetModeScope") }
+    if let v = savedMode { defaults.set(v, forKey: "ChaosetEnglishMode") } else { defaults.removeObject(forKey: "ChaosetEnglishMode") }
+    if let v = savedProc { defaults.set(v, forKey: "ChaosetProcessEnglishMode") } else { defaults.removeObject(forKey: "ChaosetProcessEnglishMode") }
+    if let v = savedHalf { defaults.set(v, forKey: "ChaosetHalfWidthPunct") } else { defaults.removeObject(forKey: "ChaosetHalfWidthPunct") }
+}
+
+// 1) 中英状态作用域：设置中心写 UserDefaults 后必须真的生效（此前壳没有任何读取方，
+//    换个输入框就回中文，设置完全无效）。
+defaults.set("process", forKey: "ChaosetModeScope")
+ModeState.setEnglish(true, bundleId: "app.one")
+check("process 档：不同应用各自记住中英状态",
+      ModeState.english(bundleId: "app.one") && !ModeState.english(bundleId: "app.two"))
+defaults.set("system", forKey: "ChaosetModeScope")
+ModeState.setEnglish(true, bundleId: "app.one")
+check("system 档：所有应用共享同一状态", ModeState.english(bundleId: "app.two"))
+
+// 2) 无标记区时 clearMarkedText 不得空插入：NSTextView 会把 insertText("")
+//    当作「替换当前选区」，有选区时等于多删一个字（2026-11-30 用户反馈）。
+let mFresh = MockClient()
+c.clearMarkedText(mFresh)
+check("无标记区时 clearMarkedText 不发空插入", mFresh.inserted.isEmpty,
+      "inserted=\(mFresh.inserted)")
+
+// 3) 全/半角标点持久化：切应用/重启输入法后保持用户选择。
+PunctWidthSetting.halfWidth = true
+check("全/半角标点持久化到 UserDefaults", PunctWidthSetting.halfWidth && c.halfWidth)
+
+restoreDefaults()
+
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 83 = 82 + 在飞 "..." 加载占位检查 1 条。
-let expectedChecks = 83
+// 89 = 82 + 加载占位 1 + 体验回归 6（Shift 组合/长按、作用域 2、空插入、半角）。
+let expectedChecks = 89
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")

@@ -272,9 +272,12 @@ bool Daemon::spawnDaemon() {
     }
     if (!options_.userdict.empty()) { add("-userdict"); add(options_.userdict); }
     if (!options_.log.empty()) { add("-log"); add(options_.log); }
-    if (options_.fuzzy) add("-fuzzy");
+    // 模糊音/双拼不再通过参数传给 daemon：chaosetd 启动时自己从平台设置读取
+    // （crates/chaoset-config behavior::load）。旧实现把引擎启动时的快照当参数
+    // 传下去，设置中心改完只杀 daemon 时，新 daemon 会被旧参数覆盖，用户改了
+    // 设置却不生效（2026-11-30）。-traditional 保留：设置中心暂无该开关，仍由
+    // 引擎命令行/config 决定。
     if (options_.traditional) add("-traditional");
-    if (!options_.shuangpin.empty()) { add("-shuangpin"); add(options_.shuangpin); }
     g_ptr_array_add(argv, nullptr);
     logLine("启动 chaosetd: " + daemon);
 

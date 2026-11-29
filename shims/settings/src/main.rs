@@ -51,14 +51,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     window.set_current_page(initial_page);
 
-    // 1. 初始化设置状态
-    if let Ok(cfg) = bridge::get_config() {
-        window.set_associate_enabled(cfg.associate);
-        window.set_fuzzy_enabled(cfg.fuzzy);
-        window.set_shuangpin(cfg.shuangpin.clone().into());
-        window.set_mode_scope(cfg.mode_scope.clone().into());
-        window.set_current_theme(cfg.theme.clone().into());
-        update_theme(&window, &cfg.theme);
+    // 1. 初始化设置状态。读失败不能静默用默认值冒充真实设置：保留默认展示，
+    //    但必须在状态条明确告诉用户（2026-11-30 体验审查）。
+    match bridge::get_config() {
+        Ok(cfg) => {
+            window.set_associate_enabled(cfg.associate);
+            window.set_fuzzy_enabled(cfg.fuzzy);
+            window.set_shuangpin(cfg.shuangpin.clone().into());
+            window.set_mode_scope(cfg.mode_scope.clone().into());
+            window.set_current_theme(cfg.theme.clone().into());
+            update_theme(&window, &cfg.theme);
+        }
+        Err(err) => {
+            window.set_status_text(format!("读取设置失败：{}", err).into());
+        }
     }
 
     // 2. 加载词典统计信息

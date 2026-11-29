@@ -208,7 +208,7 @@ func checkImportEntries(fsys fs.FS, problems *[]string) {
 func checkAssociateImmediacy(fsys fs.FS, problems *[]string) {
 	// 设置中心是独立进程：联想开关写入后候选窗在下一次显示时读取；Windows 候选窗
 	// 保留消息处理，齿轮快捷切换等进程内路径仍然即时。
-	checkContains(fsys, problems, groupAssociateImmediacy, slintEvents, "on_associate_toggled")
+	checkContains(fsys, problems, groupAssociateImmediacy, "shims/settings/src/events_settings.rs", "on_associate_toggled")
 	checkContains(fsys, problems, groupAssociateImmediacy, slintBridge, "set_associate")
 	checkContains(fsys, problems, groupAssociateImmediacy, "shims/macos/src/ChaosetController.swift", "AssociateSetting.enabled")
 	checkContains(fsys, problems, groupAssociateImmediacy, winShell, "Chaoset.AssociateChanged", "onAssociateChanged")

@@ -121,7 +121,9 @@ enum CandidatePanelController {
         v.onPageUp = nil
         v.onSettings = { onSettings?() }
         v.onDelete = nil
-        v.onDismiss = nil
+        // loading 占位期间点空白区也要收起面板：此前 onDismiss=nil 且
+        // mouseUp 明确跳过 isLoading，点击被静默吞掉（2026-11-30 体验审查）。
+        v.onDismiss = { CandidatePanelController.hide() }
         selectedIndex = 0
         v.selectedIndex = 0
         let preserveW = p.isVisible ? lastRealWidth : 0

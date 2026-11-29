@@ -224,6 +224,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `async_pipeline.cpp` | 异步管线：乐观组词态、loading 状态判定、操作入队、结果按 seq 应用、失联整串重建、显式选词兜底 | ≤500 |
 | `engine_pump.cpp` `.hpp` | 每 engine 实例的引擎线程：独占 daemon 连接、FIFO 与全拼输入合并、无硬等待超时（`setDeadlineMs(0)` + `abort` 唤醒）、结果回投（不碰 ibus） | ≤400 / ≤250 |
 | `daemon.cpp` | daemon 连接与 XDG 路径解析（含可配 I/O 截止/单次探测） | ≤300 |
+| `settings_reload.cpp` | SIGHUP 配置热重载：重读设置、更新双拼/联想、让下次拉起 daemon 用新参数 | ≤150 |
 
 ### 3.6 共用
 
@@ -244,7 +245,8 @@ Windows 只有 `chaosetctl.exe`。）
 | `src/bridge.rs` | CLI 桥接：经同目录 `chaosetctl` 读写 `config`/`userdict`/`import`，并重启 daemon | ≤300 |
 | `src/open_url.rs` | 系统默认浏览器打开链接（检查更新/项目主页，用户点击冷路径） | ≤60 |
 | `src/lib.rs` | Slint 模块接入、系统深浅色感知、模块导出与无头测试桩 | ≤150 |
-| `src/events.rs` | 设置窗事件绑定（联想/模糊音/双拼/中英作用域/主题/学习数据/词库导入/打开链接）与重启 daemon | ≤150 |
+| `src/events.rs` | 设置窗事件绑定入口（学习数据/词库导入/打开链接）与重启 daemon | ≤150 |
+| `src/events_settings.rs` | 设置项事件（联想/模糊音/双拼/中英作用域/主题）：写失败回退 UI 并提示，读失败也提示 | ≤250 |
 | `src/main.rs` | Slint 初始化（读设置/统计/版本）、单实例与事件循环 | ≤150 |
 | `src/single_instance.rs` | 单实例：Unix 本地 socket 转发页号 / Windows 命名互斥体 + 前置已有窗口 | ≤250 |
 
