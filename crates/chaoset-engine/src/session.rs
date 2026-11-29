@@ -3206,6 +3206,32 @@ mod tests {
         assert_eq!(comp.dp_pending, "a", "a 应作为新的暂存首键");
     }
 
+    /// 标点输出必须是**确定性**的：同一个键 + 同一个宽度永远出同一个字符，
+    /// 不依赖之前的输入历史（退格/选词/会话复位/切中英都不得改变结果）。
+    /// 这是用户明确要求的行为契约，任何「连按循环」式实现都会被这条测试拦住。
+    #[test]
+    fn test_punct_output_is_deterministic() {
+        let mut sess = create_test_session();
+        assert_eq!(sess.punct(".", false).unwrap(), "。");
+        // 会话复位（切中英/透传/Esc 走 resetComposition）不得改变同一按键的输出。
+        sess.reset_composition();
+        assert_eq!(sess.punct(".", false).unwrap(), "。");
+        // 上屏过内容与没上屏过内容，同一按键输出一致。
+        sess.input("nihao", false).unwrap();
+        assert_eq!(sess.select(0).unwrap(), "你好");
+        assert_eq!(sess.punct(",", false).unwrap(), "，");
+        // 连按不漂移（旧实现这里是「，,，」）。
+        for _ in 0..4 {
+            assert_eq!(sess.punct(",", false).unwrap(), "，", "连按不得改变输出");
+        }
+        // 残缺组词按标点只影响本次随标点上屏的原始输入，不改变标点本身。
+        sess.input("v", false).unwrap();
+        assert_eq!(sess.punct(".", false).unwrap(), "v。");
+        // 唯一允许影响输出的外部输入是壳下发的宽度状态。
+        assert_eq!(sess.punct(".", true).unwrap(), ".");
+        assert_eq!(sess.punct(".", false).unwrap(), "。");
+    }
+
     /// 引号配对跨组词仍然有效：`"` + 「你好」 + `"` 必须是「“你好”」。
     #[test]
     fn test_punct_quote_pairing_survives_composition() {
