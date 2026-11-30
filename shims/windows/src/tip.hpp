@@ -252,17 +252,18 @@ private:
     bool shouldWatchForeground() const;
     void ensureForegroundHook();
     void unhookForeground();
-    // ---- 激活状态机（2026-11-07 用户要求：未激活时不做任何操作）----
-    //
-    // inputActive_ 是**所有 TSF 按键/焦点逻辑的唯一闸门**：只有「TSF 焦点在本
-    // 上下文 + 本线程激活档案是 Chaoset」时才为 true。为 false 时按键回调立即
-    // 放行、不查询/不清理/不上报；清理已在上一次 active→inactive 迁移时完成。
+    // ---- 激活状态机（未激活时不做任何操作）----
+    // inputActive_ 是所有 TSF 按键/焦点逻辑的唯一闸门（TSF 焦点在本上下文 + 本线程
+    // 激活档案是 Chaoset）：为 false 时按键回调立即放行、不查询/不清理/不上报——唯一
+    // 例外是按键入口的 ensureActiveForKeyDown（焦点 sink 漏报宿主的按需激活，issue #162）。
     bool focused_ = false;      // OnSetFocus 记录的 TSF 焦点
     bool inputActive_ = false;  // 前台激活输入法（真正的“在用”）
+    bool profileActive_ = false;  // isActiveTip() 最近缓存：按键路径按需激活的零查询预筛（见 ensureActiveForKeyDown）
     bool contextMenuTracking_ = false;  // 右键删除上下文菜单跟踪保护
     bool warmed_ = false;       // daemon 预热每实例只发一次（修重复 spawn）
     static bool foregroundIsSelf();
     void updateInputActive(bool fromFocusEvent);
+    void ensureActiveForKeyDown();  // 焦点 sink 漏报的宿主（issue #162）：按键入口按档案缓存补一次激活，实现见 tip_core.cpp
     void warmDaemonInBackgroundOnce();
     void retireUiCompletely();
     void switchToInactiveProfile();

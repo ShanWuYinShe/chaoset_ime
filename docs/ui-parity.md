@@ -204,7 +204,7 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
 | 双拼 mspy ; | 支持 | 支持 | 支持 | 引擎下发 shuangpin，壳路由到 input |
 | 学习标记 * | 显示（组词与联想候选都显示） | 显示 | 不适用 | ibus 无独立装饰层 |
 | 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | 不透明预混合色 + 1pt 描边 + CS_DROPSHADOW；**Win11 申请 DWM 抗锯齿圆角（DWMWCP_ROUND，自带系统阴影，不再套 region）**，Win10 申请失败保持 SetWindowRgn 圆角（region 轮廓有锯齿，属已知旧系统限制） | 候选窗与 Toast 同处理；Win11 圆角观感/阴影是否叠加 CS_DROPSHADOW 需真机验收；Windows 无毛玻璃 |
-| 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
+| 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口；显示/改尺寸用 `SWP_NOOWNERZORDER`，不得重排 owner 的 z 序或带动其布局/输入框尺寸 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
 | 全屏免打扰 | 无 AppKit 对应机制 | D3D 全屏/演示模式抑制候选窗；FullscreenSuppress 注册表可关 | 只抑制显示，不改变按键/组词；无边框全屏不触发 |
 | 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认 GDI 自绘（通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
 | 齿轮 hover | 无 | 无 | 刻意不做随输入变色 |
@@ -222,7 +222,14 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
   `OnSetFocus(TRUE)`/`OnSetThreadFocus`/`OnActivated(TRUE)`/前台回到本进程等 TSF
   焦点事件入口，在 `!inputActive_` 但本输入法被选中且本进程在前台时，允许按作用域
   同步一次中英模式并仅入队托盘显示上报（必要时启动每进程一次的 worker）；不得借此
-  改按键闸门或做清理/钩子/键鼠读取。
+  改按键闸门或做清理/钩子/键鼠读取。**例外（issue #162 按需激活）**：部分宿主只投递
+  按键、不投递焦点 sink，`OnTestKeyDown`/`OnKeyDown` 入口先读 `isActiveTip()` 最近
+  缓存 `profileActive_`，缓存为真且本进程在前台时补一次 `updateInputActive(true)`；
+  缓存为假立即放行，不查询档案、不清理；KeyUp 不触发激活。
+  **锚点沿用（issue #162）**：同一次合成内本轮 `GetTextExt` 探不到锚点时沿用上一轮
+  有效锚点，不再落到 GDI 光标/鼠标兜底（XAML/CoreText 宿主无 GDI caret、对刚 SetText
+  的范围会间歇失败，否则候选窗在文本矩形与鼠标位置间来回跳）；同一次合成内从未
+  取到过锚点（或已换上下文）才走兜底链，旧上下文的锚点不得跨窗口复用。
 - **修饰键永不消费、零捕获**：Windows 所有 KeyUp 恒返回 FALSE（含 Shift/Ctrl/Alt/Win）；
   macOS 非 Shift 修饰键（Cmd/Option/Ctrl/CapsLock/Fn）的 `flagsChanged`/`keyDown` 必须
   **入口即早退**原样放行——修饰键状态事件不得消费、不得进入组词/联想主流程、不得访问

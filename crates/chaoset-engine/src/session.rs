@@ -1061,64 +1061,187 @@ pub struct Session {
 /// 因此不能按「token 字母数」切字节串——`ni'hao` 会从 hao 中间截断；必须
 /// 逐音节块匹配，并在块之间跳过显式分隔符。返回 (剩余输入, 已匹配音节数)；
 /// matched==0 表示一个音节都对不上，调用方回退整串上屏语义。
+///
+/// 对齐方式是**回溯**而不是逐音节贪心取最长：同一音节在块头可能有多种对齐
+/// （精确 `xin`=3、模糊 `xing`=4、省写 `jiou`/`jiu`），只看当前块取最长会吞掉
+/// 下一个音节的首字母——模糊音下 `xingai` 选「新改」[xin,gai] 会按 `xing`+`ai`
+/// 对齐，只匹配到 1 个音节、把 `ai` 留给下一轮（issue #162）。这里枚举所有对齐，
+/// 按以下优先级取最优：
+///   1) 匹配上的候选音节更多；
+///   2) 剩余输入更能独立成词：空 > 全部是完整音节（`ge`）> 含碎片（`g`）；
+///   3) 精确匹配（非模糊/非前缀）更多；
+///   4) 消耗字母更多（省写 `niou` 对 niu 取 4 而不是 3）。
+/// 模糊音下 `xing` 选「新」仍整串消耗（剩余 `g` 不如空）；`xinge` 选「心」剩
+/// `ge`（两种对齐的剩余都能成词，精确优先）；`xingan` 选「新干」[xin,gan] 整串
+/// 消耗（旧对齐会先按模糊音吃掉 `xing`，把 `an` 留在下一轮）。
 fn consume_input_prefix(input: &str, sylls: &[String], fuzzy: bool) -> (String, usize) {
-    let bytes = input.as_bytes();
-    let mut i = 0usize;
-    let mut matched = 0usize;
-    for syl in sylls {
-        if syl.is_empty() {
-            continue;
-        }
-        while i < bytes.len() && bytes[i] == b'\'' {
-            i += 1;
-        }
-        if i >= bytes.len() {
-            break;
-        }
-        // 当前音节块（到下一个 ' 或输入结尾）：匹配不跨块。
-        let end = bytes[i..]
-            .iter()
-            .position(|&b| b == b'\'')
-            .map(|p| i + p)
-            .unwrap_or(bytes.len());
-        let n = match_syllable_chunk(&input[i..end], syl, fuzzy);
-        if n == 0 {
-            break;
-        }
-        i += n;
-        matched += 1;
-    }
-    while i < bytes.len() && bytes[i] == b'\'' {
-        i += 1;
-    }
-    (input[i..].to_string(), matched)
+    let mut aligner = PrefixAligner {
+        input,
+        bytes: input.as_bytes(),
+        sylls,
+        fuzzy,
+        memo: std::collections::HashMap::new(),
+        grade: std::collections::HashMap::new(),
+        multi_chunk: input.contains('\''),
+    };
+    let best = aligner.align(0, 0);
+    (input[best.end..].to_string(), best.matched)
 }
 
-/// 输入块开头与候选音节匹配的字母数（Go matchSyllableChunk）：
-/// 1) 块开头是完整音节/省写别名/模糊等价 → 最长匹配；
-/// 2) 块开头是完整音节且是候选音节前缀（gu→guo）→ 匹配该完整音节；
-/// 3) 块开头没有完整音节：整块是候选前缀（zho→zhong）或块首声母是候选
-///    前缀（k→kan、zh→zhong）→ 匹配整块/声母；否则 0。
+/// 一条对齐路径的终点与比较键（`key()` 的字段顺序即优先级，越大越好）。
+#[derive(Clone, Copy, Debug)]
+struct AlignBest {
+    matched: usize,
+    /// `u8::MAX - 剩余等级`：剩余为空（0 级）→ 255，含碎片（2 级）→ 253。
+    rest_rank: u8,
+    exact: usize,
+    consumed: usize,
+    /// 终点在输入串中的字节偏移（已跳过尾部分隔符）。
+    end: usize,
+}
+
+impl AlignBest {
+    fn key(&self) -> (usize, u8, usize, usize) {
+        (self.matched, self.rest_rank, self.exact, self.consumed)
+    }
+}
+
+/// 候选音节与输入串的对齐器：枚举每个音节在当前块头的全部对齐（精确/模糊/
+/// 省写/前缀），按 `AlignBest::key` 取最优路径。同一 (音节下标, 偏移) 只算一次，
+/// 节点数 ≤ 音节数 × 输入长度，只在 select_prefix / backspace_word 调用。
+struct PrefixAligner<'a> {
+    input: &'a str,
+    bytes: &'a [u8],
+    sylls: &'a [String],
+    fuzzy: bool,
+    memo: std::collections::HashMap<(usize, usize), AlignBest>,
+    /// 偏移 → 剩余等级缓存。
+    grade: std::collections::HashMap<usize, u8>,
+    /// 输入含显式分隔符：每个块是用户划好的一个音节，不允许把同一块拆给两个
+    /// 候选音节（`xing'ai` 不能按 xin + g|ai 对齐），音节没吃满块时对齐到此为止。
+    multi_chunk: bool,
+}
+
+impl<'a> PrefixAligner<'a> {
+    fn skip_separators(&self, mut pos: usize) -> usize {
+        while pos < self.bytes.len() && self.bytes[pos] == b'\'' {
+            pos += 1;
+        }
+        pos
+    }
+
+    /// 剩余输入的等级：0 空 / 1 存在全部由完整音节组成的切分 / 2 其它。
+    fn rest_grade(&mut self, pos: usize) -> u8 {
+        if let Some(&g) = self.grade.get(&pos) {
+            return g;
+        }
+        let g = if pos >= self.bytes.len() {
+            0
+        } else if tokenize_pinyin(&self.input[pos..])
+            .iter()
+            .any(|pat| pat.iter().all(|t| t.is_exact))
+        {
+            1
+        } else {
+            2
+        };
+        self.grade.insert(pos, g);
+        g
+    }
+
+    /// 从第 `si` 个候选音节、字节偏移 `pos` 起对齐到底的最优路径。
+    fn align(&mut self, si: usize, pos: usize) -> AlignBest {
+        let pos = self.skip_separators(pos);
+        if si < self.sylls.len() {
+            if let Some(best) = self.memo.get(&(si, pos)) {
+                return *best;
+            }
+        }
+        // 这里停止（后续候选音节不再匹配）也是一种候选路径。
+        let mut best = self.stop(pos, si);
+        if si < self.sylls.len() && pos < self.bytes.len() && !self.sylls[si].is_empty() {
+            // 当前音节块（到下一个 ' 或输入结尾）：对齐不跨块。
+            let end = self.bytes[pos..]
+                .iter()
+                .position(|&b| b == b'\'')
+                .map(|p| pos + p)
+                .unwrap_or(self.bytes.len());
+            for (len, exact) in
+                syllable_chunk_matches(&self.input[pos..end], &self.sylls[si], self.fuzzy)
+            {
+                // 显式分块输入：音节没吃满当前块时，块内残余不交给下一音节。
+                let sub = if self.multi_chunk && pos + len < end {
+                    self.stop(pos + len, si + 1)
+                } else {
+                    self.align(si + 1, pos + len)
+                };
+                let cand = AlignBest {
+                    matched: sub.matched,
+                    rest_rank: sub.rest_rank,
+                    exact: sub.exact + usize::from(exact),
+                    consumed: sub.consumed,
+                    end: sub.end,
+                };
+                if cand.key() > best.key() {
+                    best = cand;
+                }
+            }
+        }
+        if si < self.sylls.len() {
+            self.memo.insert((si, pos), best);
+        }
+        best
+    }
+
+    /// 在偏移 `pos` 停止对齐的路径。
+    fn stop(&mut self, pos: usize, matched: usize) -> AlignBest {
+        let end = self.skip_separators(pos);
+        AlignBest {
+            matched,
+            rest_rank: u8::MAX - self.rest_grade(end),
+            exact: 0,
+            consumed: end,
+            end,
+        }
+    }
+}
+
+/// 输入块开头与候选音节的**全部**可能对齐：(消耗字母数, 是否精确匹配)。
+/// 1) 精确：块前缀规范化后等于候选音节。同一音节可能有多个长度（jiou/jiu 都
+///    归一到 jiu），全部保留交给回溯取舍；
+/// 2) 模糊：fuzzy 开启且块前缀规范化后属于候选音节的模糊变体（xing→xin、
+///    gan→gang），且不是精确匹配；
+/// 3) 前缀：块里没有任何精确/模糊对齐时，用户可能只敲了该音节的一部分——块首
+///    最长完整音节是候选前缀（gu→guo）、整块是候选前缀（zho→zhong）或块首
+///    声母是候选前缀（k→kan、zh→zhong），按该段消耗。
 ///
-/// 完整音节不匹配时**不再退回声母**：用户敲的是另一个音节（zheng ≠ zen），
+/// 完整音节对齐存在时**不退回前缀/声母**：用户敲的是另一个音节（zheng ≠ zen），
 /// 不能把 zheng 拆成 z + heng 混进后续音节；zzz 对 jin 必须整体不匹配。
-fn match_syllable_chunk(chunk: &str, syl: &str, fuzzy: bool) -> usize {
+fn syllable_chunk_matches(chunk: &str, syl: &str, fuzzy: bool) -> Vec<(usize, bool)> {
     let max_l = chunk.len().min(crate::syllable::MAX_SYLLABLE_LEN);
-    // 1) 完整音节 / 省写别名 / 模糊形态：块开头最长子串优先。
-    for l in (1..=max_l).rev() {
+    let mut out = Vec::new();
+    for l in 1..=max_l {
         let canon = crate::syllable::canonical_syllable(&chunk[..l]);
         if canon.as_ref() == syl {
-            return l;
-        }
-        if fuzzy
+            out.push((l, true));
+        } else if fuzzy
             && crate::fuzzy::fuzzy_syllable_variants(syl)
                 .iter()
                 .any(|v| v == canon.as_ref())
         {
-            return l;
+            out.push((l, false));
         }
     }
-    // 2) 块开头是完整音节、且是候选音节的前缀（gu → guo，用户只打了一半）。
+    if !out.is_empty() {
+        return out;
+    }
+    // 整块是候选音节前缀（zho→zhong、nia→nian、gu→guo）：用户只敲了这个音节的
+    // 前半段，消耗整块。
+    if syl.starts_with(chunk) {
+        out.push((chunk.len(), false));
+        return out;
+    }
+    // 块首最长完整音节是候选前缀（块的后半段属于别的音节时才走这里）。
     let mut longest = 0usize;
     for l in (1..=max_l).rev() {
         if crate::syllable::is_syllable(&chunk[..l]) {
@@ -1127,25 +1250,21 @@ fn match_syllable_chunk(chunk: &str, syl: &str, fuzzy: bool) -> usize {
         }
     }
     if longest > 0 {
-        return if syl.starts_with(&chunk[..longest]) {
-            longest
-        } else {
-            0
-        };
+        if syl.starts_with(&chunk[..longest]) {
+            out.push((longest, false));
+        }
+        return out;
     }
-    // 3) 块开头没有完整音节：整块是候选音节前缀，或块首合法声母是前缀。
-    if syl.starts_with(chunk) {
-        return chunk.len();
-    }
+    // 块首声母是候选前缀（k→kan、zh→zhong）。
     let init = ["zh", "ch", "sh"]
         .iter()
         .find(|c| chunk.starts_with(**c))
         .copied()
         .unwrap_or(&chunk[..chunk.len().min(1)]);
     if !init.is_empty() && syl.starts_with(init) {
-        return init.len();
+        out.push((init.len(), false));
     }
-    0
+    out
 }
 
 impl Session {
@@ -2374,6 +2493,116 @@ mod tests {
         let comp = sess.select_prefix(1).unwrap();
         assert_eq!(comp.committed, "你");
         assert_eq!(comp.input, "hao");
+    }
+
+    /// 在全部候选页里找 (文本, 音节)，把 session 翻到该页并返回页内下标。
+    fn find_candidate(
+        sess: &mut Session,
+        comp: &Composition,
+        text: &str,
+        syllables: &str,
+    ) -> usize {
+        let mut c = comp.clone();
+        loop {
+            if let Some(i) = c
+                .candidates
+                .iter()
+                .position(|c| c.text == text && c.syllables == syllables)
+            {
+                return i;
+            }
+            if c.page + 1 >= c.page_count {
+                panic!("候选里应有 {text}[{syllables}]: {:?}", c.candidates)
+            }
+            c = sess.next_page();
+        }
+    }
+
+    /// issue #162 根因：模糊音下按块贪心取最长对齐（xin 把输入的 xing 整段吞掉），
+    /// 下一个音节对不上就提前停止，`ai` 被留给下一轮。回溯对齐后能完整消费就
+    /// 全部消费：精确切分词（xingai→新改）、续接词（xinge→薪给 ge→gei）、
+    /// 第二音节完整而首音节模糊（xingan→新干）都整串消耗。
+    #[test]
+    fn test_select_prefix_fuzzy_alignment_consumes_all() {
+        for (input, text, syllables) in [
+            ("xingai", "新改", "xin'gai"),
+            ("xinge", "信鸽", "xin'ge"),
+            ("xinge", "薪给", "xin'gei"),
+            ("xingan", "新干", "xin'gan"),
+        ] {
+            let mut sess = Session::new(common_dict(), None);
+            sess.set_fuzzy(true);
+            let comp = sess.input(input, false).unwrap();
+            let idx = find_candidate(&mut sess, &comp, text, syllables);
+            let out = sess.select_prefix(idx).unwrap();
+            assert_eq!(out.committed, text);
+            assert!(
+                out.input.is_empty(),
+                "{input} 选「{text}」必须整串消耗，实际残留 {:?}",
+                out.input
+            );
+        }
+    }
+
+    /// 反向锁定：回溯对齐不反噬模糊音单字与「精确优先」——
+    /// `xing` 选「心」(xin) 仍整串消耗（剩余 g 不能成词，不如空）；
+    /// `xinge` 选「心」剩 `ge`（两种对齐的剩余都能成词，精确优先，用户接着
+    /// 打 ge 继续组词）；`xing'ai` 显式分隔符按块对齐不跨块，选「新改」剩 `ai`。
+    #[test]
+    fn test_select_prefix_fuzzy_alignment_keeps_remainder_semantics() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_fuzzy(true);
+        let comp = sess.input("xing", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "心", "xin");
+        let out = sess.select_prefix(idx).unwrap();
+        assert_eq!(out.committed, "心");
+        assert!(
+            out.input.is_empty(),
+            "模糊音 xing→xin 整串消耗，实际 {:?}",
+            out.input
+        );
+
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_fuzzy(true);
+        let comp = sess.input("xinge", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "心", "xin");
+        let out = sess.select_prefix(idx).unwrap();
+        assert_eq!(out.committed, "心");
+        assert_eq!(out.input, "ge", "剩余能独立成词时精确对齐优先");
+
+        let (rest, matched) = consume_input_prefix("xing'ai", &["xin".into(), "gai".into()], true);
+        assert_eq!((rest.as_str(), matched), ("ai", 1), "显式分隔符不跨块");
+    }
+
+    /// consume_input_prefix 的对齐表：精确/模糊/省写/前缀/分隔符/不匹配各一条。
+    #[test]
+    fn test_consume_input_prefix_alignment_table() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let cases: Vec<(&str, Vec<String>, bool, &str, usize)> = vec![
+            // 精确切分（非模糊音也对）
+            ("xingai", s(&["xin", "gai"]), false, "", 2),
+            // 模糊音：xin 对 xing 整段、gan 对 gang（an/ang）
+            ("xing", s(&["xin"]), true, "", 1),
+            ("xinge", s(&["xin"]), true, "ge", 1),
+            ("xingan", s(&["xin", "gang"]), true, "", 2),
+            // 续接前缀：gu→guo、ge→gei
+            ("zhonggu", s(&["zhong", "guo"]), false, "", 2),
+            ("xinge", s(&["xin", "gei"]), false, "", 2),
+            // 省写取最长；显式分隔符跳过；对不上整体不匹配
+            ("niounai", s(&["niu"]), false, "nai", 1),
+            ("ni'hao'shi'jie", s(&["ni", "hao"]), false, "shi'jie", 2),
+            ("zzz", s(&["jin"]), false, "zzz", 0),
+            ("duankou", s(&["ni"]), false, "duankou", 0),
+        ];
+        for (input, sylls, fuzzy, want_rest, want_matched) in cases {
+            let (rest, matched) = consume_input_prefix(input, &sylls, fuzzy);
+            assert_eq!(
+                (rest.as_str(), matched),
+                (want_rest, want_matched),
+                "{input} + {:?} fuzzy={fuzzy}",
+                sylls
+            );
+        }
     }
 
     #[test]

@@ -184,6 +184,14 @@ void ChaosetTIP::render(ITfContext* pic) {
         // 乐观渲染与结果渲染 preedit 一致且有效光标已在手：跳过重复 SetText/GetTextExt 同步编辑会话。
         preeditWritten_ = true;
     } else {
+        // 锚点重探前的状态：**同一次合成**里上一次已拿到有效锚点时，本轮探不到就
+        // 沿用旧锚点（见下方 hadCaret）。XAML/CoreText 宿主（Win11 记事本等）没有
+        // GDI caret，且对刚 SetText 的范围 GetTextExt 会间歇性失败/返回零矩形——
+        // 旧实现在「文本矩形」与「鼠标位置」两条兜底之间来回切换，表现为候选窗
+        // 位置闪烁、宿主随之反复重排（issue #162 第 4 条）。换上下文时不得沿用：
+        // 旧锚点属于上一个窗口，新文档首次布局失败时应走正常兜底链。
+        const bool hadCaret = sameCtx && caretFound_;
+        const bool hadCaretFromMouse = caretFromMouse_;
         // UILess 宿主（游戏/全屏）锚点取 IMM32 写入的真实输入区；非 UILess 每轮重探。
         if (uilessThread_) {
             updateGameCaretAnchor(ctx);
@@ -197,6 +205,11 @@ void ChaosetTIP::render(ITfContext* pic) {
         const HRESULT hr = es.run(tm_, clientId_);
         es.Release();
         if (FAILED(hr)) diagTsfFail("RequestEditSession(render)", hr);
+        if (!caretFound_ && hadCaret) {
+            // 本轮没探到、上一轮有：沿用旧锚点与精度标记，不落到兜底链。
+            caretFound_ = true;
+            caretFromMouse_ = hadCaretFromMouse;
+        }
     }
 
     // 缓存承载本合成的宿主窗口（供前台事件回调做无 COM 的比较）。

@@ -113,6 +113,73 @@ func checkActiveProfileGate(fsys fs.FS, problems *[]string) {
 					"（OnTestKeyDown/OnTestKeyUp/OnKeyDown/OnKeyUp）", group, n))
 		}
 	}
+	checkKeyDownRecovery(fsys, problems)
+}
+
+// 按键路径按需激活契约（issue #162）：部分宿主（WinUI / Windows 11 新版记事本等）
+// 只投递按键、不投递 OnSetFocus / OnSetThreadFocus，inputActive_ 会永久停在 false，
+// 用户表现为「打开程序后不能立马输入中文，等也没用」。OnTestKeyDown / OnKeyDown
+// 入口在 bailOutIfInactive 之前调 ensureActiveForKeyDown：
+//   - 预筛只读本地缓存 inputActive_ / profileActive_，任一不满足即零动作、零查询；
+//   - 只有「档案缓存为本输入法 + 本进程在前台」才补一次 updateInputActive(true)，
+//     真正的档案复核仍在 updateInputActive 内（isActiveTip 实时查询）；
+//   - profileActive_ 必须在 isActiveTip 每条返回路径与两条失活收口同步，否则缓存
+//     会把「已切走」误判为「仍是我们」；
+//   - KeyUp 入口不得触发按需激活（修饰键永不消费）。
+func checkKeyDownRecovery(fsys fs.FS, problems *[]string) {
+	const group = groupActiveGate
+	data, err := fs.ReadFile(fsys, winShell)
+	if err != nil {
+		return
+	}
+	src := string(data)
+	if body, line, ok := cppFunctionBody(src, "void ChaosetTIP::ensureActiveForKeyDown()"); !ok {
+		*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 ensureActiveForKeyDown()", group, winShell))
+	} else {
+		code := stripCppComments(body)
+		for _, need := range []string{
+			"if (inputActive_ || !profileActive_) return;",
+			"if (!foregroundIsSelf()) return;",
+			"updateInputActive(true)",
+		} {
+			if !strings.Contains(code, need) {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 ensureActiveForKeyDown（约第 %d 行）缺少 %q", group, winShell, line, need))
+			}
+		}
+	}
+	for _, cb := range []struct{ name, sig string }{
+		{"OnTestKeyDown", "HRESULT STDMETHODCALLTYPE ChaosetTIP::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM"},
+		{"OnKeyDown", "HRESULT STDMETHODCALLTYPE ChaosetTIP::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM"},
+	} {
+		body, line, ok := cppFunctionBody(src, cb.sig)
+		if !ok {
+			continue
+		}
+		code := stripCppComments(body)
+		gate := strings.Index(code, "bailOutIfInactive()")
+		if gate < 0 || !strings.Contains(code[:gate], "ensureActiveForKeyDown()") {
+			*problems = append(*problems, fmt.Sprintf(
+				"%s：%s 的 %s（约第 %d 行）未在 bailOutIfInactive() 之前调用 ensureActiveForKeyDown()",
+				group, winShell, cb.name, line))
+		}
+	}
+	for _, cb := range []struct{ name, sig string }{
+		{"OnTestKeyUp", "HRESULT STDMETHODCALLTYPE ChaosetTIP::OnTestKeyUp(ITfContext* pic, WPARAM wParam, LPARAM"},
+		{"OnKeyUp", "HRESULT STDMETHODCALLTYPE ChaosetTIP::OnKeyUp(ITfContext* pic, WPARAM wParam, LPARAM"},
+	} {
+		if body, _, ok := cppFunctionBody(src, cb.sig); ok &&
+			strings.Contains(stripCppComments(body), "ensureActiveForKeyDown()") {
+			*problems = append(*problems, fmt.Sprintf(
+				"%s：%s 的 %s 不得触发按需激活（修饰键永不消费）", group, winShell, cb.name))
+		}
+	}
+	// isActiveTip 三条返回路径 + Deactivate + switchToInactiveProfile。
+	if n := strings.Count(stripCppComments(src), "profileActive_ = "); n < 5 {
+		*problems = append(*problems, fmt.Sprintf(
+			"%s：%s 的 profileActive_ 同步点只有 %d 处，应不少于 5 处（isActiveTip 全部返回路径 + Deactivate + switchToInactiveProfile）",
+			group, winShell, n))
+	}
 }
 
 // 崩溃日志契约（2026-11-05）：crash.log 只允许记录**错误级**异常。
@@ -242,6 +309,26 @@ func checkPopupOwner(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, group, winShell, "composeHostWnd_")
 	checkExcludes(fsys, problems, group, winShell,
 		"compCtx_ != nullptr ? hostWindowOf(compCtx_) : nullptr")
+	// issue #162：候选窗显示/改尺寸不得重排 owner 的 z 序——带 owner 的 TOPMOST
+	// 窗口一 SetWindowPos 就会把 owner 所在窗口组抬到前面，自动布局宿主跟着
+	// 重排（表现为输入框尺寸/位置被候选窗带着变化）。
+	if data, err := fs.ReadFile(fsys, winShell); err == nil {
+		body, line, ok := cppFunctionBody(string(data), "void CandidateWindow::layoutAndPosition()")
+		if !ok {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 CandidateWindow::layoutAndPosition()", group, winShell))
+		} else if code := stripCppComments(body); !strings.Contains(code, "SWP_NOOWNERZORDER") {
+			*problems = append(*problems, fmt.Sprintf(
+				"%s：%s 的 layoutAndPosition（约第 %d 行）SetWindowPos 缺少 SWP_NOOWNERZORDER（候选窗不得重排 owner z 序）",
+				group, winShell, line))
+		}
+	}
+	// issue #162：同一次合成内本轮探不到锚点时沿用上一轮有效锚点，不再落到
+	// GDI 光标/鼠标兜底——XAML/CoreText 宿主没有 GDI caret，对刚 SetText 的范围
+	// GetTextExt 会间歇失败，旧实现在文本矩形与鼠标位置间来回跳（候选窗闪烁）。
+	checkContains(fsys, problems, group, winShell,
+		"const bool hadCaret = sameCtx && caretFound_;",
+		"if (!caretFound_ && hadCaret) {",
+		"// 本轮没探到、上一轮有：沿用旧锚点与精度标记，不落到兜底链。")
 }
 
 // checkWindowsVersionInfo 锁住「安装程序与 Windows 二进制都带版本信息 / app
