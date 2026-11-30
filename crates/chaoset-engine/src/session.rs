@@ -1071,9 +1071,12 @@ pub struct Session {
 ///   2) 剩余输入更能独立成词：空 > 全部是完整音节（`ge`）> 含碎片（`g`）；
 ///   3) 精确匹配（非模糊/非前缀）更多；
 ///   4) 消耗字母更多（省写 `niou` 对 niu 取 4 而不是 3）。
+///
 /// 模糊音下 `xing` 选「新」仍整串消耗（剩余 `g` 不如空）；`xinge` 选「心」剩
 /// `ge`（两种对齐的剩余都能成词，精确优先）；`xingan` 选「新港」[xin,gang] 整串
-/// 消耗（`gan` 是 gang 的 an/ang 模糊形态，`an` 不再残留）。
+/// 消耗（`gan` 是 gang 的 an/ang 模糊形态，`an` 不再残留）。带显式分隔符时每个块
+/// 对应用户划好的一个音节：优先整块消费（`xing'ai` 选「新」按模糊吃满 `xing` 剩
+/// `ai`），块不拆给两个音节。
 fn consume_input_prefix(input: &str, sylls: &[String], fuzzy: bool) -> (String, usize) {
     let mut aligner = PrefixAligner {
         input,
@@ -1166,9 +1169,23 @@ impl<'a> PrefixAligner<'a> {
                 .position(|&b| b == b'\'')
                 .map(|p| pos + p)
                 .unwrap_or(self.bytes.len());
-            for (len, exact) in
-                syllable_chunk_matches(&self.input[pos..end], &self.sylls[si], self.fuzzy)
-            {
+            let mut opts =
+                syllable_chunk_matches(&self.input[pos..end], &self.sylls[si], self.fuzzy);
+            if self.multi_chunk {
+                // 显式分块：块是用户划好的一个音节，优先整块消费——`xing'ai` 选「新」
+                // 按模糊吃满 xing 剩 ai，而不是按精确 xin 剩 g'ai。没有任何对齐能
+                // 吃满时才允许部分消费，并在此停止（块内残余不交给下一音节）。
+                let block_len = end - pos;
+                let full: Vec<(usize, bool)> = opts
+                    .iter()
+                    .copied()
+                    .filter(|(l, _)| *l == block_len)
+                    .collect();
+                if !full.is_empty() {
+                    opts = full;
+                }
+            }
+            for (len, exact) in opts {
                 // 显式分块输入：音节没吃满当前块时，块内残余不交给下一音节。
                 let sub = if self.multi_chunk && pos + len < end {
                     self.stop(pos + len, si + 1)
@@ -2590,6 +2607,9 @@ mod tests {
             // 省写取最长；显式分隔符跳过；对不上整体不匹配
             ("niounai", s(&["niu"]), false, "nai", 1),
             ("ni'hao'shi'jie", s(&["ni", "hao"]), false, "shi'jie", 2),
+            // 显式分块优先整块消费：模糊形态吃满块，不按精确前缀留残余
+            ("xing'ai", s(&["xin"]), true, "ai", 1),
+            ("xing'ai", s(&["xin", "ai"]), true, "", 2),
             ("zzz", s(&["jin"]), false, "zzz", 0),
             ("duankou", s(&["ni"]), false, "duankou", 0),
         ];
