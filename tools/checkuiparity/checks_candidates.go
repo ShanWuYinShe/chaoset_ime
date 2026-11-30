@@ -574,15 +574,17 @@ func checkCandidatePageSize(fsys fs.FS, problems *[]string) {
 		}
 	}
 	// 分页交织契约：排序 → 词典词组封顶（按交织前的连续词组计数）→ 交织 → 写回；
-	// 交织必须以 RANK_SINGLE_BACKFILL 为界（组合候选不会被提到首页）、首页配额自适应
-	//（前半前 6 个已有单字就不让位）。删任一处都会让「选单字翻整块词组」回归或把
-	// 续接词挤出首页（见 session.rs interleave_single_chars 注释的量化数据）。
+	// 交织必须以 RANK_SINGLE_BACKFILL 为界（组合候选不会被提到首页）、首页 6 位全给
+	// 词组（常用词零损失）、第 2 页起各半。删任一处都会让「选单字翻整块词组」回归
+	// 或把续接词挤出首页（见 session.rs interleave_single_chars 注释的量化数据）。
+	// 完整匹配契约：音节字母序列与输入一致的候选必须整串消耗。
 	checkContains(fsys, problems, group, "crates/chaoset-engine/src/session.rs",
 		"fn interleave_single_chars(",
 		"let sorted = cap_dict_phrases(sorted);",
 		"let sorted = interleave_single_chars(sorted, self.page_size);",
 		"if item.2 < RANK_SINGLE_BACKFILL {",
-		"let head_quota = if page_no == 0 { first_head } else { half };")
+		"let head_quota = if page_no == 0 { page_size } else { half };",
+		"matched == 0 || cand.typo_fix || exact_letters")
 }
 
 // checkCandidatePageArrows 双翻页箭头契约（issue#2，2026-11-12）：

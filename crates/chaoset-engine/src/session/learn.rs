@@ -159,7 +159,10 @@ impl Session {
     /// 「本次组词全部由渐进上屏段拼完」时，把整串记成带分段的整句习惯（Go
     /// learnProgressiveSequence）：下一轮完整输入同一串时整句候选被用户调频
     /// 加权。只记整句习惯、不记可被部分输入命中的「整词」候选；分段与音节对
-    /// 不上、太长或本身是词典词时不记（宁缺勿错）。
+    /// 不上、太长时不记（宁缺勿错）。**本身是词典词时仍要调频**（用户要求：逐字
+    /// 拼出的词下次置顶、用户词优先级最高）：整词选中走 `learn_selection` 会
+    /// `bump_word` 置顶，逐字拼出的同一个词不能反而按词典词频排在不常用的同音词
+    /// 之后；调频不带分段（2 字词典词打 shi 出「适配」前缀候选是正常行为）。
     pub(super) fn learn_progressive_sequence(&self, segs: &[(String, Vec<String>)]) {
         let Some(u) = self.user_dict.as_ref() else {
             return;
@@ -183,6 +186,7 @@ impl Session {
         }
         let syl_refs: Vec<&str> = sylls.iter().map(|s| s.as_str()).collect();
         if self.dict.contains_word(&word, &syl_refs) {
+            u.bump_word(&word, Some(&sylls.join("'")), None);
             return;
         }
         u.bump_word(&word, Some(&sylls.join("'")), Some(seg_words));
@@ -479,8 +483,8 @@ mod tests {
         );
     }
 
-    /// 词典多字词组封顶 2 页（12 条，按交织前的词组序列计数）；首页 = 5 个完整消费
-    /// 输入的词 + 末位 1 个首段单字（可发现性锚点），末页以单字收尾。简拼（zg/nh）
+    /// 词典多字词组封顶 2 页（12 条，按交织前的词组序列计数）；首页全是完整消费
+    /// 输入的词（常用词零损失），第 2 页起词组/单字各半，末页以单字收尾。简拼（zg/nh）
     /// 同样封顶，无兜底单字时不交织。
     #[test]
     fn dict_phrases_capped_at_two_pages() {
@@ -491,7 +495,16 @@ mod tests {
             assert_eq!(phrases, MAX_DICT_PHRASES, "{input}: 词典词组应恰好 2 页");
             let has_single = all.iter().any(|(t, ..)| t.chars().count() == 1);
             if has_single {
-                assert_eq!(all[5].0.chars().count(), 1, "{input}: 首页末位应是单字: {:?}", &all[..6]);
+                assert!(
+                    all[..6].iter().all(|(t, ..)| t.chars().count() >= 2),
+                    "{input}: 首页应全是词组: {:?}",
+                    &all[..6]
+                );
+                assert!(
+                    all[6..].iter().any(|(t, ..)| t.chars().count() == 1),
+                    "{input}: 第 2 页起应有单字: {:?}",
+                    &all[6..12]
+                );
                 assert_eq!(all.last().unwrap().0.chars().count(), 1, "{input}: 末页应以单字收尾");
             }
         }

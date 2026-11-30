@@ -947,25 +947,21 @@ fn filter_single_segment(pool: &mut Pool, patterns: &[Vec<Token>]) {
     });
 }
 
-/// 分页交织（用户要求：同时有词组和单字时「词组放前面、单字后面，一页 6 个平分」）：
-/// 排序后的列表是词组（≥2 字）全部在前、单字全部在后，逐字挑选要翻过整块词组、
-/// 选词组又要面对 300 个同音单字的 50 页尾。这里按页重排为「每页前半词组、后半
-/// 单字」（PAGE_SIZE=6：首页 5+1，之后每页 3+3），词组与单字各自的相对顺序不变，
-/// 一方不足时让出名额由另一方补满本页；总数与总页数不变。
+/// 分页交织（用户需求：常用词前两页可得；常用词没有时能迅速到单字逐字拼；逐字拼出
+/// 的词组学习后下次直接在前两页）。排序后的列表是「词组全部在前、首段同音单字
+/// （最多 300 个）全部在后」，逐字挑选要翻过整块词组。这里按页重排为：**首页纯词组**
+/// （6 位全给排序最前的候选，含用户学过的单字/回退单字——首页与交织前逐字节一致），
+/// **第 2 页起每页词组/单字各半（3+3）**，一方不足由另一方补满；总数与总页数不变。
 ///
-/// 为什么首页不是平分（用户心理学 + 3000 词量化）：首页第 4–6 位是「少打一个字母」
-/// 的续接词高频位（zhonggu→中国），首页 3+3 让续接词首页命中 96.0%→84.5%、4+2 →
-/// 90.4%，而 5+1 只 → 93.8%；逐字选单字是多段输入下的低频操作（单段输入直接选），
-/// 为它牺牲高频场景违背损失厌恶。首页末位放 1 个单字已足够建立「单字从这里开始」
-/// 的锚点，第 2 页起每页各半，选词组或单字都不必翻过整块另一方。只在同时存在词组与单字时启用——单段
-/// 输入（全单字）与无单字的输入保持原序。必须在 `cap_dict_phrases` 之后：词组封顶
-/// 按交织前的连续词组计数，`place_typo_fixed_position` 的「第 3 位」也在词组块内，
-/// 交织后仍落在第 1 页第 3 位（只要词组 ≥3 个）。
+/// 为什么首页不让位（用户心理学 + 3000 词量化）：首页第 4–6 位是「少打一个字母」的
+/// 续接词高频位（zhonggu→中国），首页让出 1 位续接词首页命中 96.0%→93.8%、3+3 →
+/// 84.5%；首页 6 位全给词组则零损失，且「常用词前两页」= 前 9 个词组（首页 6 +
+/// 第 2 页 3），第 2 页起每页都有单字可逐字拼。只在同时存在前后半时启用——单段
+/// 输入（全单字）与无兜底的输入保持原序。必须在 `cap_dict_phrases` 之后：词组封顶
+/// 按交织前的连续词组计数，`place_typo_fixed_position` 的「第 3 位」也在首页词组块内。
 /// 交织双方按排序层划分：前半 = `RANK_SINGLE_BACKFILL` 之前的全部候选（真实词组、
 /// 续接/前缀词、回退层单字、组合候选——彼此原有先后不变，所以组合候选不会被提到
-/// 首页）；后半 = 兜底单字块。首页配额自适应：前半的前 6 个里已经有单字（如 nihao 的
-/// 回退单字「你 尼 呢 拟」）时首页不让位，与交织前完全一致；只有首页被词组占满
-/// （xuesheng 12 个「学生X」）才让出末位给兜底单字作锚点。
+/// 首页）；后半 = 兜底单字块。
 fn interleave_single_chars(
     sorted: Vec<(Candidate, i32, i32)>,
     page_size: usize,
@@ -985,20 +981,11 @@ fn interleave_single_chars(
         }
     }
     let half = page_size / 2;
-    let first_head = if phrases
-        .iter()
-        .take(page_size)
-        .any(|(c, _, _)| c.text.chars().count() == 1)
-    {
-        page_size
-    } else {
-        page_size - 1
-    };
     let mut out = Vec::with_capacity(phrases.len() + singles.len());
     let mut page_no = 0usize;
     while !phrases.is_empty() || !singles.is_empty() {
-        // 首页最多让出末位（见上）；之后每页各半。一方剩余不足时让出名额给另一方补满。
-        let head_quota = if page_no == 0 { first_head } else { half };
+        // 首页全给前半（常用词零损失）；之后每页各半，一方剩余不足时让出名额给另一方补满。
+        let head_quota = if page_no == 0 { page_size } else { half };
         let mut s_quota = singles.len().min(page_size - head_quota);
         let p_quota = phrases.len().min(page_size - s_quota);
         s_quota = singles.len().min(page_size - p_quota);
@@ -2276,7 +2263,18 @@ impl Session {
         // 是待续组词的拼音）。
         let lower = self.input_raw.to_ascii_lowercase();
         let (rest, matched) = consume_input_prefix(&lower, &sylls, self.fuzzy);
-        let rest = if matched == 0 || cand.typo_fix {
+        // 完整匹配契约（用户硬要求）：候选音节的字母序列与输入完全一致（精确/连写/
+        // 歧义切分一致）时，无论逐音节对齐怎么判，都必须消耗全部拼音——这是对回溯
+        // 对齐的契约级兜底，将来改动对齐逻辑也不会让「xingai→新改」残留 ai。显式分隔
+        // 符（xing'ai）是用户划好的边界，不在此列；模糊/省写形态字母不一致，由回溯对齐
+        // 覆盖；纠错候选整串清空。
+        let exact_letters = !lower.contains('\'')
+            && sylls
+                .iter()
+                .map(|s| crate::syllable::canonical_syllable(s).into_owned())
+                .collect::<String>()
+                == lower;
+        let rest = if matched == 0 || cand.typo_fix || exact_letters {
             String::new()
         } else {
             rest
@@ -2741,9 +2739,9 @@ mod tests {
         );
     }
 
-    /// 分页交织：首页被词组占满时让出末位给兜底单字（锚点），之后每页词组/单字各半；
-    /// 首页本就有单字（nihao 的回退单字）、单段输入、无兜底单字的输入都保持原序；
-    /// 用户学过的单字仍居首；组合候选不会被提到首页；总数与页数不变。
+    /// 分页交织（用户需求：常用词前两页可得、没有时迅速到单字）：首页纯词组（与交织
+    /// 前逐字节一致），第 2 页起每页词组/单字各半，一方不足由另一方补满；单段输入、
+    /// 无兜底单字的输入保持原序；组合候选不会被提到首页；总数与页数不变。
     #[test]
     fn test_pages_interleave_backoff_single_chars() {
         let mut sess = Session::new(common_dict(), None);
@@ -2753,17 +2751,23 @@ mod tests {
         };
         assert_eq!(
             kinds(&comp),
-            vec![true, true, true, true, true, false],
-            "首页应 5 词组 + 1 单字: {:?}",
+            vec![true, true, true, true, true, true],
+            "首页应全是词组（常用词零损失）: {:?}",
             comp.candidates
         );
         let page1 = sess.next_page();
-        // xue 的单字只剩 2 个（首字「学」已作首页锚点），名额让给词组补满：4 + 2
         assert_eq!(
             kinds(&page1),
-            vec![true, true, true, true, false, false],
-            "第 2 页应词组在前、单字在后，单字不足由词组补满: {:?}",
+            vec![true, true, true, false, false, false],
+            "第 2 页应 3 词组 + 3 单字: {:?}",
             page1.candidates
+        );
+        let page2 = sess.next_page();
+        assert_eq!(
+            kinds(&page2),
+            vec![true, true, true, false, false, false],
+            "第 3 页应 3 词组 + 3 单字（12 个词组至此用完）: {:?}",
+            page2.candidates
         );
 
         // 首页本就有单字：与交织前完全一致
@@ -2776,6 +2780,92 @@ mod tests {
         let mut sess = Session::new(common_dict(), None);
         let comp = sess.input("ni", false).unwrap();
         assert!(comp.candidates.iter().all(|c| c.text == "你" || c.text.chars().count() == 1));
+    }
+
+    /// 用户词组优先级最高且出现在前两页：逐字拼出的词组（shipei → 适 + 配）学习后，
+    /// 再输入同一拼音时置顶首页，排在词典词之前；用户词组不封顶，超过 6 个时第 2 页
+    /// 继续排列、不被单字挤到第 3 页之后。
+    #[test]
+    fn test_user_phrase_ranks_first_within_two_pages() {
+        let user = Arc::new(UserDict::new::<&str>(None));
+        // 逐字拼「适配」：shipei 选「适」再选「配」→ 渐进上屏固化整句/词组
+        let mut sess = Session::new(common_dict(), Some(Arc::clone(&user)));
+        let comp = sess.input("shipei", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "适", "shi");
+        let rest = sess.select_prefix(idx).unwrap();
+        assert_eq!(rest.input, "pei");
+        let idx = find_candidate(&mut sess, &rest, "配", "pei");
+        sess.select_prefix(idx).unwrap();
+
+        // 下次输入 shipei：学过的「适配」置顶首页（from_user），排在词典词之前
+        let mut sess = Session::new(common_dict(), Some(Arc::clone(&user)));
+        let comp = sess.input("shipei", false).unwrap();
+        assert!(
+            comp.candidates.first().map(|c| c.text == "适配" && c.from_user).unwrap_or(false),
+            "学过的词组应置顶首页: {:?}",
+            comp.candidates
+        );
+
+        // 10 个用户词组：前两页的 9 个词组位（首页 6 + 第 2 页 3）全给用户词组且按序排列，
+        // 第 10 个在第 3 页首位——优先级最高 = 排在所有词典词之前，不是「不限数全在前两页」。
+        let user = Arc::new(UserDict::new::<&str>(None));
+        for i in 0..10 {
+            user.bump_word(&format!("组词{i}"), Some("shi'ji"), None);
+        }
+        let mut sess = Session::new(common_dict(), Some(Arc::clone(&user)));
+        let comp = sess.input("shiji", false).unwrap();
+        let page1 = sess.next_page();
+        let page2 = sess.next_page();
+        let phrases: Vec<&str> = comp
+            .candidates
+            .iter()
+            .chain(page1.candidates.iter())
+            .chain(page2.candidates.iter())
+            .filter(|c| c.text.chars().count() >= 2)
+            .map(|c| c.text.as_str())
+            .collect();
+        assert_eq!(
+            &phrases[..10],
+            (0..10).map(|i| format!("组词{i}")).collect::<Vec<_>>(),
+            "10 个用户词组应按序排在一切词典词之前（前两页 9 个词组位 + 第 3 页首位）"
+        );
+    }
+
+    /// 完整匹配契约（用户硬要求）：候选音节与输入字母序列完全一致（精确/歧义切分/偏长
+    /// 词）、纠错候选、双拼解码音节，选词后必须消耗全部拼音。模糊/省写形态由回溯
+    /// 对齐覆盖（见 test_select_prefix_fuzzy_alignment_*）。
+    #[test]
+    fn test_full_match_always_consumes_all_input() {
+        // 精确（歧义切分 xing|ai vs xin|gai）
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("xingai", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "新改", "xin'gai");
+        assert!(sess.select_prefix(idx).unwrap().input.is_empty());
+        // 偏长词（xin'gai'nian 对 xingai：输入在第 2 音节后耗尽）
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("xingai", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "新概念", "xin'gai'nian");
+        assert!(sess.select_prefix(idx).unwrap().input.is_empty());
+        // 续接（zhonggu → 中国，gu 是 guo 的前缀）
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("zhonggu", false).unwrap();
+        let idx = find_candidate(&mut sess, &comp, "中国", "zhong'guo");
+        assert!(sess.select_prefix(idx).unwrap().input.is_empty());
+        // 纠错候选（typo_fix）：整串清空
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("zhezhogn", false).unwrap();
+        let idx = comp
+            .candidates
+            .iter()
+            .position(|c| c.typo_fix)
+            .expect("zhezhogn 应有纠错候选");
+        assert!(sess.select_prefix(idx).unwrap().input.is_empty());
+        // 双拼：解码后的音节串与候选音节一致
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        let comp = sess.input("nihk", false).unwrap(); // 自然码 ni + hao → 你好
+        let idx = find_candidate(&mut sess, &comp, "你好", "ni'hao");
+        assert!(sess.select_prefix(idx).unwrap().input.is_empty());
     }
 
     #[test]
