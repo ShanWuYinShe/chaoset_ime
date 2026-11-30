@@ -2,18 +2,26 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## 未发布
+## v0.7.1（2026-11-30）
+
+> 从 v0.7.0 升级：本版全部是修复与体验改进，**无行为不兼容变化**；配置、用户词典文件与 IPC 协议均与 v0.7.0 兼容。
+
+- **改进(引擎/守护进程/三端)：用户词典查询改为音节 Trie + 连写哈希索引，异步管线取消硬等待超时，候选窗改为平静的 `...` 加载占位**：
+  - 引擎：新增 `crates/chaoset-engine/src/userdict/index.rs`（用户词典音节 Trie + 拼音连写哈希索引），用户库查询从 O(N) 全表扫描收敛到索引查找——索引只存结构化定位信息（表/键/预切分音节/连写串/词字数），调频次数与时间衰减仍实时读 `UserFile`，`bump_word`/`bump_phrase` 与 `save()` 不做整棵索引克隆；`compose()` 增加单次生命周期的用户查询缓存（`ComposeUserCache`：同一把读锁 + 单次时间戳、Bigram 键缓冲复用、相同 `(tokens, limit)` 查询去重、评分结果缓存）。
+  - 守护进程：Windows 命名管道 `flush` 不再调用 `FlushFileBuffers`——`WriteFile` 同步返回时数据已交给内核管道缓冲，而 `FlushFileBuffers` 会阻塞到客户端把字节读空（客户端超时/断连时把服务线程卡在同步等待上；`crates/chaoset-ipc` 本就明文禁止调用它）。
+  - 三端壳：异步引擎线程读取不再设硬超时（Windows `INFINITE` + `abortEvent_` 取消、macOS `unboundedRead`、Linux `setDeadlineMs(0)`），daemon 慢或长拼音不再被「请求超时」打断；失联重建不再 2s 强制按原始串落盘，改为按节流持续整串重建（daemon 存活由看门狗保证）。Windows/Linux 引擎线程在全拼下把积压的连续 `input` 合并成一次 IPC（双拼不合并——`;` 与键对解码会改变状态、可能触发上屏）。
+  - 候选窗：只要有影响候选的请求在飞（`isLoadingCandidates`：`input`/`rebuild`/退格/翻页），立即显示单条平静的 `...` 占位——次要文本色、无亮蓝高亮、无数字键帽、无学习星标、不响应点击，面板已显示时沿用先前真实宽度防边缘抖动；响应到达后只显示实际返回的候选（不足 6 项不补占位）。三端一致，由 `checkuiparity`「异步引擎管线」组断言。
 
 - **改进(三端体验)：修复 8 项用户可感知的输入体验问题（标点交替之外的审计清单全部落地）**：
-  - macOS 无组词时不再向客户端 \`insertText("")\`：NSTextView 会把空插入当成「替换当前选区」，有选区时退格会多删一个字；收尾改为先探测 \`markedRange\`，只在确实还有标记区时才动手。
-  - macOS「中英状态作用域」真正生效：壳按 UserDefaults \`ChaosetModeScope\` 读写全局/每应用两份状态（\`ChaosetEnglishMode\` / \`ChaosetProcessEnglishMode[bundleId]\`），切应用/换输入框不再回中文；旧 \`window\` 值与未知值分别归一化为 process/system。
+  - macOS 无组词时不再向客户端 `insertText("")`：NSTextView 会把空插入当成「替换当前选区」，有选区时退格会多删一个字；收尾改为先探测 `markedRange`，只在确实还有标记区时才动手。
+  - macOS「中英状态作用域」真正生效：壳按 UserDefaults `ChaosetModeScope` 读写全局/每应用两份状态（`ChaosetEnglishMode` / `ChaosetProcessEnglishMode[bundleId]`），切应用/换输入框不再回中文；旧 `window` 值与未知值分别归一化为 process/system。
   - macOS Shift 空按补两道守卫：Cmd/Ctrl/Option 已按住时不装填；按住 >0.6s（Shift+点击/滚轮/拖拽这些事件到不了 IMK）视为组合用途，不切中英。
   - 全/半角标点状态持久化到 UserDefaults，切应用/重启输入法后保持用户选择。
-  - 联想候选显示学习标记 \`*\`（此前硬编码 \`fromUser: false\`）；loading 占位期间点候选窗空白区会收起面板，不再静默吞点击。
-  - 组词中方向键/翻页键在结果在飞（loading \`...\` 占位）时改为**消费等待**：三端都不再落到 \`passThrough\` 把组词收尾、剩余拼音丢掉（Windows 的 \`wouldHandle\` 预告与 \`handleKey\` 同步）。
-  - 设置中心读写失败不再静默：启动读配置失败显示红色状态条；写失败把控件回退到真实配置并提示，不再 \`let _ =\` 假装成功（设置项事件拆到 \`events_settings.rs\`，保持文件预算）。
-  - Linux 改模糊音/双拼真正生效：设置中心先 SIGHUP 常驻引擎重载配置（\`settings_reload.cpp\`，含下次拉起 daemon 的参数）再重启 daemon，新 daemon 不再被旧参数拉起。
-  - 测试：macOS \`key_routing\` 新增 Shift 组合/长按、作用域两档、无标记区空插入、半角持久化共 6 条断言；\`checkuiparity\` 的方向键消费条件、onDismiss 双接线契约与变异测试同步更新。
+  - 联想候选显示学习标记 `*`（此前硬编码 `fromUser: false`）；loading 占位期间点候选窗空白区会收起面板，不再静默吞点击。
+  - 组词中方向键/翻页键在结果在飞（loading `...` 占位）时改为**消费等待**：三端都不再落到 `passThrough` 把组词收尾、剩余拼音丢掉（Windows 的 `wouldHandle` 预告与 `handleKey` 同步）。
+  - 设置中心读写失败不再静默：启动读配置失败显示红色状态条；写失败把控件回退到真实配置并提示，不再 `let _ =` 假装成功（设置项事件拆到 `events_settings.rs`，保持文件预算）。
+  - Linux 改模糊音/双拼真正生效：设置中心先 SIGHUP 常驻引擎重载配置（`settings_reload.cpp`，含下次拉起 daemon 的参数）再重启 daemon，新 daemon 不再被旧参数拉起。
+  - 测试：macOS `key_routing` 新增 Shift 组合/长按、作用域两档、无标记区空插入、半角持久化共 6 条断言；`checkuiparity` 的方向键消费条件、onDismiss 双接线契约与变异测试同步更新。
 
 - **修复(引擎/三端)：标点键不再「同键连按交替出英文标点」，中文引号能正常闭合，残缺组词与双拼半键不再丢字**：
   - 去掉句号/逗号的「同键连按全角⇄半角」循环（旧行为：连按得到 `。.。.`、`，,，`）。该行为依赖引擎侧看到完整按键流，而壳侧空格/回车/数字/鼠标/切窗口/切中英都**不经过引擎**，引擎无法判断两次同键是否相邻——用户「句号 + 空格/回车/点鼠标」后再按句号就会莫名得到英文句号，`。。。` 也会变成 `。.。`。现在宽度只由壳下发的全/半角状态（Shift+空格）决定，同一个键连按永远出同一个字符；需要半角标点用 Shift+空格显式切换。
