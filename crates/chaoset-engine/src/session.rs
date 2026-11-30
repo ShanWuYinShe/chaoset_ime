@@ -1870,15 +1870,34 @@ impl Session {
             .first()
             .map(|(c, _)| c.typo_fix)
             .unwrap_or(false);
-        self.last_preedit = if !self.all_candidates.is_empty()
-            && !patterns.is_empty()
-            && !patterns[0].is_empty()
-            && !top_is_typo
-        {
-            preedit_with_case(&self.input_raw, &patterns[0])
-        } else {
-            self.input_raw.clone()
-        };
+        // 展示切分（预编辑分隔 + 按词退格粒度）：默认取首选切分（最长贪心）；
+        // 首选候选的音节字母序列与输入完全一致、且输入没有显式分隔符时，跟随
+        // 首选候选的切分——`jineng` 首选「技能」[ji'neng] 时显示 ji'neng 而不是
+        // 最长贪心的 jin'eng（henan/hunan/keneng/sange 等高频词都属此类，词库审计
+        // 占 0.7%）。显式分隔符是用户划好的音节边界不改写；续接/模糊/纠错候选的
+        // 字母序列与输入不一致，自然不跟随。无候选时保留首选切分供按词退格。
+        let mut display_tokens: Vec<Token> = patterns.first().cloned().unwrap_or_default();
+        if !self.all_candidates.is_empty() && !top_is_typo && !self.input_raw.contains('\'') {
+            if let Some((top, _)) = self.all_candidates.first() {
+                let top_sylls: Vec<&str> = top.syllables.split('\'').collect();
+                if !top_sylls.iter().any(|s| s.is_empty()) && top_sylls.concat() == match_input {
+                    display_tokens = top_sylls
+                        .iter()
+                        .map(|s| Token {
+                            text: s.to_string(),
+                            is_exact: true,
+                        })
+                        .collect();
+                }
+            }
+        }
+        self.tokens = display_tokens.clone();
+        self.last_preedit =
+            if !self.all_candidates.is_empty() && !display_tokens.is_empty() && !top_is_typo {
+                preedit_with_case(&self.input_raw, &display_tokens)
+            } else {
+                self.input_raw.clone()
+            };
 
         self.paginate()
     }
@@ -2622,6 +2641,39 @@ mod tests {
                 sylls
             );
         }
+    }
+
+    /// 预编辑与按词退格跟随首选候选切分（词库审计：henan/hunan/jineng/keneng/sange
+    /// 等高频词的最长贪心切分与首选候选不一致，占 0.7%）。反向：显式分隔符不改写、
+    /// 首选为续接词（字母序列与输入不一致）时保持首选切分、大小写保留。
+    #[test]
+    fn test_preedit_follows_top_candidate_split() {
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("jineng", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "技能");
+        assert_eq!(
+            comp.preedit, "ji'neng",
+            "预编辑应跟随首选「技能」的切分，而非最长贪心 jin'eng"
+        );
+        // 按词退格粒度与预编辑一致：删掉 neng 剩 ji
+        let comp = sess.backspace_word();
+        assert_eq!(comp.input, "ji");
+
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("JINeng", false).unwrap();
+        assert_eq!(comp.preedit, "JI'Neng", "预编辑保留用户大小写");
+
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("jin'eng", false).unwrap();
+        assert_eq!(comp.preedit, "jin'eng", "显式分隔符是用户划好的边界，不改写");
+
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("zhongg", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "中国");
+        assert_eq!(
+            comp.preedit, "zhong'g",
+            "首选是续接词时字母序列与输入不一致，保持首选切分"
+        );
     }
 
     #[test]

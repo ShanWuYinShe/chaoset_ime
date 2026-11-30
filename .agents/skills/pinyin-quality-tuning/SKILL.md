@@ -370,6 +370,21 @@ grep -rn 'seq_segs\|learn_phrase\|learn_selection' crates/chaoset-engine/src/
 排查同类「选词后残留字母」用 `replay`：场景 `config.fuzzy=true` + `input` + `selectPrefix`，
 对比 `steps[-1].comp.input` 是否为空。
 
+### 陷阱 9：预编辑切分固定最长贪心，与首选候选不一致
+
+`tokenize_pinyin` 的首选切分是最长贪心（`dfs_full` 从长到短），预编辑分隔与按词退格
+粒度若固定用它，`jineng` 首选「技能」时显示 `jin'eng`、`henan` 显示 `hen'an`（河南）、
+`keneng` 显示 `ken'eng`（可能）——词库审计 12,000 词有 78 条（0.7%）不一致，且全是高频词。
+`compose` 在首选候选音节字母序列与输入完全一致、且输入无显式分隔符时用首选候选
+的切分生成预编辑（`display_tokens`，同时写回 `self.tokens` 供 `backspace_word`）；续接/
+模糊/纠错候选字母序列与输入不一致、显式分隔符是用户划好的边界，都不跟随。
+
+**模糊音下「精确匹配优先于模糊匹配」是陷阱**：实现并量化过（`fuzzy_hit` 标记 + 同层内
+精确先于模糊）——精确输入首选率 620→627，但模糊形态输入首页命中 325→307、首选
+310→138：「公司/政治/实际/事实/知识/显示」对分不清 zh/z、sh/s 的核心用户掉出首页。
+模糊音下同层按词频竞争是中性默认，不要再试这条路；若将来要做，必须先用「模糊形态输入
+首页命中率」做门禁（审计口径：随机一个音节换成 `fuzzy_syllable_variants` 变体）。
+
 ## 三、参数扫描纪律
 
 任何引入的经验参数（惩罚系数、阈值）都必须：
