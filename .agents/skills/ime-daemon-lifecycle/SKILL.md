@@ -171,6 +171,20 @@ Application Support），别急着当成 bug。真正的双实例是单实例锁
 - 手动复现：`chaosetd.exe -pipe -dict ... -seeddict ... -userdict ... -log ...`，
   再用 `chaosetctl.exe client -pipe` 验 IPC（唯一命令行工具；不认 `chaoset-cli.exe`）；
   不要以管理员身份启动 daemon。
+- **「打开程序后不能立马输入中文 / 记事本打不出字，其它程序正常」**：先看 `tsf.log` 里该
+  宿主进程有没有 `input active=1`（每进程只记一次）——没有就是激活闸门从未打开。闸门
+  `inputActive_` 由焦点 sink（`OnSetFocus`/`OnSetThreadFocus`/`OnActivated`）推进，
+  WinUI/XAML 宿主可能只投递按键、不投递焦点 sink；现行实现在 `OnTestKeyDown`/`OnKeyDown`
+  入口按 `isActiveTip()` 最近缓存 `profileActive_` 预筛补一次激活，生效会记
+  `input active=1 via key recovery`。若日志里是 `activetip query hr=... match=0`，说明
+  `GetActiveProfile` 在该宿主里返回的不是本输入法——根因在档案查询而不是焦点 sink，
+  按需激活救不了，要另开 issue。
+  「等一会就能输入」属 daemon 懒启动窗口（引擎线程连接 → 重建），不是本条。
+- **候选窗位置闪烁 / 宿主输入框跟着抖**：XAML/CoreText 宿主没有 GDI caret，对刚 `SetText`
+  的范围 `GetTextExt` 会间歇失败；现行 `render` 在本轮探不到锚点时沿用同一合成的上一轮
+  锚点（不再落到鼠标兜底），候选窗 `SetWindowPos` 带 `SWP_NOOWNERZORDER`（不抬升 owner
+  窗口组）。排障看 `candidate window create FAILED` / `render: preedit not written`；
+  复现必须在 Win11 新版记事本（Win10 经典记事本是 EDIT+CUAS，不是 XAML 宿主，不复现）。
 - 安装/升级不得强杀用户程序或系统输入宿主；被占用 DLL 由改名/重启替换。
 - 设置窗导入词库后重启 daemon 走 detached 启动，不能用等待进程退出的
   `settingsRunProcess`。
