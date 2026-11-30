@@ -395,3 +395,37 @@ fn test_node_max_freq_matches_words_on_both_build_paths() {
         .collect();
     assert_eq!(before_words, after_words, "两条建树路径的查询结果必须一致");
 }
+
+/// 碎片导航（z 展开 zi/zhi/zhe…）的输入序来自 HashMap 迭代，`query_exact`/`query_prefix`
+/// 必须用 字→音节 做同频次级键：不稳定排序在 limit 截断边界（zzz 首段 z 的兜底单字
+/// 恰好截在 freq=50）会随机保留/丢弃同频词，同一输入在不同进程给出不同候选。
+#[test]
+fn test_query_exact_same_freq_order_is_deterministic() {
+    let mut dict = Dictionary::new();
+    // 三个 z 开头音节各放同频单字，再加一个高频字保证截断边界落在同频段。
+    for (word, syl, freq) in [
+        ("只", "zhi", 50u32),
+        ("者", "zhe", 50),
+        ("则", "ze", 50),
+        ("在", "zai", 99),
+    ] {
+        dict.insert(WordEntry {
+            word: word.to_string(),
+            syllables: vec![syl.to_string()],
+            freq,
+        });
+    }
+    dict.sort_nodes();
+    for _ in 0..8 {
+        let words: Vec<&str> = dict
+            .query_exact(&["z"], 3)
+            .iter()
+            .map(|e| e.word.as_str())
+            .collect();
+        assert_eq!(
+            words,
+            vec!["在", "则", "只"],
+            "同频截断边界必须按字序确定保留: {words:?}"
+        );
+    }
+}
