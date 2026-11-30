@@ -363,7 +363,16 @@ impl Dictionary {
         let mut indices = Vec::new();
         Self::walk(&self.trie, syllables, false, &mut indices);
         let entries = &self.entries;
-        indices.sort_by(|&a, &b| entries[b].freq.cmp(&entries[a].freq));
+        // 同频词必须用字/音节做次级键：碎片导航（z 展开 zi/zhi/zhe…）的输入序来自
+        // HashMap 迭代，不稳定排序在 limit 截断边界（zzz 的首段 z 兜底单字恰好截在
+        // freq=50）会随机保留/丢弃同频词，同一输入在不同进程给出不同候选。
+        indices.sort_by(|&a, &b| {
+            entries[b]
+                .freq
+                .cmp(&entries[a].freq)
+                .then_with(|| entries[a].word.cmp(&entries[b].word))
+                .then_with(|| entries[a].syllables.cmp(&entries[b].syllables))
+        });
         indices.dedup();
         indices
             .into_iter()
@@ -378,7 +387,13 @@ impl Dictionary {
         let mut indices = Vec::new();
         Self::walk(&self.trie, syllables, true, &mut indices);
         let entries = &self.entries;
-        indices.sort_by(|&a, &b| entries[b].freq.cmp(&entries[a].freq));
+        indices.sort_by(|&a, &b| {
+            entries[b]
+                .freq
+                .cmp(&entries[a].freq)
+                .then_with(|| entries[a].word.cmp(&entries[b].word))
+                .then_with(|| entries[a].syllables.cmp(&entries[b].syllables))
+        });
         indices.dedup();
 
         indices
