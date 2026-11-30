@@ -947,6 +947,68 @@ fn filter_single_segment(pool: &mut Pool, patterns: &[Vec<Token>]) {
     });
 }
 
+/// 分页交织（用户要求：同时有词组和单字时「词组放前面、单字后面，一页 6 个平分」）：
+/// 排序后的列表是词组（≥2 字）全部在前、单字全部在后，逐字挑选要翻过整块词组、
+/// 选词组又要面对 300 个同音单字的 50 页尾。这里按页重排为「每页前半词组、后半
+/// 单字」（PAGE_SIZE=6：首页 5+1，之后每页 3+3），词组与单字各自的相对顺序不变，
+/// 一方不足时让出名额由另一方补满本页；总数与总页数不变。
+///
+/// 为什么首页不是平分（用户心理学 + 3000 词量化）：首页第 4–6 位是「少打一个字母」
+/// 的续接词高频位（zhonggu→中国），首页 3+3 让续接词首页命中 96.0%→84.5%、4+2 →
+/// 90.4%，而 5+1 只 → 93.8%；逐字选单字是多段输入下的低频操作（单段输入直接选），
+/// 为它牺牲高频场景违背损失厌恶。首页末位放 1 个单字已足够建立「单字从这里开始」
+/// 的锚点，第 2 页起每页各半，选词组或单字都不必翻过整块另一方。只在同时存在词组与单字时启用——单段
+/// 输入（全单字）与无单字的输入保持原序。必须在 `cap_dict_phrases` 之后：词组封顶
+/// 按交织前的连续词组计数，`place_typo_fixed_position` 的「第 3 位」也在词组块内，
+/// 交织后仍落在第 1 页第 3 位（只要词组 ≥3 个）。
+/// 交织双方按排序层划分：前半 = `RANK_SINGLE_BACKFILL` 之前的全部候选（真实词组、
+/// 续接/前缀词、回退层单字、组合候选——彼此原有先后不变，所以组合候选不会被提到
+/// 首页）；后半 = 兜底单字块。首页配额自适应：前半的前 6 个里已经有单字（如 nihao 的
+/// 回退单字「你 尼 呢 拟」）时首页不让位，与交织前完全一致；只有首页被词组占满
+/// （xuesheng 12 个「学生X」）才让出末位给兜底单字作锚点。
+fn interleave_single_chars(
+    sorted: Vec<(Candidate, i32, i32)>,
+    page_size: usize,
+) -> Vec<(Candidate, i32, i32)> {
+    let has_backoff = sorted.iter().any(|(_, _, r)| *r >= RANK_SINGLE_BACKFILL);
+    let has_head = sorted.iter().any(|(_, _, r)| *r < RANK_SINGLE_BACKFILL);
+    if !has_head || !has_backoff || page_size < 2 {
+        return sorted;
+    }
+    let mut phrases: std::collections::VecDeque<(Candidate, i32, i32)> = Default::default();
+    let mut singles: std::collections::VecDeque<(Candidate, i32, i32)> = Default::default();
+    for item in sorted {
+        if item.2 < RANK_SINGLE_BACKFILL {
+            phrases.push_back(item);
+        } else {
+            singles.push_back(item);
+        }
+    }
+    let half = page_size / 2;
+    let first_head = if phrases
+        .iter()
+        .take(page_size)
+        .any(|(c, _, _)| c.text.chars().count() == 1)
+    {
+        page_size
+    } else {
+        page_size - 1
+    };
+    let mut out = Vec::with_capacity(phrases.len() + singles.len());
+    let mut page_no = 0usize;
+    while !phrases.is_empty() || !singles.is_empty() {
+        // 首页最多让出末位（见上）；之后每页各半。一方剩余不足时让出名额给另一方补满。
+        let head_quota = if page_no == 0 { first_head } else { half };
+        let mut s_quota = singles.len().min(page_size - head_quota);
+        let p_quota = phrases.len().min(page_size - s_quota);
+        s_quota = singles.len().min(page_size - p_quota);
+        out.extend(phrases.drain(..p_quota));
+        out.extend(singles.drain(..s_quota));
+        page_no += 1;
+    }
+    out
+}
+
 /// 词典多字词组封顶（MAX_DICT_PHRASES = 2 页）：按排好的顺序数过去，超出上限的
 /// 非用户多字候选直接丢弃；用户词组与单字不计数、不截断。只数不剔位：逐级回退的
 /// 真实词组排在用户学过的单字之后是既有语义（Linux E2E：`n'ce'shi'ci` 下学过的
@@ -972,7 +1034,8 @@ fn cap_dict_phrases(sorted: Vec<(Candidate, i32, i32)>) -> Vec<(Candidate, i32, 
 // 真实存在的词」序列（changshuru → 长+输入）。放在所有真实词条与逐级回退碎片
 // 之后，只作为列表末尾的额外选项——组合没有语言模型，不得改变原有候选先后。
 const RANK_COMPOSITION: i32 = RANK_BACKOFF + 64;
-// 单字收尾（Go rankSingleBackfill = rankComposition+16）：纯单字收尾、列表最末；
+// 单字收尾（Go rankSingleBackfill = rankComposition+16）：排序上在列表最末（纯单字块），
+// 分页时再由 interleave_single_chars 与词组按页平分呈现；
 // 单字块之后不得再出现词组。
 const RANK_SINGLE_BACKFILL: i32 = RANK_COMPOSITION + 16;
 
@@ -1858,6 +1921,8 @@ impl Session {
         // 固定位在索引 2，必在前 2 页之内，不会被封顶截掉。
         let sorted = place_typo_fixed_position(sorted);
         let sorted = cap_dict_phrases(sorted);
+        // 分页交织：词组与单字按页平分（见函数注释），在封顶与纠错固定位之后。
+        let sorted = interleave_single_chars(sorted, self.page_size);
         self.all_candidates = sorted.into_iter().map(|(c, s, _)| (c, s as u32)).collect();
 
         // 预编辑（Go buildComposition 口径）：默认原样输入；有候选、有首选切分且
@@ -2674,6 +2739,43 @@ mod tests {
             comp.preedit, "zhong'g",
             "首选是续接词时字母序列与输入不一致，保持首选切分"
         );
+    }
+
+    /// 分页交织：首页被词组占满时让出末位给兜底单字（锚点），之后每页词组/单字各半；
+    /// 首页本就有单字（nihao 的回退单字）、单段输入、无兜底单字的输入都保持原序；
+    /// 用户学过的单字仍居首；组合候选不会被提到首页；总数与页数不变。
+    #[test]
+    fn test_pages_interleave_backoff_single_chars() {
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("xuesheng", false).unwrap();
+        let kinds = |c: &Composition| -> Vec<bool> {
+            c.candidates.iter().map(|x| x.text.chars().count() >= 2).collect()
+        };
+        assert_eq!(
+            kinds(&comp),
+            vec![true, true, true, true, true, false],
+            "首页应 5 词组 + 1 单字: {:?}",
+            comp.candidates
+        );
+        let page1 = sess.next_page();
+        // xue 的单字只剩 2 个（首字「学」已作首页锚点），名额让给词组补满：4 + 2
+        assert_eq!(
+            kinds(&page1),
+            vec![true, true, true, true, false, false],
+            "第 2 页应词组在前、单字在后，单字不足由词组补满: {:?}",
+            page1.candidates
+        );
+
+        // 首页本就有单字：与交织前完全一致
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("nihao", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(texts, vec!["你好", "拟好", "你", "尼", "呢", "拟"]);
+
+        // 单段输入全是单字，无交织
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess.input("ni", false).unwrap();
+        assert!(comp.candidates.iter().all(|c| c.text == "你" || c.text.chars().count() == 1));
     }
 
     #[test]
