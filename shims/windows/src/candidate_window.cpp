@@ -767,7 +767,12 @@ void CandidateWindow::layoutAndPosition() {
         SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, winW + 1, winH + 1, pt(16, dpi), pt(16, dpi)), TRUE);
     }
     if (posChanged) {
-        SetWindowPos(hwnd_, HWND_TOPMOST, winX, winY, winW, winH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        // SWP_NOOWNERZORDER（issue #162）：候选窗是 owner 的附属 TOPMOST 窗口，
+        // 显示/改尺寸时不得重排 owner 的 z 序——否则 owner 收到窗口位置变化、
+        // 自动布局宿主（开始菜单/搜索等 shell 宿主）会跟着重排，表现为输入框
+        // 尺寸/位置被候选窗带着变化。候选窗只负责出现在锚点下方。
+        SetWindowPos(hwnd_, HWND_TOPMOST, winX, winY, winW, winH,
+                     SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     }
     lastWindowRect_ = nextRc;
 }

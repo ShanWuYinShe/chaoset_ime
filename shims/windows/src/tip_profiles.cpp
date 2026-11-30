@@ -206,7 +206,10 @@ bool ChaosetTIP::isActiveTip() {
     // 档案查询器建不出来，后台 TIP 实例就会被当成激活着，继续建候选窗、
     // 挂全局钩子、处理按键——正是用户看到的「鼠标点了没反应 / 系统设置卡」。
     // 反过来 fail-closed 的最坏后果只是「输入法暂时不出候选」，比干扰系统小得多。
-    if (profileMgr_ == nullptr) return false;
+    if (profileMgr_ == nullptr) {
+        profileActive_ = false;
+        return false;
+    }
     TF_INPUTPROCESSORPROFILE prof{};
     const HRESULT hr = profileMgr_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD, &prof);
     // 首次查询结果留一条日志：否则「非激活整键放行」是否生效只能靠猜
@@ -219,6 +222,11 @@ bool ChaosetTIP::isActiveTip() {
                    prof.clsid == CLSID_ChaosetTIP ? 1 : 0);
     }
     // 查询失败同样 fail-closed：宁可放行按键，也不在不确定时干预用户。
-    if (FAILED(hr)) return false;
-    return prof.dwProfileType == TF_PROFILETYPE_INPUTPROCESSOR && prof.clsid == CLSID_ChaosetTIP;
+    if (FAILED(hr)) {
+        profileActive_ = false;
+        return false;
+    }
+    profileActive_ = prof.dwProfileType == TF_PROFILETYPE_INPUTPROCESSOR &&
+                     prof.clsid == CLSID_ChaosetTIP;
+    return profileActive_;
 }
