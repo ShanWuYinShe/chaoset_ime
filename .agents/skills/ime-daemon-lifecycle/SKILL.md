@@ -181,8 +181,8 @@ Application Support），别急着当成 bug。真正的双实例是单实例锁
   按需激活救不了，要另开 issue。
   「等一会就能输入」属 daemon 懒启动窗口（引擎线程连接 → 重建），不是本条。
 - **候选窗位置闪烁 / 宿主输入框跟着抖**：XAML/CoreText 宿主没有 GDI caret，对刚 `SetText`
-  的范围 `GetTextExt` 会间歇失败；`render` 在本轮探不到锚点时沿用同一合成的上一轮
-  锚点（不落到鼠标兜底），候选窗 `SetWindowPos` 带 `SWP_NOOWNERZORDER`（不抬升 owner
+  的范围 `GetTextExt` 会间歇失败；同一次合成内 `render` 探不到锚点时保留已探到的锚点
+  （只有从未探到才走鼠标兜底），候选窗 `SetWindowPos` 带 `SWP_NOOWNERZORDER`（不抬升 owner
   窗口组）。排障看 `candidate window create FAILED` / `render: preedit not written`；
   复现必须在 Win11 新版记事本（Win10 经典记事本是 EDIT+CUAS，不是 XAML 宿主，不复现）。
 - 安装/升级不得强杀用户程序或系统输入宿主；被占用 DLL 由改名/重启替换。
