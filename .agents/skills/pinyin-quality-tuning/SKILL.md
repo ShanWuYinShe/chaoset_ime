@@ -348,6 +348,27 @@ grep -rn 'seq_segs\|learn_phrase\|learn_selection' crates/chaoset-engine/src/
 `select_prefix` / `associate_select` 都走它；端到端回归至少覆盖「渐进拼词 → 再输入
 置顶」「相邻共现满阈值 → 词组」「部分输入不出整句尾巴」三条（`learn.rs` tests）。
 
+### 陷阱 8：渐进选词的拼音消耗按块贪心取最长
+
+`consume_input_prefix`（`session.rs`）负责「选了候选后剩多少输入」：按候选音节逐个在
+输入块头匹配。**不能贪心取最长匹配**：模糊音开启时 `xin` 的模糊形态是 `xing`，输入
+`xingai` 选「新改」[xin,gai] 会按 `xing`+`ai` 对齐，第二个音节对不上就停止，把 `ai` 留给
+下一轮（issue #162）；续接 `xinge`→「信鸽」剩 `e`、`xingan`→「新干」剩 `an` 同病。
+
+正确做法是**回溯对齐**：枚举每个音节在块头的全部对齐（精确/模糊/省写/前缀），按「匹配
+音节数 > 剩余能独立成词（空 > 全完整音节 > 含碎片） > 精确匹配数 > 消耗字母数」取最优；
+显式分隔符的块（`xing'ai`）不拆给两个音节。被否掉的两条路：
+- 「候选字母序列 == 输入去分隔符就整串清空」：续接/省写/前缀形态仍残留；
+- 「块头精确优先于模糊」：把模糊音单字 `xing`→「心」打断成剩 `g`。
+
+回归必须双向（`test_select_prefix_fuzzy_alignment_consumes_all` /
+`test_select_prefix_fuzzy_alignment_keeps_remainder_semantics` /
+`test_consume_input_prefix_alignment_table`）：正向证明三种残留形态整串消耗，反向证明
+`xing`→「心」整串、`xinge`→「心」剩 `ge`、省写 `niounai`→「牛」剩 `nai`、`zhonggu`→「中国」
+整串、`xing'ai` 不跨块都不变。非模糊音行为由冻结快照守住（改之前先跑一遍确认 0 差异）。
+排查同类「选词后残留字母」用 `replay`：场景 `config.fuzzy=true` + `input` + `selectPrefix`，
+对比 `steps[-1].comp.input` 是否为空。
+
 ## 三、参数扫描纪律
 
 任何引入的经验参数（惩罚系数、阈值）都必须：
