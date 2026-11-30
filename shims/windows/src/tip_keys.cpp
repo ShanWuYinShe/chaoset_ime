@@ -17,6 +17,7 @@ using namespace chaoset::win;
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM /*lParam*/,
 BOOL* pfEaten) {
     g_lastOp = kOpTestKeyDown;
+    ensureActiveForKeyDown();  // issue #162：焦点 sink 漏报的宿主按档案缓存补激活（见 tip_core.cpp）
     if (bailOutIfInactive()) {
         *pfEaten = FALSE;
         return S_OK;
@@ -91,6 +92,7 @@ BOOL* pfEaten) {
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnKeyDown(ITfContext* pic, WPARAM wParam, LPARAM /*lParam*/,
 BOOL* pfEaten) {
     g_lastOp = kOpKeyDown;
+    ensureActiveForKeyDown();  // issue #162：与 OnTestKeyDown 同语义（部分宿主只进 Key 阶段）
     if (bailOutIfInactive()) {
         *pfEaten = FALSE;
         return S_OK;

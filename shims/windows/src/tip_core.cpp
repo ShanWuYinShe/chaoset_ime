@@ -295,6 +295,7 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Deactivate() {
     }
     // 清激活闸门、摘 sink、销毁浮窗（托盘可见性与输入焦点解耦，见 issue #3）。
     inputActive_ = false;
+    profileActive_ = false;
     focused_ = false;
     unregisterTipFromThread(this);
     // 焦点 sink 必须在 tm_ 释放前成对摘除（幂等：Activate 失败/重复调用安全）。
@@ -813,6 +814,31 @@ void ChaosetTIP::updateInputActive(bool fromFocusEvent) {
 }
 
 
+// 按键路径的按需激活（issue #162）：
+// TSF 已把内容键投递到本实例，说明本线程就是当前输入线程；但部分宿主
+// （WinUI / Windows 11 新版记事本等）只投递按键、不投递 OnSetFocus /
+// OnSetThreadFocus，inputActive_ 会永久停在 false，用户表现为「打开程序
+// 后不能立马输入中文，等一会有的能恢复、有的等也没用」。
+//
+// 只在 OnTestKeyDown/OnKeyDown 入口调用；用 isActiveTip() 的最近缓存
+// （profileActive_）做零查询预筛，只有「档案仍是本输入法 + 本进程在前台」
+// 才补一次激活。非本输入法/后台预激活实例保持零动作；真正的档案复核仍由
+// updateInputActive 内的 isActiveTip() 完成（失败即不激活）。
+void ChaosetTIP::ensureActiveForKeyDown() {
+    if (inputActive_ || !profileActive_) return;
+    if (!foregroundIsSelf()) return;
+    focused_ = true;
+    updateInputActive(true);
+    if (inputActive_) {
+        static volatile LONG loggedRecover = 0;
+        if (InterlockedCompareExchange(&loggedRecover, 1, 0) == 0 && diagBudget()) {
+            diagPrintf(L"tsf.log", "input active=1 via key recovery pid=%lu\n",
+                       static_cast<unsigned long>(GetCurrentProcessId()));
+        }
+    }
+}
+
+
 // daemon 预热（保留原函数名/调用形态作为 checkuiparity 契约）：只入队，
 // CreateProcessW 在 ShellWorker 线程执行。每实例只发一次：旧实现每次焦点
 // 回来都发，连接失败时 worker 每次都 spawn chaosetd（tsf.log 大量
@@ -855,6 +881,7 @@ void ChaosetTIP::retireUiCompletely() {
 //（tip_profiles.cpp）；激活状态迁移只由通知驱动，按键路径零查询。
 void ChaosetTIP::switchToInactiveProfile() {
     inputActive_ = false;
+    profileActive_ = false;
     focused_ = false;
     postActiveReport(false, enMode_, false);
     retireUiCompletely();
