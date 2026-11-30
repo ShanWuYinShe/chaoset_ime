@@ -203,12 +203,18 @@ git status --short                            # 确认改动回来了
   必须保留该位置契约（`promote_typo_corrections` 与相关测试）。
 - **任何多段输入都可逐字挑选（单字兜底）**：回退本身仍只取首段 top10（避免
   候选池/翻页膨胀）；但任何多段输入（全拼/混拼/简拼，含 `shipei`、`kkdz`、
-  `zg`）都在列表末尾追加首段全量单字（`RANK_SINGLE_BACKFILL`，列表最末纯单字
-  收尾，单字块之后不得再出现词组），保证 `SelectPrefix` 能选到 top10 之外的字
+  `zg`）都在列表末尾追加首段全量单字（`RANK_SINGLE_BACKFILL`，排序层最末；分页再由
+  `interleave_single_chars` 与前面各层交织——首页被词组占满时让出末位 1 个单字作锚点、
+  之后每页各半，首页本就有单字/单段/无兜底时保持原序，总数与页数不变），保证 `SelectPrefix`
+  能选到 top10 之外的字
   （shipei → 适 + 配）。上限 `SINGLE_SYLLABLE_EXACT_LIMIT`=300；单段输入本身
   已是全量单字，不重复追加。错拼输入不追加（会破坏「纠错固定第 3 位」）。
   回归：`test_backoff_promotion_and_single_backfill`、
-  `test_typo_input_has_no_single_char_backfill`。
+  `test_typo_input_has_no_single_char_backfill`、`test_pages_interleave_backoff_single_chars`。
+  **首页不要平分**（用户心理学 + 3000 词量化）：首页第 4–6 位是「少打一个字母」的续接词
+  高频位，首页 3+3 让续接词首页命中 96.0%→84.5%、4+2 → 90.4%，5+1 只 → 93.8%；逐字选单字
+  是多段输入下的低频操作（单段输入直接选），为它牺牲高频场景违背损失厌恶。所以首页
+  配额自适应：前半前 6 个里已有单字就不让位，只有被词组占满才让出末位 1 个。
 - 任何改动都必须保持「真实词条优先」：组合候选不得进入首屏（`PAGE_SIZE` 内）。
 
 若将来重新评估任何拼合逻辑，注意这个坑：`UserDict::score` 返回「次数 × 500 ×
@@ -384,6 +390,17 @@ grep -rn 'seq_segs\|learn_phrase\|learn_selection' crates/chaoset-engine/src/
 310→138：「公司/政治/实际/事实/知识/显示」对分不清 zh/z、sh/s 的核心用户掉出首页。
 模糊音下同层按词频竞争是中性默认，不要再试这条路；若将来要做，必须先用「模糊形态输入
 首页命中率」做门禁（审计口径：随机一个音节换成 `fuzzy_syllable_variants` 变体）。
+
+### 陷阱 10：碎片导航的同频截断非确定性
+
+`Dictionary::query_exact` / `query_prefix` 对声母碎片（`z` 展开 zi/zhi/zhe…）的输入序来自
+HashMap 迭代；若只用不稳定 `sort_by(freq)` 再 `take(limit)`，截断边界恰好落在同频段时
+（`zzz` 首段 z 的兜底单字截在 freq=50：者/只/则…）哪些同频词被保留是随机的——同一输入
+在不同进程给出不同候选。这个问题藏在列表末尾（快照只记首页）从未暴露，分页交织把
+兜底首项提到首页后立刻被 `replay_output_is_byte_identical_for_tsv_and_binary` 抓住。
+修法：排序键补齐 `freq desc → word asc → syllables asc`（与 `query_exact_and_prefix` 一致）。
+回归：`dict::tests::test_query_exact_same_freq_order_is_deterministic`。排查同类问题的口径：
+同一场景用 debug `replay` 连跑 6 次 `md5` 必须一致，再比 TSV 与 `.bin`。
 
 ## 三、参数扫描纪律
 

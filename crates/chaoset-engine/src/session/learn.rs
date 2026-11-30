@@ -479,8 +479,9 @@ mod tests {
         );
     }
 
-    /// 词典多字词组封顶 2 页（12 条）：第 13 条起是首段单字且以单字收尾；首页仍全是
-    /// 完整消费输入的词。简拼（zg）同样封顶。
+    /// 词典多字词组封顶 2 页（12 条，按交织前的词组序列计数）；首页 = 5 个完整消费
+    /// 输入的词 + 末位 1 个首段单字（可发现性锚点），末页以单字收尾。简拼（zg/nh）
+    /// 同样封顶，无兜底单字时不交织。
     #[test]
     fn dict_phrases_capped_at_two_pages() {
         for input in ["shiji", "zg", "nh"] {
@@ -488,19 +489,17 @@ mod tests {
             let all = all_candidates(&mut sess, input);
             let phrases = all.iter().filter(|(t, ..)| t.chars().count() >= 2).count();
             assert_eq!(phrases, MAX_DICT_PHRASES, "{input}: 词典词组应恰好 2 页");
-            assert!(
-                all[MAX_DICT_PHRASES..]
-                    .iter()
-                    .all(|(t, ..)| t.chars().count() == 1),
-                "{input}: 第 3 页起应为纯单字收尾: {:?}",
-                &all[MAX_DICT_PHRASES..]
-            );
+            let has_single = all.iter().any(|(t, ..)| t.chars().count() == 1);
+            if has_single {
+                assert_eq!(all[5].0.chars().count(), 1, "{input}: 首页末位应是单字: {:?}", &all[..6]);
+                assert_eq!(all.last().unwrap().0.chars().count(), 1, "{input}: 末页应以单字收尾");
+            }
         }
         let mut sess = fresh(None);
         let comp = sess.input("shiji", false).unwrap();
         assert!(
-            comp.candidates.iter().all(|c| c.syllables == "shi'ji"),
-            "shiji 首页应全是完整消费输入的词: {:?}",
+            comp.candidates[..5].iter().all(|c| c.syllables == "shi'ji"),
+            "shiji 首页前 5 个应是完整消费输入的词: {:?}",
             comp.candidates
         );
     }
@@ -523,9 +522,16 @@ mod tests {
             20,
             "用户词组不得被上限截断"
         );
-        let first_dict = all.iter().position(|(.., u)| !u).unwrap();
+        // 分页交织后首页末位是兜底单字（非用户），「用户词组在词典词之前」在词组序列内断言。
+        let phrases: Vec<&(String, String, bool)> =
+            all.iter().filter(|(t, ..)| t.chars().count() >= 2).collect();
+        let first_dict = phrases.iter().position(|(_, _, u)| !*u).unwrap();
         assert!(
-            all[..first_dict].iter().filter(|(t, ..)| t.starts_with("组词")).count() == 20,
+            phrases[..first_dict]
+                .iter()
+                .filter(|(t, ..)| t.starts_with("组词"))
+                .count()
+                == 20,
             "全部用户词组应排在词典词之前"
         );
         assert_eq!(all[0].0, "事迹", "学过的精确词应置顶");
