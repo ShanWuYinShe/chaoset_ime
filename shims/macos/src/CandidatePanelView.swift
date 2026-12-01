@@ -687,14 +687,17 @@ extension CandidatePanelView {
 
     /// AX 子元素的屏幕 frame（extension 内访问 private hitAreas）。
     func axItemFrame(at index: Int) -> NSRect {
-        guard index < hitAreas.count, let window else { return .zero }
+        // 候选被 maxRows 截断时画出的行数少于 items.count：多出来的索引会落到
+        // hitAreas 里翻页/齿轮那几项上（hitAreas[index].index != index），必须拒绝。
+        guard index < hitAreas.count, hitAreas[index].index == index, let window else { return .zero }
         let windowRect = convert(hitAreas[index].rect, to: nil)
         return window.convertToScreen(windowRect)
     }
 
     /// AX 子元素的弱引用入口：AXPress 直接走与鼠标点击一致的回调。
     func axPressItem(at index: Int) {
-        guard index < hitAreas.count else { return }
+        // 只接受真正的候选行：被截断的行没有 hitArea，索引若落到翻页/齿轮区会误触发。
+        guard index < hitAreas.count, hitAreas[index].index == index else { return }
         let hit = hitAreas[index].index
         switch hit {
         case -1: onPageDown?()
