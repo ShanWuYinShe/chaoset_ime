@@ -32,9 +32,12 @@ daemon 与壳之间的纯数据协议;帧格式与传输契约的现行摘要见
 `Candidate` 新增可选 `segments`（仅整句式候选携带，引擎学习用的分段词文本；
 壳无需渲染，解码时忽略即可），学习记录在 Words/Phrases 表内以 `segs` 持久化。
 `Composition` 另有 `shuangpin`（双拼方案名，全拼为空；壳据此把双拼模式下的
-`;` 键路由到 `input` 而不是 `punct`——mspy 的 ing 韵母键是 `;`）与顶层
+`;` 键路由到 `input` 而不是 `punct`——**只有 mspy 的 ing 韵母键是 `;`**，zrm/flypy
+下引擎按标点处理，「半键 + `;`」会把半键随首选一起上屏）与顶层
 `committed`（本次调用需壳写入文档的文本：渐进上屏段，或双拼 `;` 触发的
-「首选词+标点」）。
+「首选词+标点」）。双拼下 `input` 是**引擎解码后的音节串**，相邻音节之间由引擎
+插显式分隔符（`xi'an`，避免连写被切成另一个音节）；壳原样回传 `base` 即可，
+不需要也不应该自己拼接。
 IPC 是纯数据协议：daemon 只返回协议 DTO（Rust 客户端侧为
 `crates/chaoset-ipc/src/dto.rs` 的 `Candidate` / `Composition` / `UserStats`，
 字段全部 `serde(default)`，兼容旧/新 daemon），

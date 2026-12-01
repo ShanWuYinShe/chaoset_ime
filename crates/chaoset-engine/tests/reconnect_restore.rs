@@ -74,7 +74,11 @@ fn restore_input_equals_typing_full_pinyin() {
         let mut restored = Session::new(Arc::clone(&dict), None);
         let comp = restored.restore_input(text);
         let got = composition_snapshot(&mut restored, comp);
-        assert_eq!(want.unwrap(), got, "restore_input({text}) 必须等价于逐键输入");
+        assert_eq!(
+            want.unwrap(),
+            got,
+            "restore_input({text}) 必须等价于逐键输入"
+        );
 
         assert_eq!(
             snapshot_backspace(&mut typed),
@@ -115,11 +119,13 @@ fn restore_input_shuangpin() {
         typed.input(key, false).unwrap();
     }
     let want = snapshot_input(&mut typed, "");
-    assert_eq!(want.0, "nihao", "逐键解码应得到 nihao");
+    // 逐键解码在已解码音节之间插显式分隔符（两键一对保证边界，连写可能构成另一音节）。
+    assert_eq!(want.0, "ni'hao", "逐键解码应得到 ni'hao");
 
     let mut restored = Session::new(Arc::clone(&dict), None);
     restored.set_shuangpin(Some(ShuangpinScheme::Zrm));
-    let comp = restored.restore_input("nihao");
+    // 壳重连送回的是上次 Composition.input（已含引擎插的分隔符）。
+    let comp = restored.restore_input("ni'hao");
     let got = composition_snapshot(&mut restored, comp);
     assert_eq!(want, got, "双拼重建必须等价于逐键解码");
 

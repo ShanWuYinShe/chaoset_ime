@@ -883,6 +883,12 @@ impl ShuangpinDecoder {
     pub fn scheme(&self) -> ShuangpinScheme {
         self.scheme
     }
+
+    /// 该方案是否把 `;` 当作键码（只有微软双拼的 `ing` 用它）。自然码/小鹏/小鹤
+    /// 的键码全是 `a-z`，对它们 `;` 永远是标点，不能拿去和暂存半键配对解码。
+    pub fn accepts_semicolon_key(&self) -> bool {
+        matches!(self.scheme, ShuangpinScheme::Mspy)
+    }
 }
 
 #[cfg(test)]
