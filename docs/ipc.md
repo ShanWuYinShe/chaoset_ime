@@ -70,8 +70,12 @@ Go 客户端（原 `ipc/` 包）已随 Go 侧实现退役删除，仓库不再�
   按当前用户 SID 生成 `\\.\pipe\chaoset-<SID>`；`ERROR_PIPE_BUSY` 时每 10ms 重试、最多 2s，
   其它错误立即失败）。`Client::connect_default()` 取平台默认端点。
 - 单连接串行：请求 id 从 1 自增，一次只有一个请求在途；需要并发就各自建连接。
-- 每次调用 5s 截止（Unix 用 socket 读写超时；Windows 用 overlapped I/O +
-  `WaitForSingleObject`，超时 `CancelIoEx` 回收请求），调用结束清除截止时间。
+- 每次调用 5s 截止，调用结束清除截止时间：Unix 每次读写前按**剩余量**重设 socket
+  超时（`SO_RCVTIMEO` 只约束单次 syscall，一帧分多段到达时每段重新获得完整截止会让
+  单次调用没有上界）；Windows 用 overlapped I/O + `WaitForSingleObject`，超时
+  `CancelIoEx` 回收请求。Windows 客户端 `CreateFileW` 带 SQOS
+  （`SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`）：只允许服务端识别、不得模拟
+  客户端（管道名可被同会话低权限进程抢注）。
 - 关闭连接规则：响应 id 与请求 id 不匹配（流已错位）→ 关连接并报
   `响应 ID 不匹配`；IO/解码/超时错误 → 关连接。**daemon 返回 `error` 不关连接**，
   错误原样包成 `daemon 返回错误: <e>`。连接关闭后再次调用直接报「连接已关闭」，
