@@ -224,6 +224,46 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 		fail("%s 找不到 EnginePump::stop 定义（签名变了？需同步更新本检查）", winEnginePumpCpp)
 	}
 
+	// h3) message-only 窗口的分发必须对重入安全：sink 回调可能重入
+	// registerTipOnThread/unregisterTipFromThread（宿主在回调内 Deactivate/Release
+	// 本实例或别的 TIP），直接 range-for g_tlFgTips 会因 erase 跳过实例、因 push_back
+	// 重分配悬垂迭代器（宿主进程崩溃），重入注销后的实例也已析构。每个分发点一律经
+	// dispatchToThreadTips：先拷贝注册表、逐个复核仍在注册表中再调用。
+	tt := stripCppComments(mustRead(fsys, winTipThreadCpp))
+	if body, line, ok := cppFunctionBody(tt, "static LRESULT CALLBACK tipMsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)"); ok {
+		if strings.Contains(body, "for (TipThreadSink* tip : g_tlFgTips)") {
+			fail("%s 的 tipMsgWndProc（约第 %d 行）直接遍历 g_tlFgTips——sink 重入增删注册表会悬垂迭代器/跳过实例（宿主崩溃），必须经 dispatchToThreadTips",
+				winTipThreadCpp, line)
+		}
+		if strings.Count(body, "dispatchToThreadTips(") < 5 {
+			fail("%s 的 tipMsgWndProc（约第 %d 行）分发点不足 5 处（前台/模式/提示/引擎结果/失联定时器）——每个分发点都必须经 dispatchToThreadTips",
+				winTipThreadCpp, line)
+		}
+	} else {
+		fail("%s 找不到 tipMsgWndProc 定义（签名变了？需同步更新本检查）", winTipThreadCpp)
+	}
+	if body, line, ok := cppFunctionBody(tt, "static void dispatchToThreadTips(Fn&& fn)"); ok {
+		if !strings.Contains(body, "const std::vector<TipThreadSink*> tips = g_tlFgTips;") ||
+			!strings.Contains(body, "for (TipThreadSink* tip : tips)") {
+			fail("%s 的 dispatchToThreadTips（约第 %d 行）必须先拷贝注册表再遍历——直接遍历 g_tlFgTips 会在重入 erase/push_back 后悬垂",
+				winTipThreadCpp, line)
+		}
+		if !strings.Contains(body, "tipStillRegistered(tip)") {
+			fail("%s 的 dispatchToThreadTips（约第 %d 行）调用 sink 前必须复核 tipStillRegistered(tip)——重入注销后的实例已析构",
+				winTipThreadCpp, line)
+		}
+	} else {
+		fail("%s 找不到 dispatchToThreadTips 定义（签名变了？需同步更新本检查）", winTipThreadCpp)
+	}
+	if body, line, ok := cppFunctionBody(tt, "static bool tipStillRegistered(TipThreadSink* tip)"); ok {
+		if !strings.Contains(body, "for (TipThreadSink* p : g_tlFgTips)") {
+			fail("%s 的 tipStillRegistered（约第 %d 行）必须查当前注册表 g_tlFgTips，而不是分发快照",
+				winTipThreadCpp, line)
+		}
+	} else {
+		fail("%s 找不到 tipStillRegistered 定义（签名变了？需同步更新本检查）", winTipThreadCpp)
+	}
+
 	// i) 文档必须记录异步管线契约（防止实现与 docs/ui-parity.md 脱节）。
 	checkContains(fsys, problems, group, uiParityDoc,
 		"异步引擎管线", "EnginePump", "kTipEngineResultMsg",

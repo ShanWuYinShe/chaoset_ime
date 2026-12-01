@@ -512,7 +512,11 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   隔离，同进程多个 TIP 不能共用）。按键只做三件事：把操作压入 `pendingOps_`、用
   `optimisticComp()`（最后一个已应用组词态 + 未应用输入/退格回放）立即渲染**乐观预编辑**、
   再把操作投递给引擎线程。结果按 seq 回投到 TIP 线程的 message-only 窗口
-  （`kTipEngineResultMsg` → `onWorkerEngineResult`）后**顺序应用**：成功结果先丢弃
+  （`kTipEngineResultMsg` → `onWorkerEngineResult`）后**顺序应用**（窗口过程的全部分发
+  经 `dispatchToThreadTips`：先拷贝 thread_local 注册表、逐个复核仍在注册表中再调用——
+  sink 回调可能重入 `registerTipOnThread`/`unregisterTipFromThread`（宿主在回调内
+  Deactivate/Release），直接遍历注册表会悬垂迭代器/跳过实例（宿主崩溃），重入注销后的
+  实例已析构、不得再调用）：成功结果先丢弃
   seq ≤ 本结果的乐观项，再更新组词/候选/上屏；**失败结果不弹出乐观项**（本地显示保留到
   整串重建覆盖）；纪元（`engineEpoch_`）不匹配的结果直接丢弃（失焦、取消、合成被宿主
   终止都走 `resetEnginePipeline`：纪元递增 + 清空乐观项 + 丢弃引擎线程积压 + 引擎复位）。
