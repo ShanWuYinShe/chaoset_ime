@@ -218,6 +218,9 @@ fn register_shutdown_handler(running: Arc<AtomicBool>, clean_path: Option<PathBu
     unsafe {
         libc::signal(libc::SIGINT, sig_handler as *const () as usize);
         libc::signal(libc::SIGTERM, sig_handler as *const () as usize);
+        // 终端关闭/会话结束的 SIGHUP 默认直接终止进程、不落盘；与 SIGINT/SIGTERM
+        // 走同一条优雅退出路径（同步落盘、清理 socket）。
+        libc::signal(libc::SIGHUP, sig_handler as *const () as usize);
     }
 
     thread::spawn(move || {
@@ -231,6 +234,11 @@ fn register_shutdown_handler(running: Arc<AtomicBool>, clean_path: Option<PathBu
     });
 }
 
+/// 控制台控制事件只投递给挂着控制台的进程：只有调试构建（未设
+/// `windows_subsystem = "windows"`）才可能收到 Ctrl+C / Ctrl+Break / 关闭控制台。
+/// 发行构建没有控制台，Run 项 / TSF 懒启动 / 注销 / 关机都不会触发本回调——
+/// daemon 被直接终止，学习数据只靠 2s 后台 flush 兜底（最多丢最近 2 秒），
+/// 没有同步落盘的优雅退出路径。
 #[cfg(windows)]
 fn register_shutdown_handler(running: Arc<AtomicBool>, _clean_path: Option<PathBuf>) {
     static mut RUNNING_PTR: *const AtomicBool = std::ptr::null();
@@ -496,7 +504,8 @@ fn main() {
     running.store(false, Ordering::SeqCst);
     let _ = flush_thread.join();
     if let Some(ref u) = user_dict {
-        // 正常退出同步落盘，同样走 ipc 模块的落盘锁。
+        // 正常退出同步落盘（Unix 信号 / Windows 仅调试构建的控制台事件可达），
+        // 同样走 ipc 模块的落盘锁。
         ipc::save_user_dict_now(u);
     }
 }
