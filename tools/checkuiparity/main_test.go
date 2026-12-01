@@ -768,7 +768,9 @@ func TestCheckMacTisRegisterIdempotent(t *testing.T) {
 //  9. 析构不停引擎线程（DLL 卸载后线程引用已释放对象）；
 //  10. EnginePump::start 退回「锁外才 CreateThread/赋值 thread_」（并发 stop() 误放行销毁）；
 //  11. EnginePump::stop 无句柄时无条件 joinOk_ = true（join 超时后线程仍在跑却放行销毁）；
-//  12. EnginePump::stop 无句柄时无条件 shutdown（碰引擎线程独占的传输层）。
+//  12. EnginePump::stop 无句柄时无条件 shutdown（碰引擎线程独占的传输层）；
+//  13. pipeIo 超时分支丢弃取消后 GetOverlappedResult 的返回值（边沿完成误判为断连）；
+//  14. pipeIo 超时分支不再先用 bWait=FALSE 探测。
 func TestCheckAsyncEnginePipeline(t *testing.T) {
 	files := []string{
 		winShell, winTransport, winCoreHpp, winCoreCpp, winCoreTest,
@@ -877,6 +879,16 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 	expect("stop 无句柄时无条件 shutdown", winEnginePumpCpp,
 		"            if (joinOk_) shutdown();", "            shutdown();",
 		"无线程句柄")
+	expect("pipeIo 丢弃取消后的返回值", winTransport,
+		"                            ok = ::GetOverlappedResult(pipe_, &ov, &cancelled, TRUE);",
+		"                            (void)::GetOverlappedResult(pipe_, &ov, &cancelled, TRUE);",
+		"返回值必须检查")
+	// 变异 14 只改超时分支里的探测（等待成功分支的同一语句保留），所以带上前一行的
+	// 局部变量声明做锚点。
+	expect("pipeIo 超时分支不再先探测", winTransport,
+		"                        DWORD cancelled = 0;\n                        ok = ::GetOverlappedResult(pipe_, &ov, &done, FALSE);\n",
+		"                        DWORD cancelled = 0;\n                        ok = FALSE;\n",
+		"bWait=FALSE) 探测")
 }
 
 // TestCheckCandidateNoPrivilege 锁住「候选窗无特权：焦点离开即收」的三端契约：
