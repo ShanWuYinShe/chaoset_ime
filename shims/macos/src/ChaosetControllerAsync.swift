@@ -105,6 +105,17 @@ extension ChaosetController {
         }
     }
 
+    /// 组词类操作：只有它们经 `submitOp` 进入 `pendingOps`，也只有它们的结果能按 seq
+    /// 弹出乐观项（非组词操作走 `submitNonComposingOp`，见 handleEngineResult）。
+    static func isComposingOp(_ kind: EngineOpKind) -> Bool {
+        switch kind {
+        case .input, .rebuild, .backspace, .backspaceWord, .nextPage, .prevPage, .selectPrefix, .punct:
+            return true
+        case .associate, .associateSelect, .userDelete, .reset, .resetComposition, .probe:
+            return false
+        }
+    }
+
     // MARK: - 入队
 
     func submitOp(_ op: EngineOp) {
@@ -344,8 +355,13 @@ extension ChaosetController {
             return
         }
         // 成功结果按 seq 顺序到达：seq <= 本结果的乐观项都已被引擎覆盖。
-        while let first = pendingOps.first, first.seq <= r.op.seq {
-            pendingOps.removeFirst()
+        // 但非组词操作（associate/associateSelect/userDelete 走 submitNonComposingOp，
+        // 本身不在 pendingOps 里）的成功结果不能连带弹出更早失败的组词项——那些键的
+        // 乐观预编辑还要留着等整串重建覆盖，否则「一个键都不丢」在这个窗口失效。
+        if Self.isComposingOp(r.op.kind) {
+            while let first = pendingOps.first, first.seq <= r.op.seq {
+                pendingOps.removeFirst()
+            }
         }
         engineLost = false
         stopEngineLostTimer()

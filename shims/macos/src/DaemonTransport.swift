@@ -270,6 +270,9 @@ final class DaemonTransport {
             let n = bytes.withUnsafeBufferPointer { buf in
                 Darwin.send(fd, buf.baseAddress! + off, bytes.count - off, 0)
             }
+            if n < 0, errno == EINTR {
+                continue  // 被信号打断：连接没坏，重发剩余字节（readAll 同样处理）
+            }
             guard n > 0 else {
                 logFailure("IPC send 失败 errno=\(errno) fd=\(fd)")
                 return false
