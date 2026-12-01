@@ -298,6 +298,14 @@ impl Pool {
             slot.2 = rank;
         }
     }
+
+    /// 候选的音节串（纠错提升配额按修正串分组用）。
+    fn syllables_of(&self, key: &str) -> String {
+        self.map
+            .get(key)
+            .map(|(c, _, _)| c.syllables.clone())
+            .unwrap_or_default()
+    }
 }
 
 /// 错拼修正的阶段一（Go addTypoCorrections）：生成修正串 → 查词库 → 以最低
@@ -475,6 +483,18 @@ fn add_typo_corrections(
     if shape.typo_suspicious || shape.mid_suspicious || tail_suspicious {
         // 含「反序双字母」时只使用最高置信度的归位修正；归位之外仍保留通用
         // 纠错作为兜底（单字候选来自这里），归位候选会无条件提升到精确层。
+        //
+        // 显式分隔符不参与编辑：生成器在含 `'` 的串上做互换/删除/插入，产物仍带
+        // `'`，而 has_clean_syllable_split 在 `'` 上直接 break → 修正串全被判否，
+        // 「分隔符 + 手误」（ni'hap）此前零纠错候选。改成按去分隔符的串生成，下文
+        // tail 完整性比较也用同一口径。
+        //
+        // 只在「除末位之外没有孤立声母碎片」时去分隔符：`dao'f'e`（正在打 dao'feng）
+        // 与 `ni'hap` 结构相同，但前者中段还有一个单字母碎片，属正常逐字输入——去
+        // 分隔符后 daofe 的邻键替换会造出 道德/倒戈/导热 这类整词并顶掉真正的前缀
+        // 候选（刀锋）。中段有碎片时保持原行为（不生成纠错），由前缀匹配接管。
+        let bare_input = input.replace('\'', "");
+        let input = if shape.mid_suspicious { input } else { bare_input.as_str() };
         let mistake_only = shape.mistake_input;
         let mut fixes: Vec<TypoCorrection> = Vec::new();
         if mistake_only {
@@ -753,6 +773,9 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
     if typo.added.is_empty() {
         return;
     }
+    // tail 完整性比较用去分隔符的输入：typo.lens 是修正串（已去分隔符）的长度，
+    // 含 `'` 的原串会让合法的插入修正被误判为「不完整」而不提升。
+    let bare_input_len = input.replace('\'', "").len();
     // 只有**纯错拼来源**的候选才保留整串消费标记：常规切分路径也命中的候选
     // 说明输入本身就能按音节消费到该词，渐进上屏必须保持既有语义。
     // rank 在常规路径命中去重时会降到 < rankTypoFix（add 只降不升），所以
@@ -786,7 +809,7 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
         }
         if typo.added.contains(&key)
             && *typo.is_near.get(&key).unwrap_or(&false)
-            && (!shape.tail_suspicious || *typo.lens.get(&key).unwrap_or(&0) >= input.len())
+            && (!shape.tail_suspicious || *typo.lens.get(&key).unwrap_or(&0) >= bare_input_len)
             && *score > best_typo_freq
         {
             best_typo_freq = *score;
@@ -835,13 +858,39 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
             }
             if typo.added.contains(&key)
                 && *typo.is_near.get(&key).unwrap_or(&false)
-                && (!shape.tail_suspicious || *typo.lens.get(&key).unwrap_or(&0) >= input.len())
+                && (!shape.tail_suspicious || *typo.lens.get(&key).unwrap_or(&0) >= bare_input_len)
             {
                 promote_keys.push(key);
             }
         }
+        // 提升数量封顶（与组合候选的 TYPO_PHRASE_PROMOTE_MAX=8 对齐）：每个修正串
+        // 最多取 8 个同音词，几十个修正串可累积上百条 typo_fix；一旦没有任何常规
+        // 精确词，它们会全部升到 RANK_EXACT、被 place_typo_fixed_position 整块插到
+        // 第 3 位之后，把续接/前缀/单字挤到后面。
+        // 配额按「修正串」分配后再补足：同一修正串的同音词入池时相邻，若直接取前 8
+        // 条，就等于只提升第一个修正串的 8 个同音词，第二个修正串的最佳候选（doa 的
+        // 「大」，来自 da 删 o）会被截在门外。
+        let promote_limit = 8usize;
+        let mut promoted = 0usize;
+        let mut rest: Vec<String> = Vec::new();
+        let mut seen_fix: std::collections::HashSet<String> = std::collections::HashSet::new();
         for key in promote_keys {
+            if seen_fix.insert(pool.syllables_of(&key)) {
+                pool.set_rank(&key, RANK_EXACT);
+                promoted += 1;
+                if promoted >= promote_limit {
+                    break;
+                }
+            } else {
+                rest.push(key);
+            }
+        }
+        for key in rest {
+            if promoted >= promote_limit {
+                break;
+            }
             pool.set_rank(&key, RANK_EXACT);
+            promoted += 1;
         }
     }
 }
@@ -1025,7 +1074,9 @@ fn cap_dict_phrases(sorted: Vec<(Candidate, i32, i32)>) -> Vec<(Candidate, i32, 
     sorted
         .into_iter()
         .filter(|(c, _, _)| {
-            if c.from_user || c.text.chars().count() < 2 {
+            // 纠错候选（typo_fix）不占词典词组配额：错拼时最多 8 条纠错组合排在最前，
+            // 计入 12 条会把常规词组直接丢弃（而不是后移到下一页）。
+            if c.from_user || c.typo_fix || c.text.chars().count() < 2 {
                 return true;
             }
             if kept_phrases >= MAX_DICT_PHRASES {
@@ -2055,11 +2106,13 @@ impl Session {
                         self.dp_lens.push(1);
                         self.after_append();
                     }
-                    ';' if self.dp_pending.is_none() => {
-                        // 没有暂存首键时 ';' 只能是标点：走完整 punct 语义（含
-                        // 半角与「组词中先上屏首选」），上屏文本放进
-                        // committed。不处理同一 text 中 ';' 之后的字符：punct 已
-                        // 结束本轮组词，壳按单键转发。
+                    ';' if self.dp_pending.is_none() || !self.scheme_accepts_semicolon() => {
+                        // ';' 只在微软双拼里是键码（ing）；其它方案或没有暂存首键时它
+                        // 只能是标点：走完整 punct 语义（含半角与「组词中先上屏首选」，
+                        // 暂存半键随首选一起上屏并清栈），上屏文本放进 committed。
+                        // 此前自然码/小鹤下「半键 + ;」会走配对解码失败路径，既不出
+                        // 分号、半键也被吞掉。不处理同一 text 中 ';' 之后的字符：punct
+                        // 已结束本轮组词，壳按单键转发。
                         let out = self.punct(";", half_width)?;
                         let mut comp = self.compose();
                         comp.committed = out;
@@ -2076,6 +2129,17 @@ impl Session {
                                 .and_then(|d| d.decode(&pair));
                             match syl {
                                 Some(syl) => {
+                                    // 相邻两个已解码音节之间插显式分隔符：两键一对已
+                                    // 保证音节边界，但连写后可能恰好构成另一个合法音节
+                                    // （zrm 的 xi + an → xian，会被切成「先」而不是
+                                    // 「西安」）。分隔符让 tokenize_pinyin 按真实边界
+                                    // 切分；它不是一次按键，不进 dp_lens（退格按整音节
+                                    // 回滚，前一音节弹出时顺带带走它）。
+                                    if !self.input_raw.is_empty()
+                                        && !self.input_raw.ends_with('\'')
+                                    {
+                                        self.input_raw.push('\'');
+                                    }
                                     self.input_raw.push_str(&syl);
                                     self.dp_lens.push(syl.chars().count());
                                     self.after_append();
@@ -2117,21 +2181,39 @@ impl Session {
         self.dp_lens.clear();
         self.page = 0;
         if self.shuangpin_decoder.is_some() {
-            // 双拼退格按「按键事件」整段回滚：重建后没有按键栈，回滚粒度取
-            // 首选切分的各音节长度（与逐键解码时的 dp_lens 同构）。
-            // 显式分隔符 `'` 是用户自己敲的一次按键（逐键路径 push(1)），这里同样
-            // 记成长度 1 的独立项：tokenize_pinyin 会丢掉分隔符，若直接按整串切分，
-            // 栈长之和会小于输入串，退格到分隔符就再也退不掉（残留的 `'` 会被回车
-            // 原样上屏）。
-            self.dp_lens.clear();
-            let lower = self.match_input();
-            for (is_sep, run) in split_separator_runs(&lower) {
-                if is_sep {
-                    self.dp_lens.push(1);
-                } else if let Some(first) = tokenize_pinyin(run).first() {
-                    self.dp_lens
-                        .extend(first.iter().map(|t| t.text.chars().count()));
-                }
+            self.rebuild_dp_lens();
+        }
+    }
+
+    /// 当前双拼方案是否把 `;` 当键码（只有微软双拼的 `ing` 用它）。
+    fn scheme_accepts_semicolon(&self) -> bool {
+        self.shuangpin_decoder
+            .as_ref()
+            .map(|d| d.accepts_semicolon_key())
+            .unwrap_or(false)
+    }
+
+    /// 双拼按键栈清空（整段上屏 / 组词结束时调用）：暂存半键与栈一起清，
+    /// 绝不让下一个按键与旧半键配成幽灵音节。
+    fn clear_dp_state(&mut self) {
+        self.dp_pending = None;
+        self.dp_lens.clear();
+    }
+
+    /// 双拼按键栈按当前 `input_raw` 重建：双拼退格按「按键事件」整段回滚，重建后
+    /// 没有逐键记录，回滚粒度取首选切分的各音节长度（与逐键解码时的 dp_lens 同构）。
+    /// 显式分隔符不占栈：它要么是引擎在已解码音节之间自动插入的，要么是用户敲的——
+    /// 退格弹出前一音节时顺带带走（见 `backspace`），不单独算一次退格。
+    fn rebuild_dp_lens(&mut self) {
+        self.dp_lens.clear();
+        let lower = self.match_input();
+        for (is_sep, run) in split_separator_runs(&lower) {
+            if is_sep {
+                continue;
+            }
+            if let Some(first) = tokenize_pinyin(run).first() {
+                self.dp_lens
+                    .extend(first.iter().map(|t| t.text.chars().count()));
             }
         }
     }
@@ -2201,6 +2283,11 @@ impl Session {
                     let cnt = cnt.min(chars.len());
                     let keep = chars.len() - cnt;
                     self.input_raw = chars[..keep].iter().collect();
+                    // 已解码音节之间由引擎插入的分隔符不是一次按键：弹出前一音节时
+                    // 顺带带走，否则退格后输入串以 `'` 结尾、预编辑残留分隔符。
+                    while self.input_raw.ends_with('\'') {
+                        self.input_raw.pop();
+                    }
                 }
                 None if !self.input_raw.is_empty() => {
                     // 栈已空但输入串还有字符（截断对齐留下的半个音节等无主字符）：
@@ -2274,6 +2361,7 @@ impl Session {
         self.learn_selection(&cand.text, &sylls, &segs);
         self.seq_segs.clear(); // 一次整词上屏：本次组词的渐进分段作废
         self.input_raw.clear();
+        self.clear_dp_state(); // 双拼：暂存半键与按键栈随组词一起清空
         self.compose();
 
         Ok(cand.text)
@@ -2308,12 +2396,19 @@ impl Session {
         // 对齐的契约级兜底，将来改动对齐逻辑也不会让「xingai→新改」残留 ai。显式分隔
         // 符（xing'ai）是用户划好的边界，不在此列；模糊/省写形态字母不一致，由回溯对齐
         // 覆盖；纠错候选整串清空。
-        let exact_letters = !lower.contains('\'')
+        // 双拼下的分隔符是引擎在已解码音节之间自动插入的（不是用户划的边界），判「字母
+        // 序列完全一致」时先去分隔符再比；全拼的显式分隔符仍是用户划定，不在此列。
+        let lower_for_exact = if self.shuangpin_decoder.is_some() {
+            lower.replace('\'', "")
+        } else {
+            lower.clone()
+        };
+        let exact_letters = (!lower.contains('\'') || self.shuangpin_decoder.is_some())
             && sylls
                 .iter()
                 .map(|s| crate::syllable::canonical_syllable(s).into_owned())
                 .collect::<String>()
-                == lower;
+                == lower_for_exact;
         let rest = if matched == 0 || cand.typo_fix || exact_letters {
             String::new()
         } else {
@@ -2322,11 +2417,19 @@ impl Session {
         let rest_empty = rest.is_empty();
         if rest_empty {
             self.input_raw.clear();
+            // 双拼：整段消费后暂存半键与按键栈随组词一起清空——半键残留会让已上屏
+            // 的段留在壳侧 marked 区不收尾，且下一键与旧半键配成幽灵音节。
+            self.clear_dp_state();
         } else {
             // rest 来自小写视图，ASCII 长度与原输入一致：按长度切回原输入，
             // 保留剩余字母的大小写。
             let keep = self.input_raw.len() - rest.len();
             self.input_raw = self.input_raw[keep..].to_string();
+            // 双拼：按键栈按剩余串重建，否则渐进选词后的退格粒度仍按旧栈算
+            // （选「你」后 hao 退一次剩 h 而不是空）。
+            if self.shuangpin_decoder.is_some() {
+                self.rebuild_dp_lens();
+            }
         }
 
         // 记录调频、共现、历史与词组进化
@@ -2924,8 +3027,9 @@ mod tests {
         let mut sess = Session::new(common_dict(), None);
         sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
         sess.input_with_base("", false, Some("ni'hao")).unwrap();
-        // 退格粒度是按键事件：整音节 hao → 分隔符 → 整音节 ni → 空。
-        assert_eq!(sess.backspace().input, "ni'");
+        // 退格粒度是按键事件：整音节 hao（顺带带走前面的分隔符）→ 整音节 ni → 空。
+        // 分隔符不单独占一次退格：双拼下它要么是引擎插的，要么用户敲的，都随前一音节
+        // 一起回滚。
         assert_eq!(sess.backspace().input, "ni");
         let comp = sess.backspace();
         assert_eq!(comp.input, "");
@@ -3709,7 +3813,9 @@ mod tests {
 
         sess.input("h", false).unwrap();
         let comp = sess.input("k", false).unwrap();
-        assert_eq!(comp.input, "nihao");
+        // 已解码音节之间由引擎插入显式分隔符（两键一对保证边界；连写可能构成另一
+        // 个合法音节，如 xi+an → xian），input 与 preedit 都按真实边界切分。
+        assert_eq!(comp.input, "ni'hao");
         assert_eq!(comp.preedit, "ni'hao");
         assert!(
             comp.candidates.iter().any(|c| c.text == "你好"),
@@ -3873,6 +3979,105 @@ mod tests {
                 .iter()
                 .map(|c| c.text.as_str())
                 .collect::<Vec<_>>()
+        );
+    }
+    /// 双拼：选词/渐进选词后暂存半键与按键栈必须清干净。此前半键残留会让已上屏的段
+    /// 留在壳侧 marked 区不收尾，且下一个按键与旧半键配成幽灵音节（n,i,h 选「你」后
+    /// 再敲 a 出「哈」）。
+    #[test]
+    fn test_shuangpin_selection_clears_pending_key() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        for k in ["n", "i", "h"] {
+            sess.input(k, false).unwrap();
+        }
+        let comp = sess.input("", false).unwrap();
+        assert_eq!(comp.dp_pending, "h");
+        let idx = comp.candidates.iter().position(|c| c.text == "你").unwrap();
+        let rest = sess.select_prefix(idx).unwrap();
+        assert!(rest.input.is_empty() && rest.dp_pending.is_empty());
+        // 下一个按键是新音节的首键，不与旧 h 配对。
+        let next = sess.input("a", false).unwrap();
+        assert!(next.input.is_empty(), "{:?}", next.input);
+        assert_eq!(next.dp_pending, "a");
+    }
+
+    /// 双拼：相邻已解码音节连写可能恰好构成另一个合法音节（zrm xi + an → xian），
+    /// 引擎在音节之间插显式分隔符让切分按真实边界走，「西安」必须排首页。
+    #[test]
+    fn test_shuangpin_decoded_syllables_keep_boundary() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        for k in ["x", "i", "a", "j"] {
+            sess.input(k, false).unwrap();
+        }
+        let comp = sess.input("", false).unwrap();
+        assert_eq!(comp.input, "xi'an");
+        assert_eq!(comp.preedit, "xi'an");
+        assert_eq!(comp.candidates[0].text, "西安", "{:?}", comp.candidates);
+    }
+
+    /// 双拼：非微软方案下 ';' 永远是标点——有暂存半键时也走 punct 语义（半键随首选
+    /// 一起上屏），不再被拿去配对解码失败后整体吞掉。
+    #[test]
+    fn test_shuangpin_semicolon_is_punct_for_non_mspy() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        sess.input("h", false).unwrap();
+        let comp = sess.input(";", false).unwrap();
+        assert!(comp.committed.ends_with('；'), "{:?}", comp.committed);
+        assert!(comp.dp_pending.is_empty() && comp.input.is_empty());
+        // 微软双拼的 ';' 仍是键码（l; → ling）。
+        let mut mspy = Session::new(common_dict(), None);
+        mspy.set_shuangpin(Some(ShuangpinScheme::Mspy));
+        mspy.input("l", false).unwrap();
+        let comp = mspy.input(";", false).unwrap();
+        assert_eq!(comp.input, "ling");
+    }
+
+    /// 续接第二层：末音节打到一半时 3 音节以上的衍生词也要出（中国人/北京大学）。
+    /// 旧实现对衍生层也要求「以 frag 开头」，第二层实际永远匹配不到。
+    #[test]
+    fn test_continuation_reaches_derived_syllable() {
+        let dict = common_dict();
+        let hits = dict.query_continuation(&["zhong"], "gu", 24);
+        let words: Vec<&str> = hits.iter().map(|(i, _)| dict.entries[*i].word.as_str()).collect();
+        assert!(words.contains(&"中国"), "{words:?}");
+        assert!(words.contains(&"中国人"), "衍生层必须可达: {words:?}");
+        let hits = dict.query_continuation(&["bei", "jing"], "d", 24);
+        let words: Vec<&str> = hits.iter().map(|(i, _)| dict.entries[*i].word.as_str()).collect();
+        assert!(words.contains(&"北京大学"), "{words:?}");
+    }
+
+    /// 带显式分隔符的错拼（ni'hap）也要触发纠错：生成器此前在含 `'` 的串上做编辑，
+    /// 产物全被 clean-split 判否，零纠错候选。
+    #[test]
+    fn test_typo_correction_with_separator() {
+        let dict = common_dict();
+        for (input, want) in [("ni'hap", "你好"), ("zhong'gup", "中国")] {
+            let mut sess = Session::new(Arc::clone(&dict), None);
+            let comp = sess.input(input, false).unwrap();
+            assert_typo_position(&comp.candidates, input, want);
+        }
+    }
+
+    /// 半打词的中间态（dao'fe，正在打 dao'feng）不能被纠错劫持：中段还有孤立声母
+    /// 碎片时不去分隔符生成修正串，否则 daofe 的邻键替换会造出 道德/倒戈/导热 顶掉
+    /// 真正的前缀候选 刀锋。
+    #[test]
+    fn test_mid_typing_with_separator_not_hijacked_by_typo() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("dao'fe", false).unwrap();
+        assert!(
+            comp.candidates.iter().all(|c| !c.typo_fix),
+            "半打词不应产生纠错候选: {:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+        assert!(
+            comp.candidates.iter().any(|c| c.text == "刀锋"),
+            "{:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
         );
     }
 }

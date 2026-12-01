@@ -488,11 +488,16 @@ impl Dictionary {
             seen: &mut std::collections::HashSet<usize>,
             entries: &'a [WordEntry],
         ) {
-            if depth > 2 {
+            if depth > 1 {
                 return;
             }
             for (syl, child) in node.children.iter() {
-                if !syl.starts_with(frag) {
+                // 只有 depth 0 是「frag 补全成的那个音节」：它必须以 frag 开头。
+                // depth 1 是再往下的衍生音节（中国→中国人 的 ren），与 frag 无关——
+                // 旧实现在这里也要求 starts_with(frag)，第二层实际永远匹配不到，
+                // 3 音节以上的衍生词（中国人/中关村/北京大学）在末音节打到一半时
+                // 全部不出；用户词库的同名实现却收整棵子树，同一词学过反而能出。
+                if depth == 0 && !syl.starts_with(frag) {
                     continue;
                 }
                 let r = if depth == 0 {
@@ -505,8 +510,10 @@ impl Dictionary {
                         out.push((id, r.clone()));
                     }
                 }
+                if depth == 0 {
                 walk_layers(child, depth + 1, &r, frag, out, seen, entries);
             }
+        }
         }
         for node in terminals {
             walk_layers(node, 0, "", frag, &mut out, &mut seen, entries);
@@ -517,10 +524,40 @@ impl Dictionary {
             let (ib, rb) = b;
             ra.len()
                 .cmp(&rb.len())
+                // 补全长度相同时，恰好接在 head 后一层的词（中国）优先于再往下一层的
+                // 衍生词（中国人）：后者多打一个音节才完整，末音节打到一半时前者更可能。
+                .then(
+                    entries[*ia]
+                        .syllables
+                        .len()
+                        .cmp(&entries[*ib].syllables.len()),
+                )
                 .then(entries[*ib].freq.cmp(&entries[*ia].freq))
                 .then(entries[*ia].word.cmp(&entries[*ib].word))
+                .then(entries[*ia].syllables.cmp(&entries[*ib].syllables))
         });
-        out.truncate(max_results);
+        // 衍生层（多补一个完整音节才完整的词，中国人/北京大学）单独配额：它们要再打
+        // 一个音节才可能是目标，排在所有「补全 frag 即成词」的候选之后，且最多占结果的
+        // 1/6（24 → 4）——否则高词频的 3 音节词会挤满候选页，把真正的 2 音节目标顶到
+        // 词典词组封顶（MAX_DICT_PHRASES=12）之外（实测 tail2 形态首页命中 −1.8pp）。
+        let head_sylls = tokens.len();
+        let derived_cap = (max_results / 6).max(2);
+        let mut kept = 0usize;
+        let mut derived = 0usize;
+        out.retain(|(idx, _)| {
+            if kept >= max_results {
+                return false;
+            }
+            let is_derived = entries[*idx].syllables.len() > head_sylls + 1;
+            if is_derived {
+                if derived >= derived_cap {
+                    return false;
+                }
+                derived += 1;
+            }
+            kept += 1;
+            true
+        });
         out
     }
 
