@@ -228,6 +228,7 @@ void IbusEngineState::markEngineLost() {
 void IbusEngineState::scheduleRebuild() {
         if (!engineLost_ || pump_ == nullptr) return;
         std::string base, text;
+        computeOptimistic(nullptr, &base, &text);
         if (base.empty() && text.empty()) {
             // 本地已无组词（失联期间退格删空）：没有重建目标，结束失联态并停看门狗；
             // 在飞结果已按纪元作废，下一键会重新进入失联/重建流程。
@@ -235,6 +236,13 @@ void IbusEngineState::scheduleRebuild() {
             stopLostTimer();
             return;
         }
+        const std::int64_t now = monotonicMs();
+        if (now - lastRebuildMs_ < kRebuildIntervalMs) return;
+        lastRebuildMs_ = now;
+        submitRebuild(base, text);
+    }
+
+void IbusEngineState::restartFromLocalState() {
         std::string base, text;
         computeOptimistic(nullptr, &base, &text);
         last_ = chaoset::Comp();
