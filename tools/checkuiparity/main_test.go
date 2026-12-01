@@ -562,7 +562,16 @@ func TestCheckShimModuleLayoutAndDocs(t *testing.T) {
 // GtkStack 页面误用 gtk_box_pack_start、胶囊导航不切 stack 页都必须被捕获。
 
 // TestCheckDllUnloadSafety 锁住 DLL 动态卸载安全：删掉 removeCrashHandler() 或
-// UnregisterClassW 必须被捕获（否则宿主会崩在已卸载模块里）。
+// UnregisterClassW 必须被捕获（否则宿主会崩在已卸载模块里）；worker 线程的
+// 卸载判定以线程句柄 signaled 为准（alive_ 清零后线程仍在 DLL 代码内返回），
+// 以下回退都必须被捕获：
+//  1. DllCanUnloadNow 去掉 shellWorkerThreadExited（退回只读 alive_，过早 S_OK）；
+//  2. threadExited 不看线程句柄直接返回 true；
+//  3. start() 退回「创建线程后立即关闭句柄」；
+//  4. start() 去掉旧线程退出期内的有界等待；
+//  5. 有界等待调到 5s（宿主 UI 线程长等）；
+//  6. loop() 在清 alive_ 之后还有工作（有界等待会等不到退出）；
+//  7. flushLogs 丢弃非日志任务不再记日志。
 func TestCheckDllUnloadSafety(t *testing.T) {
 	winText := string(readRepo(t, winShell))
 	diagText := readRepo(t, "shims/windows/src/diagnostics.cpp")
@@ -592,6 +601,53 @@ func TestCheckDllUnloadSafety(t *testing.T) {
 	if joined := strings.Join(problems, "\n"); !strings.Contains(joined, "removeCrashHandler") {
 		t.Fatalf("删掉卸载时 removeCrashHandler 应被捕获，实际：%v", problems)
 	}
+
+	// worker 线程句柄判定的 7 个变异（任一回归都会让 DLL 在线程仍执行其代码时被卸载）。
+	mut := func(name, old, new string, want ...string) {
+		t.Helper()
+		if !strings.Contains(winText, old) {
+			t.Fatalf("%s 未生效：%s 里找不到 %q", name, winShell, old)
+		}
+		problems = nil
+		checkDllUnloadSafety(fsys(strings.Replace(winText, old, new, 1)), &problems)
+		joined := strings.Join(problems, "\n")
+		if !strings.Contains(joined, groupDllUnload) {
+			t.Fatalf("%s 应被捕获，实际：%v", name, problems)
+		}
+		for _, w := range want {
+			if !strings.Contains(joined, w) {
+				t.Fatalf("%s 应报出 %q，实际：%v", name, w, problems)
+			}
+		}
+	}
+	mut("DllCanUnloadNow 退回只读 alive_",
+		"    if (!shellWorkerThreadExited()) return S_FALSE;\n", "",
+		"shellWorkerThreadExited")
+	mut("threadExited 不看线程句柄",
+		"        return thread_ == nullptr || WaitForSingleObject(thread_, 0) == WAIT_OBJECT_0;",
+		"        return true;",
+		"threadExited", "WaitForSingleObject(thread_, 0)")
+	mut("start() 创建线程后立即关闭句柄",
+		"        thread_ = CreateThread(nullptr, 0, &ShellWorker::threadProc, this, 0, nullptr);\n"+
+			"        if (thread_ == nullptr) {\n            alive_.store(false);\n            return;\n        }\n",
+		"        HANDLE th = CreateThread(nullptr, 0, &ShellWorker::threadProc, this, 0, nullptr);\n"+
+			"        if (th == nullptr) {\n            alive_.store(false);\n            return;\n        }\n"+
+			"        CloseHandle(th);\n",
+		"thread_ = CreateThread", "立即关闭句柄")
+	mut("start() 去掉旧线程退出期的有界等待",
+		"            if (WaitForSingleObject(thread_, kWorkerExitWaitMs) != WAIT_OBJECT_0) return;\n", "",
+		"kWorkerExitWaitMs")
+	mut("有界等待调到 5s（宿主 UI 线程长等）",
+		"constexpr DWORD kWorkerExitWaitMs = 50;", "constexpr DWORD kWorkerExitWaitMs = 5000;",
+		"≤ 50ms")
+	mut("loop() 清 alive_ 之后还有工作",
+		"        flushLogs();\n        // 先清 alive_（此后不再处理任务），但线程仍在 DLL 代码内返回——卸载安全\n"+
+			"        // 由 threadExited() 按句柄判定，不依赖这个标志。\n        alive_.store(false);\n",
+		"        alive_.store(false);\n        flushLogs();\n",
+		"最后一条语句")
+	mut("flushLogs 丢弃非日志任务不记日志",
+		"} else if (!dropLogged && diagBudget()) {", "} else if (false) {",
+		"diagBudget()")
 }
 
 // TestCheckRustCLIShipping 用真实构建/打包链验证「发行面 Rust 化」契约，并做变异：

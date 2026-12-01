@@ -445,7 +445,9 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   派发 UI、daemon 代拉起全部在 worker 执行。每 TIP 另有一个 `EnginePump` 引擎线程
   （独占连接、FIFO、结果经 `kTipEngineResultMsg` 回投），详见下面「异步引擎管线」条。
 - **异步日志**：`diagPrintf` 对 `tsf.log` 只做 `enqueueLogLine`（有界 ring，
-  worker 批量写盘；worker 未启动直接丢弃，**绝不回退同步写**）；按键路径不写盘
+  worker 批量写盘；worker 未启动直接丢弃，**绝不回退同步写**；worker 停止前
+  `flushLogs` 落盘积压日志，随之丢弃的非日志任务只在预算内记一次
+  `worker stopping: dropped pending task`）；按键路径不写盘
   （`candidate shown` 整条删除），前台风暴日志限流 5s。
 - **管道 I/O**：`FILE_FLAG_OVERLAPPED`；异步引擎线程读取不设硬超时（`INFINITE` +
   `abortEvent_` 经 `WaitForMultipleObjects` 等待响应或停机取消 `CancelIoEx`），
@@ -527,10 +529,14 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   不写盘）；真正的清理在 TIP 线程做，前台离开本进程自动撤销；按键/下一次
   Activate 时按需自愈重挂。
 - **生命周期安全**：worker 线程与 message-only 窗口计入 `DllCanUnloadNow`
-  （`shellWorkerAlive()`、`g_liveTipMsgWindows`），未退干净时返回 `S_FALSE`；
-  `DllMain(DETACH)` 只置停止标志不 join。每 TIP 的 `EnginePump` 线程随 TIP 对象存活：
-  析构时 `stop()` 有界 join，未能退出时故意不销毁对象（线程仍引用它），绝不让线程
-  跑进已卸载的 DLL；`EnginePump::start` 的
+  （`shellWorkerAlive()`、`g_liveTipMsgWindows`），未退干净时返回 `S_FALSE`；worker 的
+  最终判定以线程句柄 signaled 为准（`shellWorkerThreadExited()`）——`loop()` 末尾清
+  `alive_` 后线程仍在 DLL 代码内返回，只读 `alive_` 会让 `FreeLibrary` 后线程返回地址
+  落在已卸载内存。`ShellWorker` 保留线程句柄：`start()` 遇到退出中的旧线程先有界
+  等待（≤50ms，绝不在 UI 线程长等）再建新线程，绝不与退出中的线程并存；停止已
+  请求但线程未退时撤销停止让它继续服务。`DllMain(DETACH)` 只置停止标志不 join。
+  每 TIP 的 `EnginePump` 线程随 TIP 对象存活：析构时 `stop()` 有界 join，未能退出时
+  故意不销毁对象（线程仍引用它），绝不让线程跑进已卸载的 DLL；`EnginePump::start` 的
   CreateThread 与 `alive_`/`thread_` 在同一临界区完成，`stop()` 没有线程句柄时只有
   `alive_` 为假才 `joinOk()`（join 超时后句柄已关但线程仍在跑的情形继续拒绝销毁、
   不碰引擎线程独占的传输层）。
