@@ -5,7 +5,6 @@ use std::sync::Arc;
 #[cfg(any(windows, test))]
 use std::sync::{Condvar, Mutex};
 use std::thread;
-#[cfg(any(windows, test))]
 use std::time::Duration;
 
 #[cfg(windows)]
@@ -22,6 +21,11 @@ pub struct ServerConfig {
     pub traditional: bool,
     pub shuangpin: Option<ShuangpinScheme>,
 }
+
+/// accept 报非 WouldBlock 错误（典型 EMFILE：文件描述符耗尽）或连接线程起不来
+/// 后的退避：既不全速空转重试，也不会每圈刷一条日志。
+#[cfg(unix)]
+const ACCEPT_RETRY_WAIT: Duration = Duration::from_millis(50);
 
 #[cfg(unix)]
 pub fn run_unix_server(
@@ -40,19 +44,29 @@ pub fn run_unix_server(
                 let traditional = config.traditional;
                 let shuangpin = config.shuangpin;
 
-                thread::spawn(move || {
-                    let _ = stream.set_nonblocking(false);
-                    handle_connection(stream, dict, user_dict, fuzzy, traditional, shuangpin);
-                });
+                // thread::spawn 起不了线程会在主线程 panic、整个 daemon 退出；
+                // Builder::spawn 把它变成 io::Err：只丢这一条连接（stream 随闭包
+                // 一起被丢弃、关闭），退避后继续 accept。
+                let spawned = thread::Builder::new()
+                    .name("chaosetd-conn".to_string())
+                    .spawn(move || {
+                        let _ = stream.set_nonblocking(false);
+                        handle_connection(stream, dict, user_dict, fuzzy, traditional, shuangpin);
+                    });
+                if let Err(e) = spawned {
+                    eprintln!("启动连接线程失败，已关闭该连接: {}", e);
+                    thread::sleep(ACCEPT_RETRY_WAIT);
+                }
             }
             Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                thread::sleep(std::time::Duration::from_millis(10));
+                thread::sleep(Duration::from_millis(10));
             }
             Err(e) => {
                 if !running.load(Ordering::SeqCst) {
                     break;
                 }
                 eprintln!("接受连接失败: {}", e);
+                thread::sleep(ACCEPT_RETRY_WAIT);
             }
         }
     }

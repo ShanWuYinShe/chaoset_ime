@@ -54,37 +54,43 @@ fn spawn_pipe_worker(
     use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
 
-    let handle = create_named_pipe_instance(pipe_name)?;
+    // 句柄交给 NamedPipeStream 持有：线程起不来时闭包被丢弃，Drop 关闭句柄，
+    // 监听池每次重试不会泄漏一个管道实例；服务结束同样走这条 Drop。
+    let stream = NamedPipeStream {
+        handle: create_named_pipe_instance(pipe_name)?,
+    };
     let dict = Arc::clone(&config.dict);
     let user_dict = config.user_dict.clone();
     let fuzzy = config.fuzzy;
     let traditional = config.traditional;
     let shuangpin = config.shuangpin;
-    Ok(thread::spawn(move || {
-        // 同步句柄：阻塞到客户端连上；客户端抢在 ConnectNamedPipe 之前连上时
-        // 返回 ERROR_PIPE_CONNECTED（535），同样视为已连接。
-        let connected =
-            unsafe { ConnectNamedPipe(handle, std::ptr::null_mut()) != 0 || GetLastError() == 535 };
-        {
-            let (pending, signal) = &*refill;
-            *pending.lock().unwrap_or_else(|p| p.into_inner()) += 1;
-            signal.notify_one();
-        }
-        if connected && running.load(Ordering::SeqCst) {
-            handle_connection(
-                NamedPipeStream { handle },
-                dict,
-                user_dict,
-                fuzzy,
-                traditional,
-                shuangpin,
-            );
-        } else {
-            unsafe {
-                windows_sys::Win32::Foundation::CloseHandle(handle);
+    // thread::spawn 起不了线程会在主线程 panic、整个 daemon 退出；Builder::spawn
+    // 把它变成 io::Err，交给 run_listener_pool 退避重试。
+    thread::Builder::new()
+        .name("chaosetd-pipe".to_string())
+        .spawn(move || {
+            // 同步句柄：阻塞到客户端连上；客户端抢在 ConnectNamedPipe 之前连上时
+            // 返回 ERROR_PIPE_CONNECTED（535），同样视为已连接。
+            let connected = unsafe {
+                ConnectNamedPipe(stream.handle, std::ptr::null_mut()) != 0 || GetLastError() == 535
+            };
+            {
+                let (pending, signal) = &*refill;
+                *pending.lock().unwrap_or_else(|p| p.into_inner()) += 1;
+                signal.notify_one();
             }
-        }
-    }))
+            if connected && running.load(Ordering::SeqCst) {
+                handle_connection(
+                    stream,
+                    dict,
+                    user_dict,
+                    fuzzy,
+                    traditional,
+                    shuangpin,
+                );
+            }
+            // 未连上或 daemon 正在退出：stream 在此 drop（Disconnect + Close）。
+        })
 }
 
 pub struct NamedPipeStream {
