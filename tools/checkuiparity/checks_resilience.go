@@ -182,6 +182,36 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 		fail("%s 找不到析构函数", winTipCore)
 	}
 
+	// h2) EnginePump 的线程创建/停止不得留下「活着却没有句柄」的窗口：CreateThread
+	// 必须在 start() 的函数作用域临界区内完成（锁外才赋值 thread_ 时，并发 stop()
+	// 会落在「alive_ 已真、thread_ 仍空」的窗口里，误判「没有线程要 join」而放行
+	// 调用方销毁仍在被引擎线程使用的对象）；stop() 在没有句柄时只有线程确认已
+	// 退出（alive_ 为假）才允许销毁并 shutdown，绝不写成无条件 joinOk_ = true。
+	pump := stripCppComments(mustRead(fsys, winEnginePumpCpp))
+	if body, line, ok := cppFunctionBody(pump, "void EnginePump::start(DWORD tid)"); ok {
+		if !strings.HasPrefix(strings.TrimSpace(body), "std::lock_guard<std::mutex> lk(mu_);") ||
+			!strings.Contains(body, "thread_ = ::CreateThread(") {
+			fail("%s 的 EnginePump::start（约第 %d 行）必须先在函数作用域持 mu_ 再 CreateThread——锁外赋值 thread_ 会让并发 stop() 误放行销毁仍被引擎线程使用的对象",
+				winEnginePumpCpp, line)
+		}
+	} else {
+		fail("%s 找不到 EnginePump::start 定义（签名变了？需同步更新本检查）", winEnginePumpCpp)
+	}
+	if body, line, ok := cppFunctionBody(pump, "void EnginePump::stop()"); ok {
+		noHandle := cppBraceBlock(body, "if (thread_ == nullptr) {")
+		if noHandle == "" || !strings.Contains(noHandle, "joinOk_ = !alive_.load();") ||
+			!strings.Contains(noHandle, "if (joinOk_) shutdown();") {
+			fail("%s 的 EnginePump::stop（约第 %d 行）「无线程句柄」分支必须以线程确认退出（!alive_）决定 joinOk_ 并只在此时 shutdown——join 超时后句柄已关但线程仍在跑，放行销毁即 UAF",
+				winEnginePumpCpp, line)
+		}
+		if strings.Contains(body, "joinOk_ = true;") {
+			fail("%s 的 EnginePump::stop（约第 %d 行）出现无条件 joinOk_ = true——没有句柄时必须用 !alive_.load() 判定线程确已退出",
+				winEnginePumpCpp, line)
+		}
+	} else {
+		fail("%s 找不到 EnginePump::stop 定义（签名变了？需同步更新本检查）", winEnginePumpCpp)
+	}
+
 	// i) 文档必须记录异步管线契约（防止实现与 docs/ui-parity.md 脱节）。
 	checkContains(fsys, problems, group, uiParityDoc,
 		"异步引擎管线", "EnginePump", "kTipEngineResultMsg",

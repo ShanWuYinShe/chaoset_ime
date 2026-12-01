@@ -765,7 +765,10 @@ func TestCheckMacTisRegisterIdempotent(t *testing.T) {
 //  6. 宽限放弃不再按原始串落盘（丢键）；
 //  7. 乐观预编辑改回只读 comp_（首个按键后被放行成英文）；
 //  8. 引擎线程不再回投结果 / 不再 FIFO；
-//  9. 析构不停引擎线程（DLL 卸载后线程引用已释放对象）。
+//  9. 析构不停引擎线程（DLL 卸载后线程引用已释放对象）；
+//  10. EnginePump::start 退回「锁外才 CreateThread/赋值 thread_」（并发 stop() 误放行销毁）；
+//  11. EnginePump::stop 无句柄时无条件 joinOk_ = true（join 超时后线程仍在跑却放行销毁）；
+//  12. EnginePump::stop 无句柄时无条件 shutdown（碰引擎线程独占的传输层）。
 func TestCheckAsyncEnginePipeline(t *testing.T) {
 	files := []string{
 		winShell, winTransport, winCoreHpp, winCoreCpp, winCoreTest,
@@ -850,6 +853,23 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 		"        pump_->stop();", "", "pump_->stop()")
 	expect("文档不再写异步契约", uiParityDoc,
 		"kTipEngineResultMsg", "kTipResultMsg", "kTipEngineResultMsg")
+
+	// 线程句柄/重入分发的变异。第一个把 start() 的临界区退回成
+	// 「{ lock ... } 锁外 CreateThread」的旧结构：函数体首句不再是函数作用域的 lock_guard。
+	expect("start 锁外才建线程", winEnginePumpCpp,
+		"    std::lock_guard<std::mutex> lk(mu_);\n    if (alive_.load()) {\n        tid_ = tid;\n        return;\n    }\n"+
+			"    tid_ = tid;\n    stop_ = false;\n    if (stopEvent_ != nullptr) ::ResetEvent(stopEvent_);\n"+
+			"    alive_.store(true);\n    InterlockedIncrement(&g_liveEnginePumps);\n    thread_ = ::CreateThread(",
+		"    {\n    std::lock_guard<std::mutex> lk(mu_);\n    if (alive_.load()) {\n        tid_ = tid;\n        return;\n    }\n"+
+			"    tid_ = tid;\n    stop_ = false;\n    if (stopEvent_ != nullptr) ::ResetEvent(stopEvent_);\n"+
+			"    alive_.store(true);\n    InterlockedIncrement(&g_liveEnginePumps);\n    }\n    thread_ = ::CreateThread(",
+		"EnginePump::start", "函数作用域持 mu_")
+	expect("stop 无句柄时无条件 joinOk", winEnginePumpCpp,
+		"            joinOk_ = !alive_.load();", "            joinOk_ = true;",
+		"无线程句柄", "joinOk_ = true")
+	expect("stop 无句柄时无条件 shutdown", winEnginePumpCpp,
+		"            if (joinOk_) shutdown();", "            shutdown();",
+		"无线程句柄")
 }
 
 // TestCheckCandidateNoPrivilege 锁住「候选窗无特权：焦点离开即收」的三端契约：

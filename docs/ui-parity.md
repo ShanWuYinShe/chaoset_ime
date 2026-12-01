@@ -521,7 +521,10 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   （`shellWorkerAlive()`、`g_liveTipMsgWindows`），未退干净时返回 `S_FALSE`；
   `DllMain(DETACH)` 只置停止标志不 join。每 TIP 的 `EnginePump` 线程随 TIP 对象存活：
   析构时 `stop()` 有界 join，未能退出时故意不销毁对象（线程仍引用它），绝不让线程
-  跑进已卸载的 DLL。
+  跑进已卸载的 DLL；`EnginePump::start` 的
+  CreateThread 与 `alive_`/`thread_` 在同一临界区完成，`stop()` 没有线程句柄时只有
+  `alive_` 为假才 `joinOk()`（join 超时后句柄已关但线程仍在跑的情形继续拒绝销毁、
+  不碰引擎线程独占的传输层）。
 
 ## 按键与交互
 

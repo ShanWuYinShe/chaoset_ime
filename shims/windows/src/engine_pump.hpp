@@ -89,10 +89,14 @@ public:
     // 让激活后的首个内容键通常已处于已连接状态。
     void warmConnect();
     // 启动线程（幂等）。tid 是 TIP 线程 id，结果回投到该线程的 message-only 窗口。
+    // 线程创建与 alive_/thread_ 的更新在同一临界区内完成，stop() 不会观察到
+    // 「alive_ 已真、线程句柄仍空」的中间态。
     void start(DWORD tid);
-    // 停止并等待线程退出（有界：单个请求最长 kEngineRequestDeadlineMs）。
-    // 线程未能在等待窗口内退出时（理论上不会发生）保留对象不销毁，避免线程
-    // 引用已释放的 this：调用方据 joinOk() 决定是 delete 还是故意泄漏。
+    // 停止并等待线程退出：有界 join（kEngineStopWaitMs；引擎线程没有硬读取超时，
+    // 靠 stopEvent_ 立即 CancelIoEx 唤醒，正常毫秒内退出）。线程未能在等待窗口内
+    // 退出时保留对象不销毁，避免线程引用已释放的 this：调用方据 joinOk() 决定是
+    // delete 还是故意泄漏；joinOk() 为假还包括「上次 join 超时后句柄已关、线程
+    // 仍在运行」的情形，此后每次 stop() 都继续返回假，且不触碰引擎线程独占的传输层。
     void stop();
     bool alive() const { return alive_.load(); }
     bool joinOk() const { return joinOk_; }
