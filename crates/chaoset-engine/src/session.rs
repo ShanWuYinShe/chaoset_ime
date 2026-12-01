@@ -1845,8 +1845,8 @@ impl Session {
         // （仅全拼输入，候选音节数多于输入段数的后置——用户候选按 maxInputSegs
         // 判，非用户按首选切分判；简拼/混拼 token 数不是音节数，不参与）；
         // ③ 完整消费输入的候选（RANK_EXACT / RANK_INITIAL_EXACT，含提升到精确层
-        // 的纠错）优先于还要补字母的续接/偏长词——用户词组只在同一消费层级内置顶，
-        // 学过的续接词（shiji 下的 世界）仍排在 shi'ji 的词典词之后；
+        // 的纠错，以及**学过的续接词**）优先于还要补字母的续接/偏长词——未学过的
+        // 续接词（shiji 下的 世界）排在 shi'ji 的词典词之后，学过的置顶（见 a_full 判定）；
         // ④ 用户加权候选优先；⑤ 层级；⑥ 得分降序、词长、字典序。
         let input_segs = shape.input_segs;
         let max_input_segs = shape.max_input_segs;
@@ -1876,8 +1876,12 @@ impl Session {
                     };
                 }
             }
-            let a_full = a.2 <= RANK_INITIAL_EXACT;
-            let b_full = b.2 <= RANK_INITIAL_EXACT;
+            // 学过的续接词（from_user 且 rank ≤ RANK_CONTINUATION）视同完整消费：用户曾在这个
+            // 输入下确认过「少打一个字母」的词（shiji → 世界），下次同一输入它必须置顶，而不是
+            // 被 12 个精确词组压到第 4 页——用户明确「自己的词组习惯优先级最高」。学过的偏长词
+            // （rank PREFIX，学过「学生装」打 xuesheng）不提升：没打全时精确词更可能是目标。
+            let a_full = a.2 <= RANK_INITIAL_EXACT || (a.0.from_user && a.2 <= RANK_CONTINUATION);
+            let b_full = b.2 <= RANK_INITIAL_EXACT || (b.0.from_user && b.2 <= RANK_CONTINUATION);
             if a_full != b_full {
                 return if a_full {
                     Ordering::Less
