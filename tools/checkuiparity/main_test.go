@@ -770,7 +770,10 @@ func TestCheckMacTisRegisterIdempotent(t *testing.T) {
 //  11. EnginePump::stop 无句柄时无条件 joinOk_ = true（join 超时后线程仍在跑却放行销毁）；
 //  12. EnginePump::stop 无句柄时无条件 shutdown（碰引擎线程独占的传输层）；
 //  13. pipeIo 超时分支丢弃取消后 GetOverlappedResult 的返回值（边沿完成误判为断连）；
-//  14. pipeIo 超时分支不再先用 bWait=FALSE 探测。
+//  14. pipeIo 超时分支不再先用 bWait=FALSE 探测；
+//  15. tipMsgWndProc 退回直接 range-for g_tlFgTips（sink 重入 → 悬垂迭代器/跳过实例）；
+//  16. dispatchToThreadTips 不先拷贝注册表；
+//  17. dispatchToThreadTips 调用 sink 前不复核注册（重入注销后对象已析构）。
 func TestCheckAsyncEnginePipeline(t *testing.T) {
 	files := []string{
 		winShell, winTransport, winCoreHpp, winCoreCpp, winCoreTest,
@@ -882,6 +885,18 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 		"                        DWORD cancelled = 0;\n                        ok = ::GetOverlappedResult(pipe_, &ov, &done, FALSE);\n",
 		"                        DWORD cancelled = 0;\n                        ok = FALSE;\n",
 		"bWait=FALSE) 探测")
+	expect("tipMsgWndProc 退回直接遍历注册表", winTipThreadCpp,
+		"            dispatchToThreadTips([](TipThreadSink* tip) { tip->onWorkerEngineResult(); });",
+		"            for (TipThreadSink* tip : g_tlFgTips) {\n                if (tip != nullptr) tip->onWorkerEngineResult();\n            }",
+		"直接遍历 g_tlFgTips", "dispatchToThreadTips")
+	expect("dispatchToThreadTips 不先拷贝注册表", winTipThreadCpp,
+		"    const std::vector<TipThreadSink*> tips = g_tlFgTips;\n    for (TipThreadSink* tip : tips) {",
+		"    for (TipThreadSink* tip : g_tlFgTips) {",
+		"先拷贝注册表")
+	expect("dispatchToThreadTips 不复核注册", winTipThreadCpp,
+		"        if (tip != nullptr && tipStillRegistered(tip)) fn(tip);",
+		"        if (tip != nullptr) fn(tip);",
+		"tipStillRegistered")
 }
 
 // TestCheckCandidateNoPrivilege 锁住「候选窗无特权：焦点离开即收」的三端契约：
