@@ -259,7 +259,7 @@ fn export_failure_keeps_old_target_untouched() {
     let mut stdout: Vec<u8> = Vec::new();
     let err = run_local(&path, "export", true, Some(&target), "", &[], &mut stdout).unwrap_err();
     assert!(
-        err.contains("替换导出文件失败（旧文件保持不变）"),
+        err.contains("替换导出文件失败") && err.contains("旧文件未改动"),
         "err={err}"
     );
     assert!(target.is_dir(), "旧目标应保持原样");
