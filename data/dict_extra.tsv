@@ -106,3 +106,27 @@
 艹	cao	14
 诶	ei	16
 磺	huang	5
+# ── 人称代词 + 的：现代汉语最高频的两字组合，上游 jieba 词频表未收 ──
+# 权重按「X们的」词频必须低于「X们」定：我们 82 / 他们 80 / 你们 70 / 她们 59 / 咱们 54（词库现值）。
+我的	wo de	900000
+你的	ni de	700000
+他的	ta de	600000
+她的	ta de	200000
+我们的	wo men de	22000
+他们的	ta men de	16000
+你们的	ni men de	4000
+她们的	ta men de	3000
+咱们的	zan men de	1500
+# ── 高频口语组合（主谓/问候/应答），上游词表未收；词频须低于其「词根」（我们 82、你好 52、可以 61…）──
+我是	wo shi	300000
+你是	ni shi	30000
+他是	ta shi	30000
+她是	ta shi	20000
+我们是	wo men shi	16000
+我的天	wo de tian	30000
+人家的	ren jia de	20000
+辛苦了	xin ku le	30000
+中午好	zhong wu hao	20000
+可以了	ke yi le	5000
+好的吧	hao de ba	10000
+我很好	wo hen hao	15000
