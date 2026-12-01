@@ -122,8 +122,22 @@ HWND ChaosetTIP::menuOwnerWindow() {
 }
 
 
+// 候选窗右键菜单跟踪开关。菜单模态期间（候选窗是菜单的 owner，不能销毁）失焦 /
+// 前台离开 / 切走输入法的退场全部被 contextMenuTracking_ 吞掉、只记 menuRetirePending_；
+// 菜单关闭时按**当前真实状态**各补做一次，而不是重放事件：输入法已切走 → 彻底
+// 退场；TSF 焦点已丢 → OnSetFocus(FALSE) 的完整收尾；前台已离开本进程 → 前台离开
+// 收口。状态都已恢复（用户在菜单期间又切回来）时什么都不做。
 void ChaosetTIP::setContextMenuTracking(bool active) {
     contextMenuTracking_ = active;
+    if (!active && menuRetirePending_) {
+        menuRetirePending_ = false;
+        if (!inputActive_ || !profileActive_) retireUiCompletely();
+        if (!focused_) {
+            OnSetFocus(FALSE);
+        } else if (!foregroundIsSelf()) {
+            onForegroundChanged(GetForegroundWindow());
+        }
+    }
 }
 
 

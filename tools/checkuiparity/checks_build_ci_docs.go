@@ -68,7 +68,7 @@ var shimModuleBudgets = []shimModuleBudget{
 	// 只剩类厂/导出/DllMain/DllGetClassObject/DllCanUnloadNow（≤2000 目标达成）。
 	// 新文件预算按实测行数留余量，防止回搬大文件。
 	{"shims/windows/src/win32.cpp", 1200},
-	{"shims/windows/src/tip.hpp", 500},
+	{"shims/windows/src/tip.hpp", 510},
 	{"shims/windows/src/tip_core.cpp", 1100},
 	// tip_profiles.cpp：2026-11-13 从 tip_core.cpp 按「TSF 信号 sink 与激活档案」
 	// 职责拆出（键盘布局切换只有 ITfInputProcessorProfileActivationSink 通知，

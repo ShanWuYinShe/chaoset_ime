@@ -159,12 +159,12 @@ Windows 只有 `chaosetctl.exe`。）
 | 文件 | 职责 | 依赖 | 预算 |
 | :--- | :--- | :--- | :--- |
 | `win32.cpp` | DLL 生命周期编排：ChaosetFactory、ChaosetRunUi 导出、DllMain/DllGetClassObject/DllCanUnloadNow、g_liveObjects 存活计数 | 全部 Windows 壳模块（含 tip.hpp） | ≤1200（当前 129；≤2000 目标已达成） |
-| `tip.hpp` | TIP 主体 class ChaosetTIP 完整声明（成员/嵌套 ContextRef/继承接口与 TipThreadSink/UiElementHost）、kVk*/kPageSize 常量、UILess 协商成员、异步管线成员 | candidate_window, mode_toast, engine_pump, tip_thread, tip_ids, shell_worker, winutil, config, transport, daemon, diagnostics, core | ≤500 |
+| `tip.hpp` | TIP 主体 class ChaosetTIP 完整声明（成员/嵌套 ContextRef/继承接口与 TipThreadSink/UiElementHost）、kVk*/kPageSize 常量、UILess 协商成员、异步管线成员、右键菜单期间退场推迟标志（`menuRetirePending_`） | candidate_window, mode_toast, engine_pump, tip_thread, tip_ids, shell_worker, winutil, config, transport, daemon, diagnostics, core | ≤510 |
 | `tip_core.cpp` | TIP 生命周期/激活状态机/中英模式/前台钩子/worker 回投入口 | tip.hpp | ≤1100（当前 ~955） |
 | `tip_profiles.cpp` | TSF 信号 sink：ITfThreadFocusSink/ITfActiveLanguageProfileNotifySink/ITfInputProcessorProfileActivationSink（键盘布局切换只有它通知，托盘隐藏权威事件）的挂载与回调、isActiveTip 激活档案查询 | tip.hpp | ≤300 |
 | `tip_keys.cpp` | ITfKeyEventSink 五入口、Shift 状态机、修饰键/键位映射、wouldHandle/handleKey | tip.hpp | ≤1100 |
 | `tip_composition.cpp` | EditSession + focusContext/can*/render/光标/预编辑/提交/结束合成/双拼方案与会话收尾；UILess 官方协商（BeginUIElement/UpdateUIElement/EndUIElement） | tip.hpp, core | ≤900 |
-| `tip_candidates.cpp` | 候选点选/删除/翻页、showToast、设置窗入口、联想面板与 CandidateWindowHost 转发 | tip.hpp | ≤500 |
+| `tip_candidates.cpp` | 候选点选/删除/翻页、showToast、设置窗入口、联想面板与 CandidateWindowHost 转发、右键菜单跟踪期间退场的推迟与菜单关闭后按当前状态补做（`setContextMenuTracking`） | tip.hpp | ≤500 |
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
 | `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |

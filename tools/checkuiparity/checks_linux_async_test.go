@@ -98,4 +98,10 @@ func TestCheckLinuxAsyncPipelineMutations(t *testing.T) {
 		"            if (!text.empty()) commit(all);",
 		"            // 兜底删除",
 		"if (!text.empty()) commit(all);")
+	expect("失败的 kRebuild 不出队（失联期间队列无界增长）", linuxAsync,
+		"        if (r.op.kind == EngineOpKind::kRebuild) {\n            for (auto it = pendingOps_.begin(); it != pendingOps_.end(); ++it) {\n                if (it->seq == r.op.seq) { pendingOps_.erase(it); break; }\n            }\n        }\n",
+		"", "失败的 kRebuild 出队")
+	expect("本地无组词时不结束失联态", linuxAsync,
+		"            engineLost_ = false;\n            stopLostTimer();\n            return;",
+		"            return;", "scheduleRebuild")
 }

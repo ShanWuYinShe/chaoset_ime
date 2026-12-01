@@ -121,7 +121,12 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::OnSetThreadFocus() {
 // 线程焦点丢失**只退场、不隐藏托盘**（issue #3）：托盘看的是「系统选中的
 // 输入法是不是本输入法」，不是「当前线程有没有焦点」。
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnKillThreadFocus() {
-    if (contextMenuTracking_) return S_OK;
+    if (contextMenuTracking_) {
+        // 菜单模态期间不退场，只记下焦点已丢；菜单关闭后由 setContextMenuTracking 补做。
+        focused_ = false;
+        menuRetirePending_ = true;
+        return S_OK;
+    }
     focused_ = false;
     updateInputActive(false);
     return S_OK;

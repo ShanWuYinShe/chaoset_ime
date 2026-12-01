@@ -260,6 +260,7 @@ private:
     bool inputActive_ = false;  // 前台激活输入法（真正的“在用”）
     bool profileActive_ = false;  // isActiveTip() 最近缓存：按键路径按需激活的零查询预筛（见 ensureActiveForKeyDown）
     bool contextMenuTracking_ = false;  // 右键删除上下文菜单跟踪保护
+    bool menuRetirePending_ = false;  // 菜单模态期间被推迟的退场，菜单关闭后按当前状态补做（见 setContextMenuTracking）
     bool warmed_ = false;       // daemon 预热每实例只发一次（修重复 spawn）
     static bool foregroundIsSelf();
     void updateInputActive(bool fromFocusEvent);

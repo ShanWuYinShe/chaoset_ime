@@ -228,15 +228,13 @@ void IbusEngineState::markEngineLost() {
 void IbusEngineState::scheduleRebuild() {
         if (!engineLost_ || pump_ == nullptr) return;
         std::string base, text;
-        computeOptimistic(nullptr, &base, &text);
-        if (base.empty() && text.empty()) return;
-        const std::int64_t now = monotonicMs();
-        if (now - lastRebuildMs_ < kRebuildIntervalMs) return;
-        lastRebuildMs_ = now;
-        submitRebuild(base, text);
-    }
-
-void IbusEngineState::restartFromLocalState() {
+        if (base.empty() && text.empty()) {
+            // 本地已无组词（失联期间退格删空）：没有重建目标，结束失联态并停看门狗；
+            // 在飞结果已按纪元作废，下一键会重新进入失联/重建流程。
+            engineLost_ = false;
+            stopLostTimer();
+            return;
+        }
         std::string base, text;
         computeOptimistic(nullptr, &base, &text);
         last_ = chaoset::Comp();
@@ -338,6 +336,14 @@ void IbusEngineState::applyResult(const EngineResult& r) {
         if (r.op.kind == EngineOpKind::kAssociate) return;
         if (r.op.kind == EngineOpKind::kReset || r.op.kind == EngineOpKind::kResetComposition) return;
         // input/backspace/page/rebuild：保留本地组词，进入失联宽限。
+        // 失败的 kRebuild 自己出队：看门狗每 200ms 投一个，若留在 pendingOps_ 里会
+        // 随故障时长无界增长（computeOptimistic/isLoadingCandidates 每次按键都要扫它）。
+        // 组词本身仍由 base/text（last_ + 乐观回放）重建，不依赖这条记录。
+        if (r.op.kind == EngineOpKind::kRebuild) {
+            for (auto it = pendingOps_.begin(); it != pendingOps_.end(); ++it) {
+                if (it->seq == r.op.seq) { pendingOps_.erase(it); break; }
+            }
+        }
         markEngineLost();
         return;
     }

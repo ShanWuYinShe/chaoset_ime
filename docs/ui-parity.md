@@ -296,9 +296,16 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
   客户端 marked 区（走 `clearMarkedText` 的忽略空插入兜底）；客户端取最近一次按键
   事件带来的 `lastClient`，不向 IMK 重新要（焦点通知不是 IMK 回调）。面板若曾成为
   key 窗口，`NSWindow.didResignKeyNotification` 经 `CandidatePanelController.onResignKey`
-  同样结束会话。自己进程激活（面板 `nonactivatingPanel`，理论不会）忽略。
+   同样结束会话。自己进程激活（面板 `nonactivatingPanel`，理论不会）忽略。守卫同时看
+   在飞操作与失联态（`pendingOps` 非空或 `engineLost`）：失联期间退格把乐观输入删空时，
+   `scheduleRebuild` 因没有重建目标直接结束失联态（停看门狗定时器、清 `current`），
+   不留上一组候选、不让定时器空转。
 - **Windows**：`OnSetFocus(FALSE)` 对已激活实例 `resetSession` 并 `endComposition`
   （收候选窗；已确认段先落盘），前台离开本进程由前台钩子收口（见「零阻塞契约」）。
+  候选窗右键菜单模态期间（候选窗是菜单 owner，不能销毁）失焦/前台离开/切走输入法的
+  退场只记 `menuRetirePending_`，菜单关闭时 `setContextMenuTracking(false)` 按**当前
+  真实状态**补做：输入法已切走→彻底退场；TSF 焦点已丢→`OnSetFocus(FALSE)` 完整收尾；
+  前台已离开本进程→前台离开收口；期间又切回来则什么都不做。
 - **Linux（ibus）**：`focus_out` → `focusOut()`：已确认段 `commit`、`sessionReset`、
   `exitAssociate`、`hidePreedit`、`hideLookupTable`。
 - 回归：macOS `tests/key_routing` 直接驱动 `ChaosetController.handleFocusLossSignal`
@@ -504,7 +511,8 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   seq ≤ 本结果的乐观项，再更新组词/候选/上屏；**失败结果不弹出乐观项**（本地显示保留到
   整串重建覆盖）；纪元（`engineEpoch_`）不匹配的结果直接丢弃（失焦、取消、合成被宿主
   终止都走 `resetEnginePipeline`：纪元递增 + 清空乐观项 + 丢弃引擎线程积压 + 引擎复位）。
-  失败进入失联重建：保留本地组词，按节流用 `kRebuild`（`base=""` + 壳侧完整输入串）
+  失败的 `kRebuild` 自己出队（看门狗每 200ms 投一个，不出队会随故障时长无界增长），
+  本地已无组词（失联期间退格删空）时结束失联态、看门狗随之停止。
   持续整串重建，不再 2s 硬超时强制按原始串落盘（看门狗程序保证 daemon 存活）。
   显式选词/联想/标点在失败时用壳侧已显示文本兜底上屏，绝不静默丢键。
   只要影响候选结果的异步请求仍在等待（`isLoadingCandidates`：`input`/`rebuild`/
@@ -633,7 +641,9 @@ Electron/终端对 marked 区激活期间的 insertText 有缺陷；Windows 部�
   （`poll` 等待数据或 `abort()` 唤醒，不再受 250ms 读超时制约）。失败结果**不弹出**
   乐观项（本地预编辑与组词保留）；失焦/取消/会话结束递增纪元（`engineEpoch`）作废
   在飞结果；daemon 不可用按节流用 `rebuild`（`base` 空 + 完整输入串）整串重建，
-  不做 2s 强制落盘；显式选词/联想/标点失败用壳侧已显示文本兜底上屏。失败处理不调用
+  不做 2s 强制落盘；失败的 `rebuild` 自己出队（看门狗每 200ms 投一个，不出队会随
+  故障时长无界增长）；本地已无组词时 `scheduleRebuild` 结束失联态（停定时器、清
+  `current`）；显式选词/联想/标点失败用壳侧已显示文本兜底上屏。失败处理不调用
   面板隐藏。
 - **候选窗与 `"..."` 加载占位**：只要有 `isLoadingCandidates` 在飞请求，立即调用
   `showNativeLoadingPanel` 展示单条平静 `"..."` 占位（沿用 `lastRealWidth`、次要字色、
@@ -666,7 +676,8 @@ daemon**。daemon 慢或挂起只影响候选刷新，不会按住 ibus 主循�
 - **失败语义（与 Windows `tip_async` 一致）**：失败结果不弹出乐观项；显式选词/
   联想/标点失败用壳侧已显示文本兜底上屏；daemon 不可用保留本地组词，按节流用
   `kRebuild`（`base=""` 先清空引擎输入，再重放壳侧完整输入串）整串重建（不做 2s
-  强制落盘，看门狗保证 daemon 存活）；没有本地组词时内容键 fail-open 并节流探测。
+  强制落盘，看门狗保证 daemon 存活）；失败的 `kRebuild` 自己出队（不出队会随故障时长
+  无界增长）；本地已无组词时结束失联态并停看门狗；没有本地组词时内容键 fail-open 并节流探测。
 - **构建与验证**：`shims/linux/engine/build.sh` 编译 `engine_pump.cpp`；本契约由
   `checkuiparity` 的「Linux 异步引擎管线」组静态断言（含变异测试），运行时验证交给
   CI 的 `linux-e2e` 与真机走查。

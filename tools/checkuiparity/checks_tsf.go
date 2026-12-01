@@ -322,6 +322,15 @@ func checkPopupOwner(fsys fs.FS, problems *[]string) {
 				group, winShell, line))
 		}
 	}
+	// 模式提示条同样：它的 owner 恰好只在开始菜单/搜索/explorer 这类自动布局宿主上
+	// 设置，显示/改尺寸时也必须带 SWP_NOOWNERZORDER（issue #162 同类问题：候选窗修了 Toast 漏了）。
+	if data, err := fs.ReadFile(fsys, "shims/windows/src/mode_toast.cpp"); err == nil {
+		code := stripCppComments(string(data))
+		if n, m := strings.Count(code, "SetWindowPos("), strings.Count(code, "SWP_NOOWNERZORDER"); n == 0 || n != m {
+			*problems = append(*problems, fmt.Sprintf(
+				"%s：mode_toast.cpp 有 %d 处 SetWindowPos 但只有 %d 处带 SWP_NOOWNERZORDER（Toast 不得重排 owner z 序）", group, n, m))
+		}
+	}
 	// issue #162：同一次合成内本轮探不到锚点时沿用上一轮有效锚点，不再落到
 	// GDI 光标/鼠标兜底——XAML/CoreText 宿主没有 GDI caret，对刚 SetText 的范围
 	// GetTextExt 会间歇失败，旧实现在文本矩形与鼠标位置间来回跳（候选窗闪烁）。

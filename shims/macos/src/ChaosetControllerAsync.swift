@@ -506,6 +506,9 @@ extension ChaosetController {
             break
         case .input, .rebuild, .backspace, .backspaceWord, .nextPage, .prevPage:
             // 保留本地组词与预编辑，进入失联宽限（不弹出乐观项）。
+            // 失败的 rebuild 自己出队：看门狗每 200ms 投一个，留着会随故障时长无界增长
+            //（computeOptimistic/isLoadingCandidates 每次按键都要扫它）；组词仍由 base/text 重建。
+            if r.op.kind == .rebuild { pendingOps.removeAll { $0.seq == r.op.seq } }
             markEngineLost()
         }
     }
@@ -521,7 +524,19 @@ extension ChaosetController {
     private func scheduleRebuild() {
         guard engineLost else { return }
         let (_, base, text) = computeOptimistic()
-        guard !base.isEmpty || !text.isEmpty else { return }
+        guard !base.isEmpty || !text.isEmpty else {
+            // 本地已无组词（失联期间退格删空）：没有重建目标，结束失联态——在飞结果
+            // 已按纪元作废、下一键会整串重建；否则 10Hz 定时器空转、上一组候选留在面板上、
+            // 焦点离开的守卫（不看 pendingOps/engineLost）也不收尾。
+            stopEngineLostTimer()
+            engineLost = false
+            pendingOps.removeAll()
+            if current != nil {
+                current = nil
+                refresh(lastClient)
+            }
+            return
+        }
         let now = Date().timeIntervalSince1970
         if now - lastRebuildAt < EnginePipeline.rebuildInterval { return }
         lastRebuildAt = now

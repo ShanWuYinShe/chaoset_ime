@@ -629,7 +629,10 @@ final class ChaosetController: IMKInputController {
     /// 按键事件带来的（焦点通知不是 IMK 回调，不向 IMK 重新要 client）。
     func abandonSessionOnFocusLoss() {
         // 组词态（含乐观首键/双拼暂存键）与联想态都可能是收尾对象：按本地状态判，不看引擎返回值。
-        guard isComposingOptimistic() || hasDpPending() || associateCandidates != nil || !confirmedText.isEmpty else { return }
+        // 在飞的引擎操作与失联态同样要收尾：乐观输入可能已被退格回放删空，但 pendingOps 里的
+        // 退格/重建还没回来（Windows 的 retireUiCompletely 也看 pendingOps_），否则面板与定时器留下。
+        guard isComposingOptimistic() || hasDpPending() || associateCandidates != nil || !confirmedText.isEmpty
+            || !pendingOps.isEmpty || engineLost else { return }
         endSession(client: lastClient)
         // 候选与输入一并清掉：客户端里的 marked 区也要收掉（走 clearMarkedText 的
         // 忽略空插入兜底），否则下划线拼音会留在文档里。
