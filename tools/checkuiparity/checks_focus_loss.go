@@ -37,6 +37,27 @@ func checkCandidateNoPrivilege(fsys fs.FS, problems *[]string) {
 	} else {
 		fail("%s 找不到 ChaosetTIP::OnSetFocus 定义", winShell)
 	}
+	// Windows：候选窗右键菜单模态期间（候选窗是菜单 owner，不能销毁）被吞的退场必须在
+	// 菜单关闭后按当前状态补做，否则 Win+Space/Alt+Tab 切走后 TOPMOST 候选窗残留。
+	checkContains(fsys, problems, group, winTipCands, "if (!active && menuRetirePending_)")
+	checkContains(fsys, problems, group, winShell, "menuRetirePending_ = true;")
+	if body, line, ok := cppFunctionBody(stripCppComments(mustRead(fsys, winTipCands)), "void ChaosetTIP::setContextMenuTracking(bool active)"); ok {
+		for _, needle := range []string{"menuRetirePending_ = false;", "retireUiCompletely()", "OnSetFocus(FALSE)", "onForegroundChanged(GetForegroundWindow())"} {
+			if !strings.Contains(body, needle) {
+				fail("%s 的 setContextMenuTracking（约第 %d 行）缺少 %s——菜单关闭后必须按当前状态补做退场", winTipCands, line, needle)
+			}
+		}
+	} else {
+		fail("%s 找不到 ChaosetTIP::setContextMenuTracking 定义", winTipCands)
+	}
+	// macOS：焦点守卫还要看在飞操作与失联态——乐观输入可能已被退格回放删空，但
+	// pendingOps 里的退格/重建还没回来，不看就会留下面板与定时器；收尾必须清客户端 marked 区。
+	if body := swiftBraceBlock(stripCppComments(mustRead(fsys, macController)), "func abandonSessionOnFocusLoss() {"); body == "" ||
+		!strings.Contains(body, "!pendingOps.isEmpty || engineLost") {
+		fail("%s 的 abandonSessionOnFocusLoss 守卫没有包含在飞操作/失联态（!pendingOps.isEmpty || engineLost）", macController)
+	} else if !strings.Contains(body, "refresh(lastClient)") {
+		fail("%s 的 abandonSessionOnFocusLoss 收尾不再 refresh(lastClient)——客户端里的 marked 区会残留", macController)
+	}
 	// Linux：focus_out 回调必须绑定，且 focusOut() 函数体本身要重置会话并收 lookup table
 	// （文件里别处也有 hideLookupTable()，按函数体判，不能整文件找）。
 	checkContains(fsys, problems, group, linuxEngine, "focus_out = on_focus_out", "void IbusEngineState::focusOut()")

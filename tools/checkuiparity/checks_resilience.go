@@ -111,10 +111,22 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 			fail("%s 的 applyEngineResult（约第 %d 行）结构变了：找不到失败分支块", winTipAsync, line)
 		} else if strings.Contains(failBlock, "pendingOps_.front().seq <= r.op.seq") {
 			fail("%s 的 applyEngineResult（约第 %d 行）在失败结果上弹出了乐观项——本键的效果必须留在本地显示里直到整串重建覆盖", winTipAsync, line)
+		} else if !strings.Contains(stripCppComments(failBlock), "dropPendingOp(r.op.seq)") {
+			// 失败的 kRebuild 必须自己出队：看门狗每 200ms 投一个 rebuild，若留在
+			// pendingOps_ 里会随故障时长无界增长（computeOptimistic/isLoadingCandidates
+			// 每次按键都要扫它）；组词本身仍由 base/text 整串重建，不依赖这条记录。
+			fail("%s 的 applyEngineResult（约第 %d 行）失败分支没有把失败的 kRebuild 出队——失联期间 pendingOps_ 会随故障时长无界增长", winTipAsync, line)
 		}
 		need(winTipAsync, "applyEngineResult", body, "applyCommitted(", "r.op.text")
 	} else {
 		fail("%s 找不到 applyEngineResult 定义", winTipAsync)
+	}
+	// 本地已无组词（失联期间退格删空）时没有重建目标：必须结束失联态，看门狗定时器
+	// 才会停；否则 10Hz 空转到下一次激活。
+	if body, _, ok := bodyOf(winTipAsync, "void ChaosetTIP::scheduleRebuild()"); ok {
+		need(winTipAsync, "scheduleRebuild", body, "if (base.empty() && text.empty()) {", "engineLost_ = false;")
+	} else {
+		fail("%s 找不到 scheduleRebuild 定义", winTipAsync)
 	}
 	if body, _, ok := bodyOf(winTipAsync, "void ChaosetTIP::applyEngineResults()"); ok {
 		need(winTipAsync, "applyEngineResults", body, "r.op.epoch != engineEpoch_")

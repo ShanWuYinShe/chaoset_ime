@@ -108,4 +108,10 @@ func TestCheckMacOSAsyncPipeline(t *testing.T) {
 		"showNativeLoadingPanel(client: client)")
 	expect("文档删掉异步契约", uiParityDoc,
 		"EnginePipeline", "EngineWorker", "EnginePipeline")
+	expect("失败的 rebuild 不出队（失联期间队列无界增长）", macAsyncController,
+		"            if r.op.kind == .rebuild { pendingOps.removeAll { $0.seq == r.op.seq } }\n",
+		"", "失败的 rebuild 出队")
+	expect("本地无组词时不结束失联态（定时器空转、候选窗不收）", macAsyncController,
+		"            stopEngineLostTimer()\n            engineLost = false\n            pendingOps.removeAll()",
+		"            pendingOps.removeAll()", "结束失联态")
 }

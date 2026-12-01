@@ -848,6 +848,13 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 		"queue_.pop_front()")
 	expect("析构不停引擎线程", winTipCore,
 		"        pump_->stop();", "", "pump_->stop()")
+	expect("失败的 kRebuild 不出队（失联期间队列无界增长）", winTipAsync,
+		"        if (r.op.kind == EngineOpKind::kRebuild) dropPendingOp(r.op.seq);\n", "",
+		"失败的 kRebuild 出队")
+	expect("本地无组词时不结束失联态", winTipAsync,
+		"        engineLost_ = false;\n        return;\n    }\n    const DWORD now = ::GetTickCount();",
+		"        return;\n    }\n    const DWORD now = ::GetTickCount();",
+		"scheduleRebuild")
 	expect("文档不再写异步契约", uiParityDoc,
 		"kTipEngineResultMsg", "kTipResultMsg", "kTipEngineResultMsg")
 }
@@ -859,7 +866,7 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 //  3. Windows OnSetFocus(FALSE) 不再 resetSession；
 //  4. Linux focus_out 不再收 lookup table。
 func TestCheckCandidateNoPrivilege(t *testing.T) {
-	files := []string{macController, macPanel, macKeyTest, winShell, linuxEngine, uiParityDoc}
+	files := []string{macController, macPanel, macKeyTest, winShell, winTipCands, linuxEngine, uiParityDoc}
 	orig := map[string]string{}
 	for _, p := range files {
 		orig[p] = string(readRepo(t, p))
@@ -904,6 +911,52 @@ func TestCheckCandidateNoPrivilege(t *testing.T) {
 	expect("Linux focus_out 不收 lookup table", linuxEngine,
 		"        exitAssociate();\n        hidePreedit();\n        hideLookupTable();\n        last_ = chaoset::Comp();\n    }\nvoid IbusEngineState::reset() {",
 		"        exitAssociate();\n        hidePreedit();\n        last_ = chaoset::Comp();\n    }\nvoid IbusEngineState::reset() {")
+	expect("Windows 菜单关闭后不补做退场（候选窗残留）", winTipCands,
+		"    if (!active && menuRetirePending_) {", "    if (false) {")
+	expect("Windows 补做退场漏掉彻底退场", winTipCands,
+		"        if (!inputActive_ || !profileActive_) retireUiCompletely();\n", "")
+	expect("macOS 焦点守卫不看在飞操作/失联态", macController,
+		"            || !pendingOps.isEmpty || engineLost else { return }", "            else { return }")
+}
+
+// TestCheckPopupOwnerToastZOrder：模式提示条的 SetWindowPos 必须带 SWP_NOOWNERZORDER
+// （issue #162 同类问题：候选窗修了 Toast 漏了，带 owner 的 TOPMOST 窗口一显示就把
+// 自动布局宿主的窗口组抬到前面）。
+func TestCheckPopupOwnerToastZOrder(t *testing.T) {
+	files := []string{winShell, "shims/windows/src/winutil.cpp", "shims/windows/src/mode_toast.cpp", uiParityDoc}
+	orig := map[string]string{}
+	for _, p := range files {
+		orig[p] = string(readRepo(t, p))
+	}
+	build := func(mut map[string]string) fstest.MapFS {
+		m := fstest.MapFS{}
+		for _, p := range files {
+			data := orig[p]
+			if s, ok := mut[p]; ok {
+				data = s
+			}
+			m[p] = &fstest.MapFile{Data: []byte(data)}
+		}
+		return m
+	}
+	var problems []string
+	checkPopupOwner(build(nil), &problems)
+	if len(problems) != 0 {
+		t.Fatalf("真实实现未通过浮窗 owner 契约（%d 项）：\n%s", len(problems), strings.Join(problems, "\n"))
+	}
+	const toast = "shims/windows/src/mode_toast.cpp"
+	mutated := strings.Replace(orig[toast],
+		"                 SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);",
+		"                 SWP_NOACTIVATE | SWP_SHOWWINDOW);", 1)
+	if mutated == orig[toast] {
+		t.Fatal("变异未生效：mode_toast.cpp 里找不到带 SWP_NOOWNERZORDER 的 SetWindowPos")
+	}
+	problems = nil
+	checkPopupOwner(build(map[string]string{toast: mutated}), &problems)
+	joined := strings.Join(problems, "\n")
+	if !strings.Contains(joined, groupPopupOwner) || !strings.Contains(joined, "mode_toast.cpp") {
+		t.Fatalf("Toast 去掉 SWP_NOOWNERZORDER 应被捕获，实际：%v", problems)
+	}
 }
 
 // TestCheckToggleModeHotkey 锁住 issue #132「无文本输入焦点时的中英切换热键」契约：

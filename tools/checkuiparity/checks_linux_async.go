@@ -133,9 +133,20 @@ func checkLinuxAsyncPipeline(fsys fs.FS, problems *[]string) {
 			fail("%s 的 applyResult（约第 %d 行）结构变了：找不到失败分支块", linuxMain, line)
 		} else if strings.Contains(failBlock, "pendingOps_.front().seq <= r.op.seq") {
 			fail("%s 的 applyResult（约第 %d 行）在失败结果上弹出了乐观项——本键效果必须留在本地显示里", linuxMain, line)
+		} else if code := stripCppComments(failBlock); !strings.Contains(code, "EngineOpKind::kRebuild") || !strings.Contains(code, "pendingOps_.erase(it)") {
+			// 失败的 kRebuild 必须自己出队：看门狗每 200ms 投一个，留在 pendingOps_ 里
+			// 会随故障时长无界增长（每次按键都要扫它）。
+			fail("%s 的 applyResult（约第 %d 行）失败分支没有把失败的 kRebuild 出队——失联期间 pendingOps_ 会随故障时长无界增长", linuxMain, line)
 		}
 	} else {
 		fail("%s 找不到 applyResult 定义", linuxMain)
+	}
+	// 本地已无组词时没有重建目标：结束失联态并停看门狗。
+	if body, line, ok := cppFunctionBody(asyncCode, "void IbusEngineState::scheduleRebuild()"); ok {
+		need(linuxMain, "scheduleRebuild", body, "if (base.empty() && text.empty()) {", "engineLost_ = false;", "stopLostTimer();")
+		_ = line
+	} else {
+		fail("%s 找不到 scheduleRebuild 定义", linuxMain)
 	}
 	need(linuxMain, "异步核心", asyncCode,
 		"scheduleRebuild(", "isLoadingCandidates(", "showLoadingLookup();",
