@@ -125,7 +125,8 @@ CLI 契约（供 shim/脚本调用；**冷路径**使用，热路径仍读本机
 | `chaoset-engine/src/dict_binary.rs` | CSDB 二进制词库编解码 | ≤550 |
 | `chaoset-engine/src/{punct,fuzzy,s2t}.rs` / `lib.rs` | 标点映射 / 模糊音 / 简繁 / 导出 | ≤200 / ≤50 |
 | `chaoset-engine/src/bin/{dictc,replay}.rs` | 构建期词库编译 / 41 场景回放 | ≤150 / ≤350 |
-| `chaosetd/src/main.rs` | daemon 参数、词库/用户词典加载、启动编排、退出信号（Unix SIGINT/SIGTERM/SIGHUP） | ≤600 |
+| `chaosetd/src/main.rs` | daemon 参数、词库/用户词典加载、启动编排、退出信号（Unix SIGINT/SIGTERM/SIGHUP）、2s 后台刷盘线程 | ≤600 |
+| `chaosetd/src/flush_log.rs` | 后台刷盘失败日志节流（同一错误 60s 一次、恢复后记一条） | ≤100 |
 | `chaosetd/src/ipc.rs` | IPC 方法分发（19 方法）与会话调用（`input` 的可选 `base`：壳重连后先整串重建再追加；`select*` 的 `index` 严格校验） | ≤500 |
 | `chaosetd/src/server.rs` | 连接处理 `handle_connection`、Unix socket 服务端（accept 报错 / 起不了连接线程时有界退避，不 panic）、平台无关的常驻监听池 `run_listener_pool`（Windows 管道服务端的补位/回收/退避骨架） | ≤320 |
 | `chaosetd/src/server/pipe.rs` | Windows 命名管道服务端：常驻监听实例（每实例一线程阻塞在 ConnectNamedPipe，连上即转为该连接的服务线程）与管道 ACL（SDDL 构造） | ≤260 |

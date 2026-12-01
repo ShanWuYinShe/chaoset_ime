@@ -81,6 +81,7 @@ Go 客户端（原 `ipc/` 包）已随 Go 侧实现退役删除，仓库不再�
   上限；最多 1000 页保护。返回值是完整 TSV，调用方无需感知分页。
 - daemon 的 `userClear` / `userDelete` 在 IPC 响应前 best-effort `save()` 落盘（失败只写
   stderr、不影响响应；内存已更新，2s 后台 flush 会重试），兑现「内存与磁盘同时生效」；
-  后台 flush 与 IPC 落盘共用一把锁，避免并发写坏同一个 temp 文件。
+  后台 flush 与 IPC 落盘共用一把锁，避免并发写坏同一个 temp 文件。后台 flush 自身
+  落盘失败写 stderr（`flush_log.rs` 节流：同一错误 60s 内只记一次，恢复后记一条）。
 - 响应 DTO 在 `dto` 模块：`Composition` / `Candidate` / `UserStats`，字段全部
   `#[serde(default)]`；客户端只解码协议 DTO，不依赖引擎类型。
