@@ -138,6 +138,10 @@ private:
     //     断连会让 daemon 会话随连接消失（用户已输入的拼音全丢），而保留连接时
     //     daemon 的 Session 原地不动，下一键就是正常增量输入。迟到响应由
     //     Session::call 在下次请求前按帧长丢弃（core.cpp drainStaleResponse）。
+    //
+    // 「超时」的判定以重叠 I/O 的真实状态为准：等待到期只说明事件没在期限内
+    // 触发，I/O 可能恰在同一瞬间完成。此时必须按正常完成处理（字节数有效、
+    // 不是超时），否则会把一次成功的读/写误判成断连。
     bool pipeIo(bool isWrite, const std::uint8_t* data, std::size_t len) {
         lastIoWasTimeout_ = false;
         lastReadTimedOut_ = false;
@@ -176,28 +180,38 @@ private:
                         failConn();
                         return false;
                     } else {
-                        // 有界失败（不等待）：先取消本次重叠 I/O，再取回取消前已实际
-                        // 读进缓冲的字节数——这决定这次超时能不能保留连接。
-                        ::CancelIoEx(pipe_, &ov);
+                        // 等待到期（或等待失败）。先用 bWait=FALSE 探测重叠 I/O 的真实
+                        // 状态：I/O 恰在到期的同一瞬间完成时 GetOverlappedResult 返回
+                        // TRUE 且字节数有效——这不是超时，落到下面的正常完成路径。
                         DWORD cancelled = 0;
-                        // 取消后 GetOverlappedResult 返回 FALSE，但出参给出已传输字节数；
-                        // 忽略返回值，只取字节数。
-                        (void)::GetOverlappedResult(pipe_, &ov, &cancelled, TRUE);
-                        ::CloseHandle(ov.hEvent);
-                        lastIoWasTimeout_ = true;
-                        // **只有「一个字节都没消费」的读超时才能保留连接**：如果这次
-                        // readAll 已经消费了字节（前面的 chunk 或本次部分传输），这些字节
-                        // 已从管道取出却被丢弃，帧边界就永久错位了——保留连接只会让后续
-                        // 每次读取都解析到垃圾。所以部分消费必须按「连接已坏」处理。
-                        const bool nothingConsumed = off == 0 && cancelled == 0;
-                        lastReadTimedOut_ = !isWrite && nothingConsumed;
-                        if (!isWrite && nothingConsumed) {
-                            // 干净读超时：保留连接（见函数头注释）。daemon 的响应会迟到，
-                            // 由上层记为「待丢弃」并在下次请求前 drain。
+                        ok = ::GetOverlappedResult(pipe_, &ov, &done, FALSE);
+                        if (!ok) {
+                            // 仍在挂起：取消本次重叠 I/O，再取回取消前已实际读进缓冲的
+                            // 字节数——它决定这次超时能不能保留连接。取消后返回 FALSE
+                            //（ERROR_OPERATION_ABORTED）但出参给出已传输字节数；若 I/O 在
+                            // 取消前恰好完成则返回 TRUE，同样按正常完成处理。
+                            ::CancelIoEx(pipe_, &ov);
+                            ok = ::GetOverlappedResult(pipe_, &ov, &cancelled, TRUE);
+                            done = cancelled;
+                        }
+                        if (!ok) {
+                            ::CloseHandle(ov.hEvent);
+                            lastIoWasTimeout_ = true;
+                            // **只有「一个字节都没消费」的读超时才能保留连接**：如果这次
+                            // readAll 已经消费了字节（前面的 chunk 或本次部分传输），这些字节
+                            // 已从管道取出却被丢弃，帧边界就永久错位了——保留连接只会让后续
+                            // 每次读取都解析到垃圾。所以部分消费必须按「连接已坏」处理。
+                            const bool nothingConsumed = off == 0 && cancelled == 0;
+                            lastReadTimedOut_ = !isWrite && nothingConsumed;
+                            if (!isWrite && nothingConsumed) {
+                                // 干净读超时：保留连接（见函数头注释）。daemon 的响应会迟到，
+                                // 由上层记为「待丢弃」并在下次请求前 drain。
+                                return false;
+                            }
+                            failConn();
                             return false;
                         }
-                        failConn();
-                        return false;
+                        // 恰在超时边沿完成：字节数在 done 里，按正常完成处理。
                     }
                 }
             }
