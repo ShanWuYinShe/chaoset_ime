@@ -23,7 +23,14 @@ impl LockHandle {
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
 
         unsafe {
-            let fd = libc::open(c_path.as_ptr(), libc::O_CREAT | libc::O_RDWR, 0o644);
+            // O_CLOEXEC：flock 挂在 open file description 上，子进程继承 fd 会让锁在 daemon
+            // 退出后仍被持有（新实例永远「已有 chaosetd 在运行」）。Windows 互斥体句柄
+            // 默认不可继承，两端对齐。
+            let fd = libc::open(
+                c_path.as_ptr(),
+                libc::O_CREAT | libc::O_RDWR | libc::O_CLOEXEC,
+                0o644,
+            );
             if fd < 0 {
                 return Err(std::io::Error::last_os_error());
             }

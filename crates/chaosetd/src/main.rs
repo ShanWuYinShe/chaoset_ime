@@ -466,6 +466,14 @@ fn main() {
                 std::process::exit(1);
             }
         };
+        {
+            // socket 权限不能依赖 umask：umask 002/000 下 group/others 对 socket 有写权限
+            // 即可连接（userExport 能读走全部学习数据）。显式 0600，失败只记日志。
+            use std::os::unix::fs::PermissionsExt;
+            if let Err(e) = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o600)) {
+                eprintln!("设置 socket 权限失败: {e}");
+            }
+        }
 
         eprintln!("chaosetd 就绪，unix: {}", socket_path.display());
 
