@@ -15,7 +15,11 @@
 //  2. 每个 job 必须有 runs-on 与 steps，且每个 step 有 uses 或 run；
 //  3. needs 引用的 job 必须真实存在（拼错/被删会在这里暴露）；
 //  4. needs 不得成环（DFS 检测）；
-//  5. 可选：--expect-jobs 断言关键 job 存在（防止被静默删掉）。
+//  5. 可选：--expect-jobs 断言关键 job 存在（防止被静默删掉）；
+//  6. 全部 `uses:` 必须固定到完整 commit SHA 并在行尾注释版本（浮动 tag 可被改指到
+//     任意提交；Dependabot 按周提 PR 升级 SHA，见 .github/dependabot.yml）；
+//  7. 每个 job 必须声明 timeout-minutes（卡死的 runner 不能跑到 GitHub 默认 6 小时）；
+//  8. 顶层必须声明 permissions（最小权限；需要写权限的 job 单独覆盖，如 release）。
 //
 // 为什么手写 YAML 子集解析器而不是用第三方库：项目 go.mod 是零第三方
 // 依赖，为一个检查工具引入 yaml 库不值得。GitHub workflow 实际用到的
@@ -28,9 +32,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
+
+// uses 行：`-? uses: <owner/repo@sha>[ # <版本>]`。只匹配 step 级 uses 键；
+// run: | 块标量里的同形文本已被 scanLines 整体吞掉，不会误报。
+var usesLineRe = regexp.MustCompile(`^(?:- )?uses:\s+(\S+)(?:\s+#\s*(.+?))?\s*$`)
+
+// 固定到完整 commit SHA 的 uses 值：owner/repo@<40 位十六进制>。
+var pinnedUsesRe = regexp.MustCompile(`^[\w.-]+/[\w.-]+@[0-9a-f]{40}$`)
+
+// 行尾版本注释：`v7` / `7` / `v7.0.1` 起头。
+var versionCommentRe = regexp.MustCompile(`^v?\d`)
 
 // node 是解析出的 YAML 子集值：标量、映射或序列三选一。
 type node struct {
@@ -406,6 +421,25 @@ func checkFile(path string, expectJobs []string) ([]string, []string) {
 	jobs := jobsNode.keys()
 
 	var errs []string
+	// 最小权限：顶层必须显式声明 permissions（GitHub 默认给 GITHUB_TOKEN 的权限
+	// 取决于仓库设置，显式 contents: read 才不受仓库配置漂移影响）。
+	if doc.get("permissions") == nil {
+		errs = append(errs, path+": 顶层缺少 permissions（最小权限声明，如 permissions: contents: read）")
+	}
+	// 全部 uses: 固定到完整 commit SHA + 行尾版本注释。
+	for _, l := range lines {
+		m := usesLineRe.FindStringSubmatch(l.content)
+		if m == nil {
+			continue
+		}
+		if !pinnedUsesRe.MatchString(m[1]) {
+			errs = append(errs, fmt.Sprintf("%s:%d: uses 必须固定到完整 commit SHA（如 uses: actions/checkout@<40位sha> # v7）: %q", path, l.num, m[1]))
+			continue
+		}
+		if m[2] == "" || !versionCommentRe.MatchString(m[2]) {
+			errs = append(errs, fmt.Sprintf("%s:%d: uses 行尾必须注释版本（如 # v7）: %q", path, l.num, l.content))
+		}
+	}
 	for _, j := range expectJobs {
 		if _, ok := jobsNode.m[j]; !ok {
 			errs = append(errs, fmt.Sprintf("%s: 缺少预期 job: %s（现有: %s）", path, j, strings.Join(jobs, ", ")))
@@ -420,6 +454,9 @@ func checkFile(path string, expectJobs []string) ([]string, []string) {
 		}
 		if v := job.get("runs-on"); v == nil || v.str() == "" {
 			errs = append(errs, fmt.Sprintf("%s: job %s 缺少 runs-on", path, name))
+		}
+		if v := job.get("timeout-minutes"); v == nil || v.str() == "" {
+			errs = append(errs, fmt.Sprintf("%s: job %s 缺少 timeout-minutes", path, name))
 		}
 		steps := job.get("steps")
 		if steps == nil || steps.kind != 'q' || len(steps.seq) == 0 {
