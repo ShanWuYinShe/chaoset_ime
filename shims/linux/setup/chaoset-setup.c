@@ -21,6 +21,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,14 +110,20 @@ static int find_in_path(const char *name, char *found, size_t cap) {
     return -1;
 }
 
-/* 用 candidate 替换本进程（参数原样转交，argv[0] 改成真实程序路径）。 */
+/* 用 candidate 替换本进程（参数原样转交，argv[0] 改成真实程序路径）。
+ * execv 只在失败时返回：文件存在却起不来（ETXTBSY / noexec / ENOEXEC / 架构不符）
+ * 换路径没有意义，直接报原因——旧实现静默返回，三种查找轮完后统一报「未找到」。 */
 static void exec_settings(const char *candidate, char **argv) {
     argv[0] = (char *)candidate; /* main 的 argv 字符串指针可写；execv 读取时有效 */
     execv(candidate, argv);
+    fprintf(stderr, "chaoset-setup: 启动 %s 失败: %s\n", candidate, strerror(errno));
+    exit(1);
 }
 
 int main(int argc, char **argv) {
     (void)argc;
+    /* exec_settings 会覆盖 argv[0]：先留一份给下面的 self_directory 兜底。 */
+    char *const argv0 = argv[0];
     char candidate[MAX_PATH_LEN];
 
     if (find_in_path(SETTINGS_NAME, candidate, sizeof candidate) == 0) {
@@ -126,7 +133,7 @@ int main(int argc, char **argv) {
         exec_settings(SETTINGS_SYSTEM_PATH, argv);
     }
     char dir[MAX_PATH_LEN];
-    if (self_directory(dir, sizeof dir, argv[0]) == 0 &&
+    if (self_directory(dir, sizeof dir, argv0) == 0 &&
         join_path(candidate, sizeof candidate, dir, SETTINGS_NAME) == 0 &&
         access(candidate, X_OK) == 0) {
         exec_settings(candidate, argv);

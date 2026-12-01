@@ -584,6 +584,11 @@ void IbusEngineState::flushConfirmedAndReset() {
 
 bool IbusEngineState::associateEnabled() {
         if (assocFlagSet_ || configPath_.empty()) return assocOn_;
+        // 兜底读盘按 ≥5s TTL 缓存：每次上屏都同步读配置在 NFS/IO 打满时会卡住 ibus
+        // 主循环（开关的正常更新路径是 SIGHUP → reloadConfig）。
+        const std::int64_t now = monotonicMs();
+        if (assocCheckedAt_ != 0 && now - assocCheckedAt_ < 5000) return assocOn_;
+        assocCheckedAt_ = now;
         UserConfig cfg;
         if (!readUserConfig(configPath_, &cfg)) {
             if (assocConfigErr_.empty()) {
