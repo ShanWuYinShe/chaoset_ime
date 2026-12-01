@@ -55,6 +55,26 @@ fn preedit_with_case(input: &str, tokens: &[Token]) -> String {
     out
 }
 
+/// 把输入串按显式分隔符 `'` 切成「分隔符项」与「字母串」交替的片段：(true, "'") 是
+/// 分隔符本身，(false, run) 是两个分隔符之间的字母串（空串不产出）。双拼重建退格栈用。
+fn split_separator_runs(input: &str) -> Vec<(bool, &str)> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    for (idx, c) in input.char_indices() {
+        if c == '\'' {
+            if idx > start {
+                out.push((false, &input[start..idx]));
+            }
+            out.push((true, "'"));
+            start = idx + c.len_utf8();
+        }
+    }
+    if start < input.len() {
+        out.push((false, &input[start..]));
+    }
+    out
+}
+
 /// 输入形态判定结果（Go composeShape 的 Rust 版，纯函数产出）。
 /// 决定续接层级、常规路径是否走昂贵的 prefix 收集、超段仲裁口径与错拼
 /// 走不走纠错路径。
@@ -2099,11 +2119,19 @@ impl Session {
         if self.shuangpin_decoder.is_some() {
             // 双拼退格按「按键事件」整段回滚：重建后没有按键栈，回滚粒度取
             // 首选切分的各音节长度（与逐键解码时的 dp_lens 同构）。
-            if let Some(first) = tokenize_pinyin(&self.match_input()).first() {
-                self.dp_lens = first
-                    .iter()
-                    .map(|t| t.text.chars().count())
-                    .collect();
+            // 显式分隔符 `'` 是用户自己敲的一次按键（逐键路径 push(1)），这里同样
+            // 记成长度 1 的独立项：tokenize_pinyin 会丢掉分隔符，若直接按整串切分，
+            // 栈长之和会小于输入串，退格到分隔符就再也退不掉（残留的 `'` 会被回车
+            // 原样上屏）。
+            self.dp_lens.clear();
+            let lower = self.match_input();
+            for (is_sep, run) in split_separator_runs(&lower) {
+                if is_sep {
+                    self.dp_lens.push(1);
+                } else if let Some(first) = tokenize_pinyin(run).first() {
+                    self.dp_lens
+                        .extend(first.iter().map(|t| t.text.chars().count()));
+                }
             }
         }
     }
@@ -2167,11 +2195,19 @@ impl Session {
                 self.dp_pending = None;
                 return self.compose();
             }
-            if let Some(cnt) = self.dp_lens.pop() {
-                let chars: Vec<char> = self.input_raw.chars().collect();
-                let cnt = cnt.min(chars.len());
-                let keep = chars.len() - cnt;
-                self.input_raw = chars[..keep].iter().collect();
+            match self.dp_lens.pop() {
+                Some(cnt) => {
+                    let chars: Vec<char> = self.input_raw.chars().collect();
+                    let cnt = cnt.min(chars.len());
+                    let keep = chars.len() - cnt;
+                    self.input_raw = chars[..keep].iter().collect();
+                }
+                None if !self.input_raw.is_empty() => {
+                    // 栈已空但输入串还有字符（截断对齐留下的半个音节等无主字符）：
+                    // 按单字符回退兜底，绝不让退格失效、把孤儿字符留到回车上屏。
+                    self.input_raw.pop();
+                }
+                None => {}
             }
             self.page = 0;
             return self.compose();
@@ -2878,6 +2914,40 @@ mod tests {
         sess.input("ni", false).unwrap();
         let comp = sess.backspace();
         assert_eq!(comp.input, "n");
+    }
+
+    /// 双拼经 base 重建（壳重连/读超时整串重放）后，退格栈必须与输入串对齐：显式
+    /// 分隔符是用户敲的一次按键，退格要能一路退到空。此前栈按 tokenize_pinyin 的
+    /// 切分重建、丢掉了分隔符，退到 `'` 就再也退不掉（残留的 `'` 会被回车原样上屏）。
+    #[test]
+    fn test_shuangpin_backspace_after_restore_with_separator() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        sess.input_with_base("", false, Some("ni'hao")).unwrap();
+        // 退格粒度是按键事件：整音节 hao → 分隔符 → 整音节 ni → 空。
+        assert_eq!(sess.backspace().input, "ni'");
+        assert_eq!(sess.backspace().input, "ni");
+        let comp = sess.backspace();
+        assert_eq!(comp.input, "");
+        assert!(comp.candidates.is_empty());
+        // 再退一次仍是空，不 panic（栈与输入串都已为空）。
+        assert_eq!(sess.backspace().input, "");
+    }
+
+    /// 栈已空但输入串仍有字符（超长截断对齐留下的半个音节）时按单字符回退兜底，
+    /// 退格绝不失效。
+    #[test]
+    fn test_shuangpin_backspace_falls_back_when_stack_underflow() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.set_shuangpin(Some(ShuangpinScheme::Zrm));
+        sess.input_with_base("", false, Some("ni'hao")).unwrap();
+        // 人为制造栈短于输入串：只留一项（ni）。
+        sess.dp_lens.truncate(1);
+        assert_eq!(sess.backspace().input, "ni'h");
+        assert_eq!(sess.backspace().input, "ni'");
+        assert_eq!(sess.backspace().input, "ni");
+        assert_eq!(sess.backspace().input, "n");
+        assert_eq!(sess.backspace().input, "");
     }
 
     /// 输入过滤契约（对齐 Go Input）：整体小写、只收 [a-z']，其余字符
