@@ -172,6 +172,7 @@ private:
     bool halfWidth_ = false;
     bool assocOn_ = true;
     bool assocFlagSet_ = false;
+    std::int64_t assocCheckedAt_ = 0;  // 联想开关兜底读盘的 TTL 时间戳（monotonicMs）
     std::string assocConfigErr_;
     ShiftTracker shift_;
     std::string dpScheme_;
