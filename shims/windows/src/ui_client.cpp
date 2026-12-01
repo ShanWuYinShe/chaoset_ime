@@ -224,7 +224,13 @@ static bool uiHostPipeExists() {
     const std::wstring& name = uiPipeName();
     if (name.empty()) return false;
     HANDLE h = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    if (h == INVALID_HANDLE_VALUE) {
+        // 与 daemonPipeExists 同一判据：BUSY（首实例正在服务别的连接）与
+        // ACCESS_DENIED 都说明宿主已在运行——旧实现据此再 spawn 一个，第二实例
+        // 转发后被单实例互斥体挡回、白起一个进程。
+        const DWORD err = GetLastError();
+        return err == ERROR_PIPE_BUSY || err == ERROR_ACCESS_DENIED;
+    }
     CloseHandle(h);
     return true;
 }
