@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::io::Write;
+use std::os::unix::io::IntoRawFd;
 use std::path::{Path, PathBuf};
 
 use serde_json::value::RawValue;
@@ -22,7 +23,14 @@ pub struct LinuxStore {
 
 impl Default for LinuxStore {
     fn default() -> Self {
-        Self { path: paths::linux_config_path().unwrap_or_else(|_| PathBuf::from("config.json")) }
+        Self {
+            path: paths::linux_config_path().unwrap_or_else(|err| {
+                // 不同 cwd 的进程（daemon cwd=/、设置中心 cwd=启动目录）会各读各的相对路径；
+                // 回退可以，但必须出声，不能静默落到意外位置。
+                eprintln!("警告：定位配置文件路径失败（{err}），回退到当前目录的 config.json");
+                PathBuf::from("config.json")
+            }),
+        }
     }
 }
 
@@ -50,9 +58,58 @@ impl LinuxStore {
     }
 
     fn update(&self, mutate: impl FnOnce(&mut BTreeMap<String, Box<RawValue>>) -> Result<(), String>) -> Result<(), String> {
+        // 读-改-写必须串行化：两个 `config set` 进程重叠时各自读旧文件、只改自己的键、
+        // 后写者整文件覆盖，先写者那一项静默回退。temp+rename 只保证读者看到完整文件。
+        let lock = ConfigLock::acquire(&self.path)?;
         let mut map = read_raw_map(&self.path)?;
         mutate(&mut map)?;
-        write_raw_map(&self.path, &map)
+        let result = write_raw_map(&self.path, &map);
+        drop(lock);
+        result
+    }
+}
+
+/// 配置文件的进程间读-改-写锁：同目录 `<文件名>.lock` 上的 flock（Linux 专属模块直接用 libc）。
+/// 锁文件不删除——删文件会引入「A 解锁后 unlink vs B 已打开旧 inode」的双持锁竞态。
+struct ConfigLock {
+    fd: std::os::unix::io::RawFd,
+}
+
+impl Drop for ConfigLock {
+    fn drop(&mut self) {
+        // SAFETY: 关闭本结构创建时打开的 fd；flock 随最后一个 fd 关闭而释放。
+        unsafe { libc::close(self.fd) };
+    }
+}
+
+impl ConfigLock {
+    fn acquire(path: &Path) -> Result<Self, String> {
+        let lock_path = path.with_extension("json.lock");
+        if let Some(parent) = lock_path.parent() {
+            std::fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(parent)
+                .map_err(|e| format!("创建设置目录 {} 失败: {e}", parent.display()))?;
+        }
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = std::fs::OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .mode(0o644)
+            .custom_flags(libc::O_CLOEXEC)
+            .open(&lock_path)
+            .map_err(|e| format!("打开锁文件 {} 失败: {e}", lock_path.display()))?;
+        let fd = file.into_raw_fd();
+        // SAFETY: 标准 POSIX flock 调用，只作用于刚打开的 fd。
+        if unsafe { libc::flock(fd, libc::LOCK_EX) } != 0 {
+            let err = std::io::Error::last_os_error();
+            // SAFETY: 加锁失败，关闭刚打开的 fd。
+            unsafe { libc::close(fd) };
+            return Err(format!("加锁 {} 失败: {err}", lock_path.display()));
+        }
+        Ok(Self { fd })
     }
 }
 
@@ -73,6 +130,13 @@ fn write_raw_map(path: &Path, map: &BTreeMap<String, Box<RawValue>>) -> Result<(
     let mut pretty = serde_json::to_string_pretty(map)
         .map_err(|e| format!("生成设置 JSON 失败: {e}"))?;
     pretty.push('\n');
+    // config.json 是符号链接（dotfiles 常见）时写到链接指向的真实文件：rename 顶替的
+    // 是链接自身，会让原目标脱离管理、内容停在旧值；读取侧 follow 链接，写入侧要一致。
+    let target = match std::fs::canonicalize(path) {
+        Ok(real) => real,
+        Err(_) => path.to_path_buf(),
+    };
+    let path = &target;
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::DirBuilder::new()
         .recursive(true)
