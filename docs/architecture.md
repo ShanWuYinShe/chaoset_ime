@@ -278,7 +278,7 @@ Windows 只有 `chaosetctl.exe`。）
 ## 5. 验证
 
 ```
-make vet                 # go vet + check-fmt + workflow + 版本 + GDI + checkuiparity（模块布局/零阻塞/三端契约/Rust 发行面）
+make vet                 # go vet + check-fmt + workflow 结构与加固 + 版本 + GDI + checkuiparity（模块布局/零阻塞/三端契约/Rust 发行面）
 make build               # Rust CLI + daemon + dictc（Go-free）
 make build-tools         # 构建期 Go 工具：bin/chaoset-dictgen
 sh shims/windows/build.sh

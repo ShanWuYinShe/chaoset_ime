@@ -213,6 +213,8 @@ check-uiparity:
 # 为什么需要它：2026-10-25 一次文本替换误删了两个 job 的头部声明，YAML 语法
 # 依然合法（yaml 能解析），但 GitHub 判「workflow file issue」，CI 全线不跑。
 # 详细背景与检查项见 tools/checkworkflows 的文件头注释（Go，跨平台编译）。
+# 同时断言 workflow 加固契约：全部 uses: 固定完整 commit SHA + 行尾版本注释、顶层
+# permissions、每个 job 都有 timeout-minutes。
 lint-workflows:
 	go run ./tools/checkworkflows \
 		--expect-jobs lint,test,race,linux-e2e,macos-build,windows-build,settings-windows \

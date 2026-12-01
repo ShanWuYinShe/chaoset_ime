@@ -33,14 +33,22 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# 最小权限：顶层只给 GITHUB_TOKEN 只读；本 workflow 没有需要写权限的 job。
+# 全部 uses: 固定到完整 commit SHA 并行尾注释版本（浮动 tag 可被改指），
+# 新版本由 Dependabot 按周提 PR（.github/dependabot.yml）；每个 job 都声明
+# timeout-minutes。三项由 make lint-workflows（tools/checkworkflows）断言。
+permissions:
+  contents: read
+
 jobs:
   # ── 0. 证据图不得入库（一次性 PR 截图用 gh --attach 上传）─────────
   no-evidence-images:
     name: 证据图不得入库
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 检查 .github/pr-evidence
         run: |
@@ -55,11 +63,12 @@ jobs:
   lint:
     name: 格式 / 静态检查 / 构建
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 安装 Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
@@ -87,12 +96,13 @@ jobs:
   test:
     name: 单元测试
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 安装 Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
@@ -135,12 +145,13 @@ jobs:
   race:
     name: 数据竞争检测
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 安装 Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
@@ -151,9 +162,10 @@ jobs:
   linux-e2e:
     name: Linux 容器 E2E（ibus）
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 这套 DBus 端到端此前**只在人工容器里跑过**，CI 从未执行
       # （2026-10-26 审查指出）。现在放进 CI。
@@ -232,6 +244,7 @@ jobs:
   macos-build:
     name: macOS 构建与一致性
     runs-on: macos-latest
+    timeout-minutes: 60
     needs: lint
     # job 级 concurrency 覆盖顶层的 cancel-in-progress: true。
     # macOS runner 排队常达 10 分钟，而提交间隔往往更短——若沿用顶层配置，
@@ -241,7 +254,7 @@ jobs:
       group: ci-macos-${{ github.ref }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 直接跑 `make package-macos`（与 release 同一条打包链）：构建 universal
       # app + 全部随包工具 universal 自检 + zip。
@@ -314,12 +327,13 @@ jobs:
   windows-build:
     name: Windows 构建（MSVC + 安装包）
     runs-on: windows-latest
+    timeout-minutes: 45
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 配置 MSVC (x64) 编译环境
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
         with:
           arch: x64
 
@@ -347,9 +361,10 @@ jobs:
   settings-windows:
     name: Windows 设置存储单测（注册表往返）
     runs-on: windows-latest
+    timeout-minutes: 20
     needs: lint
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 注册表 store 往返测试
         run: cargo test --manifest-path crates/Cargo.toml -p chaoset-config --test windows_store -- --nocapture
