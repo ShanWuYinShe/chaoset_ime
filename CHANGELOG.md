@@ -2,7 +2,9 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## 未发布
+## v0.7.3（2026-12-02）
+
+> 从 v0.7.2 升级：本版全部是修复与加固，**配置、用户词典文件与 IPC 协议均与 v0.7.2 兼容**；涵盖三端壳在 daemon 失联时的退化路径、Windows 宿主进程 crash/卸载防线、daemon 健壮性、工具/CLI 与设置存储的并发与路径边界、以及 CI/打包链的供应链加固。
 
 - **修复(三端壳)：daemon 失联期间的退化路径与候选窗契约**：① 三端异步管线里失败的整串重建（`kRebuild`/`rebuild`）此前留在待应用队列里——看门狗每 200ms 投一个，队列随故障时长无界增长（每次按键的乐观回放都要扫它，1 小时约 1.8 万项）；现在失败即出队，组词仍由 base/text 整串重建。② 本地已无组词（失联期间退格删空）时结束失联态：macOS 此前 10Hz 看门狗空转、上一组候选留在面板上、焦点守卫（不看 `pendingOps`/`engineLost`）也不收尾；Windows/Linux 看门狗同样停止。macOS `abandonSessionOnFocusLoss` 守卫补上 `!pendingOps.isEmpty || engineLost`（与 Windows `retireUiCompletely` 对齐）。③ Windows 候选窗右键菜单模态期间被吞的退场（`OnSetFocus(FALSE)`/前台离开/`OnKillThreadFocus`/切走输入法）只记 `menuRetirePending_`，菜单关闭时按当前真实状态补做——此前 Win+Space/Alt+Tab 切走后 TOPMOST 候选窗残留。④ Windows 模式 Toast 的两处 `SetWindowPos` 补 `SWP_NOOWNERZORDER`（issue #162 只修了候选窗，Toast 的 owner 恰好只在开始菜单/搜索/explorer 这类自动布局宿主上设置）。`checkuiparity` 的「异步引擎管线」三组、「候选窗无特权」与「浮窗 owner」组新增断言与 9 个变异用例；`tip.hpp` 预算 500→510（新增一个状态标志），`docs/ui-parity.md`/`docs/architecture.md` 同步。
 - **加固(CI/打包)：workflow 最小权限、action 固定 SHA、job 超时与发版门禁；Windows 打包脚本修正**：两个 workflow 顶层 `permissions: contents: read`（release job 保留 `contents: write`），25 处 `uses:` 全部固定到完整 commit SHA 并行尾注释版本（`checkout@v4` 统一到 v7），新增 `.github/dependabot.yml` 按周提 GitHub Actions 更新；全部 job 加 `timeout-minutes`；`upload-artifact` 加 `if-no-files-found: error`、`action-gh-release` 加 `fail_on_unmatched_files: true`（缺件不发 Release）；release 的 test job 新增发版门禁（CHANGELOG 必须已为该 tag 定版、不得残留「## 未发布」、tag 提交必须是 origin/main 的祖先）。`tools/checkworkflows` 新增「SHA 固定 + 版本注释 / timeout-minutes / 顶层 permissions」三项结构断言与 4 个双向测试。`package_msvc.sh`：`vswhere -products *` 的 `*` 加引号（裸 `*` 被 bash 展开成文件名列表，分支恒为空）；三处 `cl.exe` 加 `/Fo` 把 `.obj` 导入 dist（此前落仓库根，清理找错目录）；`build32.bat` 改 `trap` 清理；7z 打包前删旧 zip（追加语义会残留上次文件）；`.gitignore` 兜底 `*.obj/*.lib/*.exp`；删除无引用的 `build-rust` 死目标。
