@@ -125,5 +125,8 @@ STDAPI DllCanUnloadNow() {
     if (g_liveTipMsgWindows != 0) return S_FALSE;
     shellWorkerStop();
     if (shellWorkerAlive()) return S_FALSE;
+    // alive_ 在 loop() 末尾就清零，但线程此后仍在 DLL 代码内返回：以线程句柄
+    // 已 signaled 为准，否则 FreeLibrary 后线程返回地址落在已卸载内存。
+    if (!shellWorkerThreadExited()) return S_FALSE;
     return S_OK;
 }

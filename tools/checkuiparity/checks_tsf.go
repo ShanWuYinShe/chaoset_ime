@@ -1624,6 +1624,89 @@ func checkDllUnloadSafety(fsys fs.FS, problems *[]string) {
 		} else {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 DllMain", group, winShell))
 		}
+
+		// worker 线程的卸载判定以线程句柄为准：loop() 末尾先清 alive_ 再返回，线程
+		// 在 DLL 代码内仍存活一小段时间；只读 alive_ 会让 DllCanUnloadNow 过早 S_OK，
+		// FreeLibrary 后线程返回地址落在已卸载内存（宿主崩溃）。因此线程句柄保留为
+		// 成员、start() 在旧线程退出期内有界等待（绝不在 UI 线程长等）再建新线程、
+		// 不与退出中的线程并存；flushLogs 丢弃非日志任务时记一次日志（否则托盘/
+		// 设置窗「没反应」在 tsf.log 里毫无痕迹）。
+		code := stripCppComments(src)
+		if body, line, ok := cppFunctionBody(code, "STDAPI DllCanUnloadNow()"); ok {
+			if !strings.Contains(body, "shellWorkerThreadExited()") {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 DllCanUnloadNow（约第 %d 行）没有按线程句柄 signaled 判定（shellWorkerThreadExited）——alive_ 清零后线程仍在 DLL 代码内返回，只读 shellWorkerAlive 会过早 S_OK",
+					group, winShell, line))
+			}
+		} else {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 DllCanUnloadNow", group, winShell))
+		}
+		if !strings.Contains(code, "bool shellWorkerThreadExited();") {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 shellWorkerThreadExited 声明", group, winShell))
+		}
+		if body, line, ok := cppFunctionBody(code, "bool threadExited()"); ok {
+			for _, need := range []string{
+				"std::lock_guard<std::mutex> lk(lifecycleMu_);",
+				"thread_ == nullptr ||",
+				"WaitForSingleObject(thread_, 0) == WAIT_OBJECT_0",
+			} {
+				if !strings.Contains(body, need) {
+					*problems = append(*problems, fmt.Sprintf(
+						"%s：%s 的 ShellWorker::threadExited（约第 %d 行）缺少 %q——必须以线程句柄是否 signaled 为准",
+						group, winShell, line, need))
+				}
+			}
+		} else {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 ShellWorker::threadExited 定义", group, winShell))
+		}
+		if body, line, ok := cppFunctionBody(code, "void start()"); ok {
+			for _, need := range []string{
+				"thread_ = CreateThread(nullptr, 0, &ShellWorker::threadProc, this, 0, nullptr);",
+				"WaitForSingleObject(thread_, kWorkerExitWaitMs)",
+				"CloseHandle(thread_);",
+			} {
+				if !strings.Contains(body, need) {
+					*problems = append(*problems, fmt.Sprintf(
+						"%s：%s 的 ShellWorker::start（约第 %d 行）缺少 %q——线程句柄必须保留为成员并在旧线程退出期内有界等待后再建新线程",
+						group, winShell, line, need))
+				}
+			}
+			if strings.Contains(body, "CloseHandle(th);") {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 ShellWorker::start（约第 %d 行）创建线程后立即关闭句柄——DllCanUnloadNow 将无法确认线程真正退出",
+					group, winShell, line))
+			}
+		} else {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 ShellWorker::start 定义", group, winShell))
+		}
+		if n, ok := firstInt(code, "kWorkerExitWaitMs = (\\d+)"); !ok || n > 50 {
+			*problems = append(*problems, fmt.Sprintf(
+				"%s：%s 的 kWorkerExitWaitMs 必须存在且 ≤ 50ms（start() 跑在宿主 UI 线程，绝不能长等），实测 %d",
+				group, winShell, n))
+		}
+		if body, line, ok := cppFunctionBody(code, "void loop()"); ok {
+			// alive_ 清零必须是 loop() 的最后一条语句：之后线程只剩返回，start()
+			// 的有界等待才会成功；若在其后还有慢工作，start() 会在 50ms 内等不到
+			// 退出而静默放弃启动。
+			if !strings.HasSuffix(strings.TrimSpace(body), "alive_.store(false);") {
+				*problems = append(*problems, fmt.Sprintf(
+					"%s：%s 的 ShellWorker::loop（约第 %d 行）清 alive_ 之后不得再有工作——它必须是最后一条语句",
+					group, winShell, line))
+			}
+		} else {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 ShellWorker::loop 定义", group, winShell))
+		}
+		if body, line, ok := cppFunctionBody(code, "void flushLogs()"); ok {
+			for _, need := range []string{"diagBudget()", "diagPrintf("} {
+				if !strings.Contains(body, need) {
+					*problems = append(*problems, fmt.Sprintf(
+						"%s：%s 的 ShellWorker::flushLogs（约第 %d 行）丢弃非日志任务时缺少 %q——必须用 diagBudget 记一次日志",
+						group, winShell, line, need))
+				}
+			}
+		} else {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 ShellWorker::flushLogs 定义", group, winShell))
+		}
 	} else {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, winShell, err))
 	}

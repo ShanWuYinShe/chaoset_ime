@@ -9,7 +9,8 @@
 //
 // 模块边界（docs/architecture.md §3.1）：不得 include win32.cpp；依赖
 // transport/daemon/ui_client/diagnostics 叶子模块与 tip_thread 的消息常量。
-// 新增资源都必须计入 DllCanUnloadNow：worker 线程（shellWorkerAlive）。
+// 新增资源都必须计入 DllCanUnloadNow：worker 线程（卸载判定以线程句柄 signaled
+// 为准 shellWorkerThreadExited；shellWorkerAlive 只是「仍在服务」的快照）。
 
 #ifndef CHAOSET_WIN_SHELL_WORKER_HPP_
 #define CHAOSET_WIN_SHELL_WORKER_HPP_
@@ -29,7 +30,11 @@ extern std::atomic<int> g_modeAuthorityEnglish;
 // ---- worker 生命周期（DllMain / ChaosetRunUi / DllCanUnloadNow 使用）----
 void shellWorkerStart();
 void shellWorkerStop();
+// 仍在服务（会处理后续任务）的快照：loop() 末尾、线程返回前清零。
 bool shellWorkerAlive();
+// 线程是否已真正退出（线程句柄 signaled；从未启动亦为真）。DllCanUnloadNow 必须
+// 用它而不是 shellWorkerAlive()：alive_ 清零后线程仍在 DLL 代码内返回。
+bool shellWorkerThreadExited();
 // 有界等待线程退出（UI 宿主退出路径用；调用方给上界）。
 void shellWorkerWaitStopped(DWORD ms);
 
