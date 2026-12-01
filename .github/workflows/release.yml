@@ -5,21 +5,61 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# 版本号只在这里注入一次：只有「push tag 触发」时把 tag 号（去 v）写进
-# CHAOS_VERSION_TAG；workflow_dispatch（即使选了 tag ref）、PR、日常 CI 都不设，
+# 版本号只在这里注入一次：只有「push tag 触发」时把 tag 名原样（如 v0.7.2，带 v）写进
+# CHAOS_VERSION_TAG，scripts/version.sh 再去掉前导 v；workflow_dispatch（即使选了 tag ref）、PR、日常 CI 都不设，
 # scripts/version.sh 读不到就自动生成「年月日-commit hash」。
 env:
   CHAOS_VERSION_TAG: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
+# 最小权限：顶层只给 GITHUB_TOKEN 只读；只有下面的 release job 在 job 级覆盖为
+# contents: write（创建 Release）。全部 uses: 固定到完整 commit SHA 并行尾注释版本，
+# 新版本由 Dependabot 按周提 PR（.github/dependabot.yml）；每个 job 都声明
+# timeout-minutes。三项由 make lint-workflows（tools/checkworkflows）断言。
+permissions:
+  contents: read
 
 jobs:
   test:
     name: 格式 / 静态检查 / 测试 / 构建
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      # fetch-depth: 0 拉取全部分支与历史：发版门禁要判断 tag 提交是否在 origin/main 上
+      #（默认浅克隆只有 tag 本身这一个提交，没有 origin/main）。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # 发版门禁（只在 push tag 触发、CHAOS_VERSION_TAG 非空时执行；workflow_dispatch
+      # 不注入该变量、整步跳过）：
+      #   1) CHANGELOG.md 必须已为该版本定版，标题按约定写成「## vX.Y.Z（日期）」；
+      #   2) 不得残留「## 未发布」段落；
+      #   3) tag 指向的提交必须是 origin/main 的祖先——发版 tag 只能落在已合并的提交上。
+      # 变量来源与约定见 scripts/version.sh 与本文件顶层 env。
+      - name: 发版门禁（CHANGELOG 定版 + tag 在 main 上）
+        if: env.CHAOS_VERSION_TAG != ''
+        run: |
+          set -eu
+          TAG="$CHAOS_VERSION_TAG"
+          echo "==> 发版门禁: CHAOS_VERSION_TAG=$TAG"
+          grep -q "^## ${TAG}（" CHANGELOG.md || {
+            echo "::error title=CHANGELOG 未定版::CHANGELOG.md 缺少「## ${TAG}（日期）」标题，先把「## 未发布」改成该版本再打 tag"
+            exit 1
+          }
+          if grep -q '^## 未发布' CHANGELOG.md; then
+            echo "::error title=CHANGELOG 残留未发布段::发版 tag 不得带有「## 未发布」段落"
+            exit 1
+          fi
+          git rev-parse --verify -q origin/main >/dev/null \
+            || { echo "::error::找不到 origin/main（checkout 需要 fetch-depth: 0）"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || {
+            echo "::error title=tag 不在 main 上::tag 提交 $(git rev-parse --short=12 HEAD) 不是 origin/main 的祖先，发版 tag 只能打在已合并到 main 的提交上"
+            exit 1
+          }
+          echo "PASS: CHANGELOG 已定版 ${TAG}，tag 提交在 origin/main 上"
 
       - name: 安装 Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
@@ -74,9 +114,10 @@ jobs:
   package-macos:
     name: 打包 macOS (ChaosetIME.app + ChaosetSetup.app)
     runs-on: macos-latest
+    timeout-minutes: 60
     needs: test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 与日常 CI（ci.yml 的 macos-build job）走同一条打包链：Makefile 的
       # package-macos 负责 universal 自检（主壳/安装器/app 内置工具）、app 版本号
@@ -114,19 +155,21 @@ jobs:
         run: ./shims/macos/tests/visual-parity.sh
 
       - name: 上传产物
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: chaoset-macos
           path: |
             dist/chaoset-macos.zip
+          if-no-files-found: error
           retention-days: 14
 
   package-linux:
     name: 打包 Linux (IBus Engine + 资源)
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     needs: test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 安装 ibus 与 zstd 测试依赖
         run: |
@@ -184,24 +227,26 @@ jobs:
           echo "Arch Linux 包格式自检通过"
 
       - name: 上传产物
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: chaoset-linux-x86_64
           path: |
             dist/chaoset-linux-x86_64.tar.gz
             dist/chaoset_amd64.deb
             dist/chaoset-ime-x86_64.pkg.tar.zst
+          if-no-files-found: error
           retention-days: 14
 
   package-windows:
     name: 打包 Windows (TSF DLL + 命名管道 Daemon)
     runs-on: windows-latest
+    timeout-minutes: 45
     needs: test
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 配置 MSVC (x64) 编译环境
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
         with:
           arch: x64
 
@@ -229,18 +274,20 @@ jobs:
           python3 scripts/check_windows_version_info.py || python scripts/check_windows_version_info.py
 
       - name: 上传产物
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: chaoset-windows-x64
           path: |
             dist/chaoset-windows-x64.zip
             dist/ChaosetSetup.exe
+          if-no-files-found: error
           retention-days: 14
 
   release:
     name: 发布 GitHub Release
     needs: [package-macos, package-linux, package-windows]
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     # 只在 push tag 时创建 Release（2026-11-08 审计 P1-1）：workflow_dispatch
     # 即使选了 tag ref 也不会注入 CHAOS_VERSION_TAG，三端产物是「日期-hash」
     # 构建；允许 dispatch 发 Release 会把无法追溯的包发布成该 tag 的正式版本。
@@ -249,28 +296,28 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 下载 macOS 产物
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: chaoset-macos
           path: dist
 
       - name: 下载 Linux 产物
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: chaoset-linux-x86_64
           path: dist
 
       - name: 下载 Windows 产物
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: chaoset-windows-x64
           path: dist
 
       - name: 创建 Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           files: |
             dist/ChaosetSetup.exe
@@ -280,3 +327,5 @@ jobs:
             dist/chaoset-macos.zip
             dist/chaoset-linux-x86_64.tar.gz
           generate_release_notes: true
+          # files 里任一 glob 没匹配到文件就失败，不发缺件的 Release。
+          fail_on_unmatched_files: true
