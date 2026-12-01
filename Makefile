@@ -172,9 +172,6 @@ build-settings-windows:
 	fi; \
 	CHAOSET_BUILD_VERSION='$(VERSION)' cargo build --release $(CARGO_WIN_TARGET) --manifest-path shims/settings/Cargo.toml
 
-build-rust:
-	cargo build --release --manifest-path crates/Cargo.toml
-
 test:
 	go test ./...
 	cargo test --manifest-path shims/settings/Cargo.toml
