@@ -75,10 +75,15 @@ std::atomic<int> g_modeAuthorityEnglish{0};
 // TSF 回调只做内存操作 + PostMessage/enqueue；下列副作用全部只在 worker 线程：
 //   * UI 宿主管道命令/查询（含重试）  * CreateProcessW（chaoset-ui.exe / chaosetd）
 //   * daemon 连接与懒启动            * tsf.log 写盘
-// 新增资源都必须计入 DllCanUnloadNow：worker 线程（shellWorkerAlive）+
+// 新增资源都必须计入 DllCanUnloadNow：worker 线程（shellWorkerAlive 为「仍在
+// 服务」的快照；卸载判定以线程句柄 signaled 为准 shellWorkerThreadExited）+
 // message-only 窗口（g_liveTipMsgWindows）。
 // ============================================================================
 namespace {
+
+// start() 等待退出中的旧线程真正退出的上限：线程已清 alive_、只剩从 loop() 返回，
+// 正常微秒级完成；上限 50ms 保证 start() 的调用方（宿主 UI 线程）绝不长等。
+constexpr DWORD kWorkerExitWaitMs = 50;
 
 // ---- worker 任务 ----
 struct ShellTask {
@@ -149,20 +154,37 @@ public:
     // 快照不是幂等：两边都看到 false 会各建一个线程/事件（重复 worker、句柄泄漏、
     // stopEvent_ 数据竞争）。这里用一把只在生命周期路径上用的锁串行化；不进入
     // 任务队列热路径（post/loop 仍走 mu_），零阻塞语义不变。
+    // 线程句柄保留到确认线程真正退出（句柄 signaled）后才回收：loop() 末尾清掉
+    // alive_ 之后线程仍在 DLL 代码内返回，DllCanUnloadNow 必须以句柄状态为准
+    //（threadExited），否则会过早 S_OK，FreeLibrary 后线程的返回地址落在已卸载内存。
     void start() {
         std::lock_guard<std::mutex> lk(lifecycleMu_);
-        if (alive_.load()) return;
+        if (alive_.load()) {
+            if (!stopRequested_.load()) return;  // 真正在服务：幂等
+            // 停止已请求但线程还在收尾（可能正在跑最后一个任务）：撤销停止让它继续
+            // 服务，不新建线程——与退出中的线程并存会让它退出时清掉新线程的 alive_。
+            // 若它已离开循环则本次撤销无效，它退出后下一次 start() 会重建线程。
+            stopRequested_.store(false);
+            ResetEvent(stopEvent_);
+            return;
+        }
+        if (thread_ != nullptr) {
+            // 旧线程已清 alive_ 但仍在 DLL 代码内返回：有界等待其真正退出再建新
+            // 线程；超时则放弃本次启动（下一次事件会再 start()），绝不与它并存。
+            if (WaitForSingleObject(thread_, kWorkerExitWaitMs) != WAIT_OBJECT_0) return;
+            CloseHandle(thread_);
+            thread_ = nullptr;
+        }
         if (stopEvent_ == nullptr) stopEvent_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (stopEvent_ == nullptr) return;
         ResetEvent(stopEvent_);
         stopRequested_.store(false);
         alive_.store(true);
-        HANDLE th = CreateThread(nullptr, 0, &ShellWorker::threadProc, this, 0, nullptr);
-        if (th == nullptr) {
+        thread_ = CreateThread(nullptr, 0, &ShellWorker::threadProc, this, 0, nullptr);
+        if (thread_ == nullptr) {
             alive_.store(false);
             return;
         }
-        CloseHandle(th);
     }
 
     void stop() {
@@ -173,6 +195,14 @@ public:
     }
 
     bool alive() const { return alive_.load(); }
+
+    // 线程是否仍在 DLL 代码内：以线程句柄是否 signaled 为准（从未启动/句柄已回收
+    // = 不在）。alive_ 只表示「还会处理任务」，loop() 末尾先清 alive_ 再返回，二者
+    // 之间 threadExited() 仍为假——DllCanUnloadNow 据此继续返回 S_FALSE。
+    bool threadExited() {
+        std::lock_guard<std::mutex> lk(lifecycleMu_);
+        return thread_ == nullptr || WaitForSingleObject(thread_, 0) == WAIT_OBJECT_0;
+    }
 
     void post(ShellTask task) {
         std::lock_guard<std::mutex> lk(mu_);
@@ -213,10 +243,17 @@ private:
             if (WaitForSingleObject(stopEvent_, 15) == WAIT_OBJECT_0) break;
         }
         flushLogs();
+        // 先清 alive_（此后不再处理任务），但线程仍在 DLL 代码内返回——卸载安全
+        // 由 threadExited() 按句柄判定，不依赖这个标志。
         alive_.store(false);
     }
 
     void flushLogs() {
+        // 停止前把积压日志落盘；非日志任务（托盘上报/设置窗/连接）无人再执行，
+        // 随 worker 停止丢弃——只记一次（预算内），否则「托盘没反应/设置窗打不开」
+        // 在 tsf.log 里毫无痕迹。diagPrintf 经 enqueueLogLine 重新入队，由本轮循环
+        // 随后取出同步落盘（本函数就在 worker 线程上）。
+        bool dropLogged = false;
         for (int n = 0; n < 2048; ++n) {
             ShellTask task;
             {
@@ -227,6 +264,10 @@ private:
             }
             if (task.kind == ShellTask::Kind::kWriteLog) {
                 diagWrite(L"tsf.log", task.text.data(), static_cast<int>(task.text.size()));
+            } else if (!dropLogged && diagBudget()) {
+                diagPrintf(L"tsf.log", "worker stopping: dropped pending task kind=%d\n",
+                           static_cast<int>(task.kind));
+                dropLogged = true;
             }
         }
     }
@@ -332,10 +373,11 @@ private:
     }
 
     std::mutex mu_;           // 任务队列保护（post/loop/flushLogs）
-    std::mutex lifecycleMu_;  // start/stop 保护（同进程多宿主线程并发首次启动）
+    std::mutex lifecycleMu_;  // start/stop/threadExited 保护（同进程多宿主线程并发首次启动）
     std::deque<ShellTask> queue_;
     HANDLE stopEvent_ = nullptr;
-    std::atomic<bool> alive_{false};
+    HANDLE thread_ = nullptr;  // worker 线程句柄：保留到确认线程 signaled 才回收（卸载判定）
+    std::atomic<bool> alive_{false};  // 仍会处理任务（loop() 末尾、线程返回前清零）
     std::atomic<bool> stopRequested_{false};
 };
 
@@ -347,6 +389,7 @@ static ShellWorker& shellWorker() { return ShellWorker::get(); }
 void shellWorkerStart() { shellWorker().start(); }
 void shellWorkerStop() { shellWorker().stop(); }
 bool shellWorkerAlive() { return shellWorker().alive(); }
+bool shellWorkerThreadExited() { return shellWorker().threadExited(); }
 void shellWorkerWaitStopped(DWORD ms) {
     const DWORD start = GetTickCount();
     while (shellWorker().alive() && GetTickCount() - start < ms) Sleep(10);
