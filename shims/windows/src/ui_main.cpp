@@ -62,10 +62,23 @@ void enablePerMonitorDpiAwareness() {
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR /*cmdLine*/, int) {
     enablePerMonitorDpiAwareness();
     wchar_t path[MAX_PATH] = {0};
-    if (GetModuleFileNameW(hInst, path, MAX_PATH) == 0) return 1;
+    const DWORD len = GetModuleFileNameW(hInst, path, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) {
+        showLoadError(L"读取程序路径失败或路径过长（超过 260 字符）。");
+        return 1;
+    }
     wchar_t* slash = wcsrchr(path, L'\\');
-    if (slash == nullptr) return 1;
-    lstrcpyW(slash + 1, L"ChaosetIME.dll");
+    if (slash == nullptr) {
+        showLoadError(L"程序路径不含目录（无法定位 ChaosetIME.dll）。");
+        return 1;
+    }
+    // 有界拼接：slash+1 起的剩余空间可能放不下 dll 名（长安装路径），lstrcpyW 会越界
+    // 写坏栈；wcscpy_s 空间不足时返回非零并保持缓冲区不变。
+    if (wcscpy_s(slash + 1, MAX_PATH - static_cast<size_t>(slash + 1 - path),
+                 L"ChaosetIME.dll") != 0) {
+        showLoadError(L"安装路径过长，无法定位 ChaosetIME.dll。");
+        return 1;
+    }
 
     HMODULE dll = LoadLibraryW(path);
     if (dll == nullptr) {

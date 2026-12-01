@@ -40,6 +40,16 @@ static std::wstring daemonQuote(const std::wstring& s) { return L"\"" + s + L"\"
 // TSF 线程绝不调用（引擎 I/O 在每 TIP 的 EnginePump 线程，issue #149）。
 
 
+// spawn 前确认 daemon 单实例互斥体是否已存在（与 Rust chaosetd 的
+// Local\ChaosetDaemon 同名）。比管道探测更强的判据：即使管道 BUSY/暂时连不上，
+// 只要互斥体在就说明 daemon 已运行（或正在加载词库），绝不能 spawn 第二个。
+bool daemonMutexPresent() {
+    HANDLE h = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ChaosetDaemon");
+    if (h == nullptr) return false;
+    CloseHandle(h);
+    return true;
+}
+
 // 返回 true 表示本次确实发起了 daemon 进程（CreateProcess 成功）。
 bool ensureDaemonStarted() {
     // AppContainer 宿主（Windows 11 开始菜单、搜索框等）里不发起进程。
@@ -51,6 +61,10 @@ bool ensureDaemonStarted() {
     // 一个 chaosetd，子进程要先完整加载 65k 词库才发现单实例互斥体被占用
     // （实测 115/125 次全是空转）。先做一次非阻塞管道探测。
     if (daemonPipeExists()) return false;
+    // 互斥体已存在但管道还没建好（daemon 正在加载词库）：已经在启动，绝不能再
+    // spawn 第二个。此前只有 shell_worker 的两个调用点查互斥体，ensureDaemonConnected
+    // 直达这里时会在加载窗口内空转 spawn。
+    if (daemonMutexPresent()) return false;
 
     static volatile LONG lastAttempt = 0;
     const DWORD now = GetTickCount();

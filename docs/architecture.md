@@ -181,8 +181,8 @@ Windows 只有 `chaosetctl.exe`。）
 | `config.cpp` `.hpp` | HKCU 设置读写、配置 TTL 缓存、全屏抑制、UILess 激活开关 | winutil, diagnostics | ≤700 |
 | `ui_element.cpp` `.hpp` | UILess 官方协商：ITfCandidateListUIElement 实现（mingw 缺声明自补，IID/标志三源验证）+ UiElementHost 回呼；TIP 侧经 snapshot 灌数据、协商生命周期归 tip_composition/tip_core（开关 UiElementRender 启用时使用） | winutil | ≤450 / ≤200 |
 | `transport.cpp` `.hpp` | daemon 命名管道名/探测/PipeTransport | winutil | ≤500 |
-| `daemon.cpp` `.hpp` | daemon 懒启动/连接/熔断原语（仅 worker 调用） | winutil, transport, diagnostics | ≤500 |
-| `ui_client.cpp` `.hpp` | UI 宿主管道低层（命令/查询/拉起原语） | winutil, diagnostics | ≤700 |
+| `daemon.cpp` `.hpp` | daemon 懒启动/连接/熔断原语（仅 worker 调用）；`ensureDaemonStarted` 内含单实例互斥体判据（所有 spawn 路径统一受护） | winutil, transport, diagnostics | ≤500 |
+| `ui_client.cpp` `.hpp` | UI 宿主管道低层（命令/查询/拉起原语）；管道探测把 `ERROR_PIPE_BUSY`/`ERROR_ACCESS_DENIED` 视为「已在运行」（与 daemon 同一判据） | winutil, diagnostics | ≤700 |
 | `settings_launcher.cpp` `.hpp` | 统一设置中心启动器：定位/前置/启动 `chaoset-settings.exe`（不创建窗口、不在 TIP 进程调用） | diagnostics, winutil | ≤200 / ≤100 |
 | `ui_host.cpp` `.hpp` | 单例 UI 宿主：UiTray、托盘菜单、runUiHost、命令管道线程、设置中心入口 | ui_client, settings_launcher, config, diagnostics, mode_hotkey | ≤1000 |
 | `mode_hotkey.cpp` `.hpp` | 无文本输入焦点时的中英切换热键（issue #132）：`RegisterHotKey` 注册/注销与 WM_HOTKEY 判定；叶子模块，不引用 TIP/候选窗/托盘类型 | diagnostics | ≤200 |
@@ -214,13 +214,13 @@ Windows 只有 `chaosetctl.exe`。）
 
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
-| `chaoset-setup.c` | 纯 POSIX 启动器：PATH → `/usr/bin/chaoset-settings` → 自身同目录，`execv`；找不到只报错（不链接 GTK、无回退 UI） | ≤200 |
+| `chaoset-setup.c` | 纯 POSIX 启动器：PATH → `/usr/bin/chaoset-settings` → 自身同目录，`execv`；找不到只报错（不链接 GTK、无回退 UI）；`execv` 失败（ETXTBSY/noexec/ENOEXEC）直接报 `strerror` 并退出，不继续换路径 | ≤200 |
 
 ### 3.5 Linux 原生引擎（`shims/linux/engine/`）
 
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
-| `main.cpp` | ibus engine 入口/按键分发/生命周期/预编辑与候选呈现/联想面板 | ≤900 |
+| `main.cpp` | ibus engine 入口/按键分发/生命周期/预编辑与候选呈现/联想面板（联想开关的兜底读盘按 ≥5s TTL 缓存，避免每次上屏同步读盘卡主循环） | ≤900 |
 | `engine_state.hpp` | 引擎状态机声明、选项/配置/Shift 跟踪等共享类型（供 main.cpp 与异步管线共用） | ≤300 |
 | `async_pipeline.cpp` | 异步管线：乐观组词态、loading 状态判定、操作入队、结果按 seq 应用、失联整串重建、显式选词兜底 | ≤500 |
 | `engine_pump.cpp` `.hpp` | 每 engine 实例的引擎线程：独占 daemon 连接、FIFO 与全拼输入合并、无硬等待超时（`setDeadlineMs(0)` + `abort` 唤醒）、结果回投（不碰 ibus） | ≤400 / ≤250 |

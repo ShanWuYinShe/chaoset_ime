@@ -131,15 +131,6 @@ static void openSettingsInWorker(DWORD notifyThread) {
 
 static volatile LONG g_connectJobPending = 0;  // daemon 连接任务去重
 
-// spawn 前确认 daemon 单实例互斥体是否已存在（与 Go cmd/chaosetd 的
-// Local\ChaosetDaemon 同名）。比管道探测更强的判据：即使管道 BUSY/暂时连不上，
-// 只要互斥体在就说明 daemon 已运行，绝不能 spawn 第二个（2026-11-07 审计）。
-static bool daemonMutexPresent() {
-    HANDLE h = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ChaosetDaemon");
-    if (h == nullptr) return false;
-    CloseHandle(h);
-    return true;
-}
 
 class ShellWorker {
 public:
