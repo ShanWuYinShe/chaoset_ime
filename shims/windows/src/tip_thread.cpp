@@ -10,6 +10,12 @@
 //
 // 模块边界（docs/architecture.md §3.1）：不 include/引用具体 TIP 类型；
 // 对 TIP 的唯一接触是 TipThreadSink 抽象接口。
+//
+// 分发安全：窗口过程对 sink 的每一次调用都可能重入 registerTipOnThread /
+// unregisterTipFromThread（宿主在回调内 Deactivate/Release 本实例或别的 TIP），
+// 因此分发一律先拷贝 thread_local 注册表、逐个确认仍已注册再调用（见
+// dispatchToThreadTips）；直接 range-for g_tlFgTips 会在 erase 后跳过实例、
+// 在 push_back 重分配后悬垂迭代器（宿主进程崩溃）。
 
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
@@ -109,6 +115,30 @@ void removeTipFromThreadHookList(TipThreadSink* tip) {
 //
 // 2026-11-06 零阻塞：ShellWorker 与 SetWinEventHook 回调都不能碰 TSF/UI
 // 对象，只能 PostMessage 到这个窗口；窗口过程在 TIP 线程上分发。
+
+// sink 是否仍在其线程的注册表里：分发途中前面的 sink 回调可能已经
+// Deactivate/Release 掉它（unregisterTipFromThread 已把它从 g_tlFgTips 摘除、
+// 对象随之析构），这样的实例绝不能再调用。
+static bool tipStillRegistered(TipThreadSink* tip) {
+    for (TipThreadSink* p : g_tlFgTips) {
+        if (p == tip) return true;
+    }
+    return false;
+}
+
+// 向本线程全部 TIP 分发一条消息。先拷贝注册表再遍历：sink 回调可能重入
+// registerTipOnThread（push_back 重分配 → 迭代器悬垂）或 unregisterTipFromThread
+//（erase → 跳过下一实例），二者都会让宿主进程崩溃；每个 sink 调用前再确认它
+// 仍已注册（重入注销后对象可能已析构）。分发期间新注册的 TIP 不在本轮快照里，
+// 由下一条消息覆盖。
+template <typename Fn>
+static void dispatchToThreadTips(Fn&& fn) {
+    const std::vector<TipThreadSink*> tips = g_tlFgTips;
+    for (TipThreadSink* tip : tips) {
+        if (tip != nullptr && tipStillRegistered(tip)) fn(tip);
+    }
+}
+
 static LRESULT CALLBACK tipMsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
         case WM_NCDESTROY:
@@ -122,10 +152,9 @@ static LRESULT CALLBACK tipMsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
         case WM_TIMER:
             if (wParam == kEngineLostTimerId) {
                 bool keep = false;
-                std::vector<TipThreadSink*> tips = g_tlFgTips;
-                for (TipThreadSink* tip : tips) {
-                    if (tip != nullptr && tip->onWorkerEngineTimer()) keep = true;
-                }
+                dispatchToThreadTips([&keep](TipThreadSink* tip) {
+                    if (tip->onWorkerEngineTimer()) keep = true;
+                });
                 if (!keep) {
                     KillTimer(hwnd, kEngineLostTimerId);
                     g_tlEngineTimerArmed = false;
@@ -135,27 +164,20 @@ static LRESULT CALLBACK tipMsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             break;
         case kTipForegroundMsg: {
             HWND fg = reinterpret_cast<HWND>(wParam);
-            for (TipThreadSink* tip : g_tlFgTips) {
-                if (tip != nullptr) tip->onWorkerForeground(fg);
-            }
+            dispatchToThreadTips([fg](TipThreadSink* tip) { tip->onWorkerForeground(fg); });
             return 0;
         }
-        case kTipModeAuthorityMsg: {
-            for (TipThreadSink* tip : g_tlFgTips) {
-                if (tip != nullptr) tip->onWorkerModeAuthority();
-            }
+        case kTipModeAuthorityMsg:
+            dispatchToThreadTips([](TipThreadSink* tip) { tip->onWorkerModeAuthority(); });
+            return 0;
+        case kTipShowToastMsg: {
+            const int id = static_cast<int>(wParam);
+            dispatchToThreadTips([id](TipThreadSink* tip) { tip->onWorkerShowToast(id); });
             return 0;
         }
-        case kTipShowToastMsg:
-            for (TipThreadSink* tip : g_tlFgTips) {
-                if (tip != nullptr) tip->onWorkerShowToast(static_cast<int>(wParam));
-            }
-            return 0;
         case kTipEngineResultMsg:
             // 每个 TIP 取各自的引擎结果并按序应用；这里只做内存/TSF 编辑。
-            for (TipThreadSink* tip : g_tlFgTips) {
-                if (tip != nullptr) tip->onWorkerEngineResult();
-            }
+            dispatchToThreadTips([](TipThreadSink* tip) { tip->onWorkerEngineResult(); });
             return 0;
         default:
             break;

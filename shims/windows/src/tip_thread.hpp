@@ -35,6 +35,9 @@ void unregTipWnd(HWND wnd);
 
 // TIP 侧对 message-only 窗口的分发接口（wave2）：窗口过程只认这个抽象接口，
 // 不依赖具体 TIP 类，保持「叶子模块不得反向 include TIP」的单向依赖。
+// 回调在 TIP 线程上执行，实现里允许重入 registerTipOnThread /
+// unregisterTipFromThread（如宿主在回调内 Deactivate/Release）：窗口过程按快照
+// 分发并在每次调用前复核注册（tip_thread.cpp dispatchToThreadTips）。
 class TipThreadSink {
 public:
     virtual ~TipThreadSink() = default;
