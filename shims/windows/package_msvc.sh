@@ -3,6 +3,10 @@
 # 用于 GitHub Actions windows-latest runner 原生秒级构建
 set -euo pipefail
 
+# build32.bat 是 32 位编译用的临时批处理（写在仓库根）：无论正常结束、cmd 编译失败
+# 还是 set -e 中途退出都要删掉，统一交给 EXIT trap，不在各失败分支里零散补 rm。
+trap 'rm -f build32.bat' EXIT
+
 # 1. 确定版本号（单一真源 scripts/version.sh）
 # 注意：这一步必须在设置 MSYS2_ARG_CONV_EXCL 之前——该变量会阻止 MSYS 把
 # `/d/a/...` 形式路径转换成 Windows 路径，导致原生 git.exe 读不到 -C 目录，
@@ -126,11 +130,15 @@ done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 
 # 7. MSVC 编译 64 位 ChaosetIME.dll
+#    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
+#    污染工作树、还得靠 .gitignore 兜底。路径用正斜杠收尾而不是尾反斜杠——
+#    build32.bat 里 `\\"` 会被 cl 的 argv 解析当作转义引号，参数就断了。
 echo "==> MSVC 编译 64 位 ChaosetIME.dll..."
 cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
   /Ishims/windows/src /Ishims/common/ipc \
+  /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/ChaosetIME.dll" \
   $DLL_SRCS "$OUTDIR/chaoset64.res" \
   /link /DEF:shims/windows/resources/ChaosetIME.def \
@@ -142,6 +150,7 @@ cl.exe /nologo /std:c++17 /O2 /W4 /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
   /Ishims/windows/src /Ishims/common/ipc \
+  /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/chaoset-ui.exe" \
   shims/windows/src/ui_main.cpp \
   "$OUTDIR/chaoset-ui.res" \
@@ -152,9 +161,11 @@ cl.exe /nologo /std:c++17 /O2 /W4 /EHsc /utf-8 \
 echo "==> MSVC 编译 32 位 WOW64 ChaosetIME32.dll..."
 VCVARS32=""
 if command -v vswhere.exe >/dev/null 2>&1; then
-  VCVARS32=$(vswhere.exe -latest -products * -find "VC\\Auxiliary\\Build\\vcvarsamd64_x86.bat" | head -n 1 | tr -d '\r')
+  # -products 的 * 必须加引号：裸 * 会被 bash 展开成当前目录的文件名列表，vswhere 收到
+  # 一堆多余的 -products 值、什么也找不到（分支恒为空，只剩 VSINSTALLDIR 兜底）。
+  VCVARS32=$(vswhere.exe -latest -products '*' -find "VC\\Auxiliary\\Build\\vcvarsamd64_x86.bat" | head -n 1 | tr -d '\r')
   if [ -z "$VCVARS32" ]; then
-    VCVARS32=$(vswhere.exe -latest -products * -find "VC\\Auxiliary\\Build\\vcvars32.bat" | head -n 1 | tr -d '\r')
+    VCVARS32=$(vswhere.exe -latest -products '*' -find "VC\\Auxiliary\\Build\\vcvars32.bat" | head -n 1 | tr -d '\r')
   fi
 fi
 if [ -z "$VCVARS32" ] && [ -n "${VSINSTALLDIR:-}" ]; then
@@ -173,7 +184,7 @@ if errorlevel 1 (
   echo Error: vcvars failed
   exit /b 1
 )
-cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
+cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 if errorlevel 1 (
   echo Error: 32-bit cl.exe failed
   exit /b 1
@@ -183,7 +194,6 @@ sed -i 's/\r$//' build32.bat
 sed -i 's/$/\r/' build32.bat
 
 cmd.exe /c build32.bat || { echo "32位构建失败"; exit 1; }
-rm -f build32.bat
 
 # 10. 拷贝其它发行文件
 echo "==> 拷贝词库与配置文件..."
@@ -198,7 +208,9 @@ cp shims/windows/install.bat "$OUTDIR/install.bat"
 cp shims/windows/README.md "$OUTDIR/README.md"
 cp LICENSE "$OUTDIR/LICENSE"
 
-# 清理构建过程中的临时 .obj / .res / .rc / .lib / .exp
+# 清理 $OUTDIR 内的全部构建中间产物：.obj（三次 cl.exe 都经 /Fo 落在这里）、
+# .res/.rc（资源编译中间件）、.lib/.exp（/LD + /DEF 的链接副产物，随 /Fe 同目录）。
+# 发行包只保留下一步校验清单里的文件。
 rm -f "$OUTDIR"/*.obj "$OUTDIR"/*.res "$OUTDIR"/*.rc "$OUTDIR"/*.lib "$OUTDIR"/*.exp
 
 # 11. 校验生成文件与导出符号
@@ -261,6 +273,9 @@ if ! command -v "$SEVENZIP" >/dev/null 2>&1; then
   done
 fi
 
+# 7z a 对已存在的 zip 是「追加/更新」而不是重建：上次构建多出的文件会残留在包里。
+# 先删掉再打包，保证 zip 内容与本次 $OUTDIR 完全一致。
+rm -f "dist/chaoset-windows-x64.zip"
 "$SEVENZIP" a -tzip "dist/chaoset-windows-x64.zip" "./$OUTDIR/*"
 test -f "dist/chaoset-windows-x64.zip" || { echo "缺少 dist/chaoset-windows-x64.zip"; exit 1; }
 

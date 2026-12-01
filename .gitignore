@@ -47,3 +47,10 @@ chaoset-userdict.json.corrupt-*
 /checkgdi
 /checkworkflows
 /checkuiparity
+
+# MSVC/MinGW 编译中间产物：package_msvc.sh 用 /Fo 把 .obj 导入 dist/，这里兜底手跑
+# cl.exe 或交叉编译时落在源码目录/仓库根的 .obj / .lib / .exp（仓库不跟踪任何此类文件；
+# .rc 是源码模板，不在忽略之列）。
+*.obj
+*.lib
+*.exp
