@@ -847,8 +847,9 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
             || !has_regular_word
             || best_typo_freq >= TYPO_PROMOTE_RATIO * best_regular_freq)
     {
-        let mut promote_keys: Vec<String> = Vec::new();
-        for (cand, _, _) in &snapshot {
+        // 收集待提升的纠错候选（带分数：提升后同层按分数排序，必须按真实强弱取舍）。
+        let mut promote_keys: Vec<(String, i32)> = Vec::new();
+        for (cand, score, _) in &snapshot {
             let key = pool_key(&cand.text, &cand.syllables);
             if typo.phrase_added.contains(&key) {
                 continue; // 组合候选只由阶段二提升
@@ -860,21 +861,25 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
                 && *typo.is_near.get(&key).unwrap_or(&false)
                 && (!shape.tail_suspicious || *typo.lens.get(&key).unwrap_or(&0) >= bare_input_len)
             {
-                promote_keys.push(key);
+                promote_keys.push((key, *score));
             }
         }
         // 提升数量封顶（与组合候选的 TYPO_PHRASE_PROMOTE_MAX=8 对齐）：每个修正串
         // 最多取 8 个同音词，几十个修正串可累积上百条 typo_fix；一旦没有任何常规
         // 精确词，它们会全部升到 RANK_EXACT、被 place_typo_fixed_position 整块插到
         // 第 3 位之后，把续接/前缀/单字挤到后面。
-        // 配额按「修正串」分配后再补足：同一修正串的同音词入池时相邻，若直接取前 8
-        // 条，就等于只提升第一个修正串的 8 个同音词，第二个修正串的最佳候选（doa 的
-        // 「大」，来自 da 删 o）会被截在门外。
+        //
+        // 先按分数降序、再按「每修正串取首个」分配名额：同一修正串的同音词入池时相邻，
+        // 若按池内插入序直接取前 8 条，等于只提升第一个修正串的 8 个同音词，第二个修正
+        // 串的最佳候选（doa 的「大」，来自 da 删 o）会被截在门外；而按池内序又会因为
+        // 「我们的」排在「我们」之前把更常用的后者挤掉（womd 的首选回归）。按分数排序
+        // 两个问题一起解决：强候选先占名额，同串同音词只保首个。
+        promote_keys.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         let promote_limit = 8usize;
         let mut promoted = 0usize;
         let mut rest: Vec<String> = Vec::new();
         let mut seen_fix: std::collections::HashSet<String> = std::collections::HashSet::new();
-        for key in promote_keys {
+        for (key, _) in promote_keys {
             if seen_fix.insert(pool.syllables_of(&key)) {
                 pool.set_rank(&key, RANK_EXACT);
                 promoted += 1;
@@ -3517,7 +3522,9 @@ mod tests {
             ("jsj", "计算机"),
             ("zhongg", "中国"),
             ("chifanl", "吃饭"),
-            ("womd", "我们"),
+            // `womd` 是「wo + m + d」的合法混拼整词匹配（我们的），不是纠错候选——
+            // 词库收录「我们的」后它排在续接层给出的「我们」之前是正常匹配语义。
+            ("womd", "我们的"),
             ("nihao", "你好"),
             ("jingchang", "经常"),
             ("jisuanji", "计算机"),
@@ -3532,6 +3539,12 @@ mod tests {
                 comp.candidates[0].text, want,
                 "{input}: 第一候选 = {:?}, 期望「{want}」（纠错候选不得挤掉正常结果）",
                 comp.candidates[0].text
+            );
+            // 本测试的核心不变量：首选必须是常规候选，纠错候选只能排在它之后。
+            assert!(
+                !comp.candidates[0].typo_fix,
+                "{input}: 首选不得是纠错候选: {:?}",
+                comp.candidates[0]
             );
         }
     }

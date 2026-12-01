@@ -1,6 +1,39 @@
-# chaoset 常用词库（现代全语境扩充版，20万条规模）
-# 格式：词\t拼音\t词频（1..99）
+# chaoset 内置常用词库（由 cmd/chaoset-dictgen 生成，禁止手工编辑）
+# 格式：词 	 拼音（空格分隔，无声调，ü 以 v 输入） 	 词频（1..99）
+#
+# 词表（常用性门槛）：《现代汉语常用词表》∪ HSK 3.0 ∪ 高频用法 topN
+#   ∪ data/dict_hot.tsv（现代/热词） ∪ data/dict_extra.tsv（口语补充）；
+#   不在 phrase-pinyin-data 的词用「词内词组拼音 → HanLP 拼音词典 →
+#   大词表字读音统计 → pinyin-data 首读音」补拼音，不整词丢弃。
+# 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ Jun Da 现代汉语字频排名。
+#
+# 拼音数据：phrase-pinyin-data large_pinyin.txt（MIT）+ pinyin-data pinyin.txt（MIT）
+#   + 通用规范汉字表（国家标准）+ HanLP 拼音词典（Apache-2.0，仅补缺用）
+#   注意：large_pinyin 由汉典 zdic + CC-CEDICT（CC BY-SA 4.0）等来源合并，
+#   词表/拼音的再分发 provenance 需在发布说明中保留说明。
+#
+# 词频数据：wordfreq zh（代码 Apache-2.0；**数据 CC BY-SA 4.0**，https://github.com/rspeer/wordfreq）
+#   + THUOCL（MIT，领域词兜底，https://github.com/THUNLP/THUOCL）
+#   本词库文件（数据部分）按 CC BY-SA 4.0 分发并署名 wordfreq/THUOCL；代码仍为 MIT。
+#   完整许可与署名见 data/NOTICE.md。
+#
+# 单字字频源：Jun Da 现代汉语字频（https://github.com/ruddfawcett/hanziDB.csv）；
+#   原作者声明仅限研究/教学、商业使用需书面许可——发布前需替换为 Unihan
+#   kHanyuPinlu/kFrequency（Unicode License）或取得授权。
+#
+# 本次为补充词表增量合并（-base）：基线词库条目原样保留；
+#   data/dict_extra.tsv / dict_hot.tsv 里基线尚未包含的新词按手工词频追加。
+#
+# 合并命令（在仓库根目录）：
+#   go run ./cmd/chaoset-dictgen -base data/dict_common.tsv \
+#     -extra data/dict_extra.tsv -hot data/dict_hot.tsv -o data/dict_common.tsv
+# 同一输入重复运行输出逐字节一致（已排序，不含时间戳）。
+我的	wo de	98
+你的	ni de	96
+他的	ta de	95
 一	yi	92
+我是	wo shi	90
+她的	ta de	88
 是	shi	87
 的	de	85
 不	bu	84
@@ -25,13 +58,17 @@
 怎么	zen me	75
 现在	xian zai	75
 他	ta	74
+他是	ta shi	74
+你是	ni shi	74
 公司	gong si	74
 发展	fa zhan	74
 可能	ke neng	74
 就是	jiu shi	74
 已经	yi jing	74
 开始	kai shi	74
+我的天	wo de tian	74
 政府	zheng fu	74
+辛苦了	xin ku le	74
 这些	zhe xie	74
 这样	zhe yang	74
 世界	shi jie	73
@@ -48,6 +85,7 @@
 国际	guo ji	72
 地区	di qu	72
 成为	cheng wei	72
+我们的	wo men de	72
 时候	shi hou	72
 时间	shi jian	72
 计划	ji hua	72
@@ -55,6 +93,8 @@
 需要	xu yao	72
 不会	bu hui	71
 中	zhong	71
+中午好	zhong wu hao	71
+人家的	ren jia de	71
 人民	ren min	71
 以及	yi ji	71
 但是	dan shi	71
@@ -62,6 +102,7 @@
 其他	qi ta	71
 历史	li shi	71
 发生	fa sheng	71
+她是	ta shi	71
 应该	ying gai	71
 情况	qing kuang	71
 政治	zheng zhi	71
@@ -71,12 +112,14 @@
 经济	jing ji	71
 为了	wei le	70
 主要	zhu yao	70
+他们的	ta men de	70
 你们	ni men	70
 包括	bao kuo	70
 发现	fa xian	70
 同时	tong shi	70
 地方	di fang	70
 必须	bi xu	70
+我们是	wo men shi	70
 所以	suo yi	70
 所有	suo you	70
 来	lai	70
@@ -105,6 +148,7 @@
 学生	xue sheng	69
 希望	xi wang	69
 影响	ying xiang	69
+我很好	wo hen hao	69
 技术	ji shu	69
 提供	ti gong	69
 文化	wen hua	69
@@ -194,6 +238,7 @@
 参加	can jia	66
 和	he	66
 国内	guo nei	66
+好的吧	hao de ba	66
 委员会	wei yuan hui	66
 完全	wan quan	66
 完成	wan cheng	66
@@ -504,6 +549,7 @@
 取得	qu de	61
 变成	bian cheng	61
 另外	ling wai	61
+可以了	ke yi le	61
 同样	tong yang	61
 名字	ming zi	61
 唯一	wei yi	61
@@ -585,6 +631,7 @@
 人日	ren ri	60
 仍然	reng ran	60
 会要	hui yao	60
+你们的	ni men de	60
 保持	bao chi	60
 公民	gong min	60
 内部	nei bu	60
@@ -893,6 +940,7 @@
 大上	da shang	58
 大对	da dui	58
 大来	da lai	58
+她们的	ta men de	58
 好会	hao hui	58
 妻子	qi zi	58
 威胁	wei xie	58
@@ -1879,6 +1927,7 @@
 同一	tong yi	53
 呈现	cheng xian	53
 呼吁	hu yu	53
+咱们的	zan men de	53
 哪些	na xie	53
 哲学	zhe xue	53
 四川	si chuan	53
