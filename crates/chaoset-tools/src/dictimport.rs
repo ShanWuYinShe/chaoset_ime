@@ -182,15 +182,17 @@ pub fn merge_files(
     let mut merged: HashMap<String, Acc> = HashMap::new();
 
     if !seed.is_empty() {
-        absorb_file(&mut merged, seed, false, stderr).map_err(|e| format!("种子词库: {e}"))?;
+        absorb_file(&mut merged, Path::new(seed), false, stderr)
+            .map_err(|e| format!("种子词库: {e}"))?;
     }
     match fs::metadata(out_path) {
-        Ok(_) => absorb_file(&mut merged, &out_path.to_string_lossy(), false, stderr)?,
+        // 直接传 &Path：`to_string_lossy` 会把非 UTF-8 路径替换成 U+FFFD，读的是另一个路径。
+        Ok(_) => absorb_file(&mut merged, out_path, false, stderr)?,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
         Err(err) => return Err(format!("检查已有词库 {} 失败: {err}", out_path.display())),
     }
     for input in inputs {
-        absorb_file(&mut merged, input, replace, stderr)?;
+        absorb_file(&mut merged, Path::new(input), replace, stderr)?;
     }
 
     let entries: Vec<Entry> = merged
@@ -256,16 +258,16 @@ struct Acc {
 /// 读取并宽松解析一个词库文件，按 replace 策略并入 merged；跳过行写 stderr 警告。
 fn absorb_file(
     merged: &mut HashMap<String, Acc>,
-    path: &str,
+    path: &Path,
     replace: bool,
     stderr: &mut dyn Write,
 ) -> Result<(), String> {
-    let data = fs::read(path).map_err(|e| format!("读取 {path} 失败: {e}"))?;
+    let data = fs::read(path).map_err(|e| format!("读取 {} 失败: {e}", path.display()))?;
     let content = String::from_utf8_lossy(&data);
     let (entries, stats) = dictparse::parse_auto(&content);
     absorb(merged, entries, replace);
     if stats.skipped > 0 {
-        let _ = writeln!(stderr, "{path}: 跳过 {} 行无效词条", stats.skipped);
+        let _ = writeln!(stderr, "{}: 跳过 {} 行无效词条", path.display(), stats.skipped);
     }
     Ok(())
 }
