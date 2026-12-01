@@ -244,6 +244,45 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 	} else {
 		fail("%s 找不到 pipeIo 定义", winTransport)
 	}
+	// j2) 「超时」以重叠 I/O 的真实状态为准：等待到期只说明事件没在期限内触发，
+	// I/O 可能恰在同一瞬间完成。超时分支必须先用 bWait=FALSE 探测、取消后的
+	// GetOverlappedResult 返回值也要检查（TRUE = 已完成，按正常完成处理），只有
+	// FALSE 才进入超时处置——否则会把一次成功的读误判成断连，违反「读超时不得
+	// 断开连接」。
+	if body, line, ok := cppFunctionBody(stripCppComments(mustRead(fsys, winTransport)),
+		"bool pipeIo(bool isWrite, const std::uint8_t* data, std::size_t len)"); ok {
+		timeout := ""
+		if abort := cppBraceBlock(body, "wait == WAIT_OBJECT_0 + 1) {"); abort != "" {
+			if i := strings.Index(body, abort); i >= 0 {
+				timeout = cppBraceBlock(body[i+len(abort):], "else {")
+			}
+		}
+		if timeout == "" {
+			fail("%s 的 pipeIo（约第 %d 行）找不到「等待到期」分支块（结构变了？需同步更新本检查）", winTransport, line)
+		} else {
+			const probe = "ok = ::GetOverlappedResult(pipe_, &ov, &done, FALSE);"
+			ip, ic := strings.Index(timeout, probe), strings.Index(timeout, "::CancelIoEx(pipe_, &ov);")
+			if ip < 0 || ic < 0 || ip > ic {
+				fail("%s 的 pipeIo（约第 %d 行）超时分支必须先用 GetOverlappedResult(bWait=FALSE) 探测再 CancelIoEx——I/O 恰在超时瞬间完成不是超时",
+					winTransport, line)
+			}
+			if !strings.Contains(timeout, "ok = ::GetOverlappedResult(pipe_, &ov, &cancelled, TRUE);") ||
+				!strings.Contains(timeout, "done = cancelled;") {
+				fail("%s 的 pipeIo（约第 %d 行）取消后的 GetOverlappedResult 返回值必须检查并采用其字节数——丢弃返回值会把边沿完成误判为超时断连",
+					winTransport, line)
+			}
+			first := cppBraceBlock(timeout, "if (!ok) {")
+			marked := ""
+			if first != "" {
+				if i := strings.Index(timeout, first); i >= 0 {
+					marked = cppBraceBlock(timeout[i+len(first):], "if (!ok) {")
+				}
+			}
+			if marked == "" || !strings.Contains(marked, "lastIoWasTimeout_ = true;") {
+				fail("%s 的 pipeIo（约第 %d 行）超时标记只能写在「取消后 GetOverlappedResult 返回 FALSE」的分支内", winTransport, line)
+			}
+		}
+	}
 	checkContains(fsys, problems, group, winCoreHpp,
 		"virtual bool lastReadTimedOut() const", "staleResponses_")
 	checkContains(fsys, problems, group, winCoreCpp,

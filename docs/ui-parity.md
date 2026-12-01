@@ -456,7 +456,9 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   （`candidate shown` 整条删除），前台风暴日志限流 5s。
 - **管道 I/O**：`FILE_FLAG_OVERLAPPED`；异步引擎线程读取不设硬超时（`INFINITE` +
   `abortEvent_` 经 `WaitForMultipleObjects` 等待响应或停机取消 `CancelIoEx`），
-  worker/设置窗保留 200ms 截止（`setDeadlineMs`）。5s 熔断（`circuitOpen`）只用于
+  worker/设置窗保留 200ms 截止（`setDeadlineMs`）。超时判定以重叠 I/O 的真实状态
+  为准：等待到期先 `GetOverlappedResult(bWait=FALSE)` 探测，取消后再查返回值与
+  字节数——恰在到期瞬间完成的 I/O 按正常完成处理，不是超时。5s 熔断（`circuitOpen`）只用于
   worker 的慢连接路径 `ensureDaemonConnected`；**TSF 按键路径不做任何 I/O、也不熔断**
   ——按键只入队，连接与重试全部在引擎线程。
 - **读超时不断连（三端）**：I/O 超时的处置按方向区分——读超时只说明 daemon 这次算得
@@ -496,6 +498,9 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   「本次 `readAll` 是否消费过字节」把这个分支分开（Windows `nothingConsumed = off == 0
   && cancelled == 0`，macOS/Linux `off == 0`），部分读取与 EOF 都必须断连；
   `drainStaleResponse` 遇到非干净超时同样必须 `closeConn`（不能只清计数）。
+  Windows `pipeIo` 的「超时」以重叠 I/O 的真实状态为准：等待到期先 `bWait=FALSE`
+  探测、取消后检查 `GetOverlappedResult` 的返回值，返回 TRUE 即边沿完成——按正常
+  完成落到 `off += done`，不记超时、不断连；只有返回 FALSE 才进入上面的超时判据。
   由 `core_test::testReadTimeoutKeepsConnection` 与 `checkuiparity`「异步引擎管线」组的
   变异测试断言。
 - **fail-open（daemon 不在）**：连接状态是引擎线程维护的原子快照。不可用且当前没有
