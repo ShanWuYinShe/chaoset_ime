@@ -1,5 +1,6 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
+mod flush_log;
 mod ipc;
 mod server;
 mod singleton;
@@ -10,9 +11,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chaoset_engine::{Dictionary, ShuangpinScheme, UserDict};
+use flush_log::FlushLog;
 use server::ServerConfig;
 use singleton::LockHandle;
 
@@ -443,11 +445,17 @@ fn main() {
     let flush_running = Arc::clone(&running);
     let flush_user_dict = user_dict.clone();
     let flush_thread = thread::spawn(move || {
+        // 磁盘满/只读目录导致的落盘失败不能吞：每 2s 一条会刷爆日志，由 FlushLog
+        // 节流（同一错误 60s 内只记一次，恢复后记一条「已恢复」）。
+        let mut flush_log = FlushLog::default();
         while flush_running.load(Ordering::SeqCst) {
             thread::sleep(Duration::from_secs(2));
             if let Some(ref u) = flush_user_dict {
                 // 与 IPC 的 userClear/userDelete 同步落盘共用一把锁（见 ipc 模块）。
-                let _ = ipc::flush_user_dict_if_dirty(u);
+                let result = ipc::flush_user_dict_if_dirty(u);
+                if let Some(msg) = flush_log.report(&result, Instant::now()) {
+                    eprintln!("{msg}");
+                }
             }
         }
     });
