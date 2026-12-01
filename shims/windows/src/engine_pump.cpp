@@ -59,23 +59,24 @@ void EnginePump::warmConnect() {
 }
 
 void EnginePump::start(DWORD tid) {
-    {
-        std::lock_guard<std::mutex> lk(mu_);
-        if (alive_.load()) {
-            tid_ = tid;
-            return;
-        }
+    // CreateThread 必须和 alive_/thread_/计数的更新在同一临界区内完成：若在锁外才
+    // 赋值 thread_，并发的 stop() 会落在「alive_ 已真、thread_ 仍空」的窗口里，
+    // 误判「没有线程要 join」而放行调用方销毁对象，引擎线程却已在运行（UAF）；
+    // thread_ 也会成为无同步的跨线程写。创建失败在同一临界区回退。
+    std::lock_guard<std::mutex> lk(mu_);
+    if (alive_.load()) {
         tid_ = tid;
-        stop_ = false;
-        if (stopEvent_ != nullptr) ::ResetEvent(stopEvent_);
-        alive_.store(true);
+        return;
     }
+    tid_ = tid;
+    stop_ = false;
+    if (stopEvent_ != nullptr) ::ResetEvent(stopEvent_);
+    alive_.store(true);
     InterlockedIncrement(&g_liveEnginePumps);
     thread_ = ::CreateThread(nullptr, 0, &EnginePump::threadProc, this, 0, nullptr);
     if (thread_ == nullptr) {
         InterlockedDecrement(&g_liveEnginePumps);
         alive_.store(false);
-        return;
     }
 }
 
@@ -83,10 +84,13 @@ void EnginePump::stop() {
     HANDLE th = nullptr;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        if (thread_ == nullptr && !alive_.load()) {
-            // 从未启动（或启动失败）：没有线程要 join，对象可以安全销毁。
-            joinOk_ = true;
-            shutdown();
+        if (thread_ == nullptr) {
+            // 没有线程句柄可 join：只有引擎线程确认已收尾（alive_ 为假：从未启动、
+            // 启动失败，或 run() 已退出循环）才允许调用方销毁对象。alive_ 仍为真
+            // 说明上一次 join 超时后句柄已关、线程还在跑——必须继续拒绝销毁，
+            // 也不能碰只有引擎线程使用的传输层。
+            joinOk_ = !alive_.load();
+            if (joinOk_) shutdown();
             return;
         }
         stop_ = true;
@@ -96,15 +100,11 @@ void EnginePump::stop() {
         th = thread_;
         thread_ = nullptr;
     }
-    if (th != nullptr) {
-        // stopEvent_ 已唤醒/取消阻塞读取，正常会在 1ms 内退出。
-        const DWORD w = ::WaitForSingleObject(th, kEngineStopWaitMs);
-        ::CloseHandle(th);
-        joinOk_ = (w == WAIT_OBJECT_0);
-        if (!joinOk_) return;  // 线程仍引用本对象：调用方必须故意不销毁
-    } else {
-        joinOk_ = true;
-    }
+    // stopEvent_ 已唤醒/取消阻塞读取，正常会在 1ms 内退出。
+    const DWORD w = ::WaitForSingleObject(th, kEngineStopWaitMs);
+    ::CloseHandle(th);
+    joinOk_ = (w == WAIT_OBJECT_0);
+    if (!joinOk_) return;  // 线程仍引用本对象：调用方必须故意不销毁
     shutdown();
 }
 
