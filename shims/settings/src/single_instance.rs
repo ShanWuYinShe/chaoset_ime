@@ -14,10 +14,37 @@
 
 use std::sync::mpsc;
 
-/// 首实例守卫：持有「其他实例请求的页」接收端（Unix）。
+/// 首实例守卫：持有「其他实例请求的页」接收端与单实例资源的所有权（Unix 的 socket
+/// 文件路径 / Windows 的互斥体句柄），Drop 时释放——不靠进程退出隐式回收。
 pub struct Guard {
     #[cfg(unix)]
     receiver: Option<mpsc::Receiver<i32>>,
+    #[cfg(unix)]
+    socket_path: Option<std::path::PathBuf>,
+    #[cfg(windows)]
+    mutex: *mut std::ffi::c_void,
+}
+
+#[cfg(unix)]
+impl Drop for Guard {
+    fn drop(&mut self) {
+        // 正常退出时清掉自己的 socket 文件：残留 socket 会让下一个实例走「连不上→删
+        // 文件→重绑」的启发式清理。若此刻路径已被别的实例重绑（只在本实例的监听已
+        // 不接受连接时才会发生），删掉它的 socket 只影响那边的转发，不影响窗口。
+        if let Some(path) = self.socket_path.take() {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if !self.mutex.is_null() {
+            unsafe { imp::close_handle(self.mutex) };
+            self.mutex = std::ptr::null_mut();
+        }
+    }
 }
 
 impl Guard {
@@ -65,7 +92,7 @@ mod imp {
     pub fn acquire(page: i32) -> Option<Guard> {
         let path = socket_path();
         match UnixListener::bind(&path) {
-            Ok(listener) => Some(start(listener)),
+            Ok(listener) => Some(start(listener, path)),
             Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => {
                 if forward(&path, page) {
                     return None;
@@ -73,16 +100,16 @@ mod imp {
                 // 无进程监听的残留 socket：清掉后重试一次（崩溃/强杀会留下）。
                 let _ = std::fs::remove_file(&path);
                 match UnixListener::bind(&path) {
-                    Ok(listener) => Some(start(listener)),
+                    Ok(listener) => Some(start(listener, path)),
                     Err(retry) => {
                         eprintln!("警告：设置中心单实例不可用（{}），本次仍打开窗口", retry);
-                        Some(Guard { receiver: None })
+                        Some(Guard { receiver: None, socket_path: None })
                     }
                 }
             }
             Err(err) => {
                 eprintln!("警告：设置中心单实例不可用（{}），本次仍打开窗口", err);
-                Some(Guard { receiver: None })
+                Some(Guard { receiver: None, socket_path: None })
             }
         }
     }
@@ -99,7 +126,7 @@ mod imp {
         }
     }
 
-    fn start(listener: UnixListener) -> Guard {
+    fn start(listener: UnixListener, path: PathBuf) -> Guard {
         let (tx, rx) = mpsc::channel::<i32>();
         std::thread::spawn(move || {
             for stream in listener.incoming() {
@@ -115,7 +142,7 @@ mod imp {
                 }
             }
         });
-        Guard { receiver: Some(rx) }
+        Guard { receiver: Some(rx), socket_path: Some(path) }
     }
 }
 
@@ -146,11 +173,17 @@ mod imp {
         text.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
+    /// 首实例持有的互斥体句柄由 Guard 的 Drop 关闭（句柄存活期间互斥体就存活，这正是
+    /// 单实例的判据）；显式管理所有权，不靠进程退出隐式回收。
+    pub(super) fn close_handle(handle: *mut c_void) {
+        unsafe { CloseHandle(handle) };
+    }
+
     pub fn acquire(_page: i32) -> Option<Guard> {
         let name = wide("Local\\ChaosetSettingsCenter");
         let handle = unsafe { CreateMutexW(std::ptr::null_mut(), 0, name.as_ptr()) };
         if handle.is_null() {
-            return Some(Guard {});
+            return Some(Guard { mutex: std::ptr::null_mut() });
         }
         if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
             unsafe { CloseHandle(handle) };
@@ -164,7 +197,7 @@ mod imp {
             }
             return None;
         }
-        Some(Guard {})
+        Some(Guard { mutex: handle })
     }
 }
 
