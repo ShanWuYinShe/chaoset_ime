@@ -377,3 +377,26 @@ fn unusable_output_path_fails_without_creating_target() {
     assert!(stderr.starts_with("chaoset-import:"), "stderr={stderr}");
     assert!(!out.exists());
 }
+
+/// 已有词库在非 UTF-8 路径下也必须能读出来合并：此前 out_path 经 to_string_lossy
+/// 传给 absorb_file，U+FFFD 替换后读的是另一个路径，导入直接报「读取失败」。
+/// 只在 Linux 跑：macOS APFS 拒绝创建含非法 UTF-8 的文件名（EILSEQ）。
+#[cfg(target_os = "linux")]
+#[test]
+fn merge_reads_existing_out_file_under_non_utf8_path() {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = TempDir::new().unwrap();
+    let sub = dir.path().join(std::ffi::OsStr::from_bytes(b"\xff\xfe"));
+    fs::create_dir(&sub).unwrap();
+    let out = sub.join("dict.tsv");
+    fs::write(&out, "旧词\tjiu\t1\n").unwrap();
+    let input = write_file(&dir, "new.tsv", "新词\txin\t2\n");
+    let mut stdout = Vec::new();
+    let mut stderr = Vec::new();
+    chaoset_tools::dictimport::merge_files(
+        &out, "", false, false, &[path_str(&input)], &mut stdout, &mut stderr,
+    )
+    .unwrap();
+    let text = fs::read_to_string(&out).unwrap();
+    assert!(text.contains("旧词") && text.contains("新词"), "{text}");
+}

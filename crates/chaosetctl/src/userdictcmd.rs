@@ -107,7 +107,16 @@ fn parse_flags(args: &[String], stderr: &mut dyn Write) -> Result<Parsed, ()> {
         match name {
             "socket" => p.socket = Some(need_value(&mut i)?),
             "pipe" => p.pipe = true,
-            "userdict" => p.userdict = Some(need_value(&mut i)?),
+            "userdict" => {
+                let value = need_value(&mut i)?;
+                if value.is_empty() {
+                    // daemon 的 `-userdict ""` 表示内存态不落盘；CLI 本地模式是「直接改文件」，
+                    // 空路径没有意义（此前会以空路径当作 CWD 里的文件）。
+                    let _ = writeln!(stderr, "-userdict 不能为空：本地模式必须给出用户词典文件路径（daemon 的空路径表示内存态，CLI 不支持）");
+                    return Err(());
+                }
+                p.userdict = Some(value);
+            }
             "version" => p.version = true,
             "print-paths" => p.print_paths = true,
             "h" | "help" => {
@@ -131,6 +140,11 @@ fn parse_export_flags(args: &[String], stderr: &mut dyn Write) -> Result<(bool, 
     let mut i = 0;
     while i < args.len() {
         let arg = &args[i];
+        // Go flag 语义（与 chaoset-tools::userdict::parse_export_args 一致）：`--` 与首个
+        // 非 flag 参数终止解析——此前 `--` 被当成名为空的 flag 报「未知 flag: -」。
+        if arg == "--" || arg == "-" || !arg.starts_with('-') {
+            break;
+        }
         let raw = arg.trim_start_matches('-');
         let (name, inline) = match raw.split_once('=') {
             Some((n, v)) => (n, Some(v.to_string())),
@@ -267,4 +281,41 @@ fn nanos() -> u128 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strs(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// Go flag 语义：`--` 与首个非 flag 参数终止解析，其后的参数不是 flag。
+    #[test]
+    fn export_flags_stop_at_double_dash_and_positional() {
+        let mut stderr = Vec::new();
+        let (phrases, out, _, _) =
+            parse_export_flags(&strs(&["--", "-o", "x.tsv"]), &mut stderr).unwrap();
+        assert!(!phrases && out.is_none());
+        let mut stderr = Vec::new();
+        let (_, out, _, _) =
+            parse_export_flags(&strs(&["-phrases", "file.tsv", "-o", "y.tsv"]), &mut stderr).unwrap();
+        assert!(out.is_none(), "位置参数之后的 -o 不是 flag");
+        let mut stderr = Vec::new();
+        let (phrases, out, _, _) =
+            parse_export_flags(&strs(&["-phrases", "-o=z.tsv"]), &mut stderr).unwrap();
+        assert!(phrases);
+        assert_eq!(out.as_deref(), Some(Path::new("z.tsv")));
+    }
+
+    /// `-userdict ""` 是参数错误（daemon 的空路径表示内存态，CLI 本地模式直接改文件，没有意义）。
+    #[test]
+    fn empty_userdict_path_is_a_usage_error() {
+        let mut stderr = Vec::new();
+        assert!(parse_flags(&strs(&["-userdict", "", "stats"]), &mut stderr).is_err());
+        assert!(String::from_utf8_lossy(&stderr).contains("-userdict 不能为空"));
+        let mut stderr = Vec::new();
+        assert!(parse_flags(&strs(&["-userdict", "u.json", "stats"]), &mut stderr).is_ok());
+    }
 }
