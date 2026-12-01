@@ -291,7 +291,8 @@ fn write_out(out: Option<&Path>, content: &[u8], stdout: &mut dyn Write) -> Resu
     }
     if let Err(err) = fsutil::replace_file(&tmp_path, path) {
         cleanup(&tmp_path);
-        return Err(format!("替换导出文件失败（旧文件保持不变）: {err}"));
+        // 旧目标的真实状态（未改动 / 已恢复 / 备份路径）由 replace_file 写在 err 里。
+        return Err(format!("替换导出文件失败: {err}"));
     }
     Ok(())
 }

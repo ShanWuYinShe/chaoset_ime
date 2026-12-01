@@ -233,7 +233,8 @@ pub fn merge_files(
     }
     if let Err(err) = fsutil::replace_file(&tmp_path, out_path) {
         let _ = fs::remove_file(&tmp_path);
-        return Err(format!("替换词库失败（旧词库保持不变）: {err}"));
+        // 旧词库的真实状态（未改动 / 已恢复 / 备份路径）由 replace_file 写在 err 里。
+        return Err(format!("替换词库失败: {err}"));
     }
 
     let _ = writeln!(

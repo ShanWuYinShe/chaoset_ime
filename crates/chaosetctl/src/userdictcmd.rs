@@ -251,14 +251,10 @@ pub fn write_out(out_file: Option<&Path>, content: &str, stdout: &mut dyn Write)
             std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644))
                 .map_err(|e| format!("设置导出文件权限失败: {e}"))?;
         }
-        match std::fs::rename(&tmp, path) {
-            Ok(()) => Ok(()),
-            Err(_) if cfg!(windows) && path.exists() => {
-                std::fs::remove_file(path).map_err(|e| format!("替换导出文件失败（旧文件保持不变）: {e}"))?;
-                std::fs::rename(&tmp, path).map_err(|e| format!("替换导出文件失败（旧文件保持不变）: {e}"))
-            }
-            Err(e) => Err(format!("替换导出文件失败（旧文件保持不变）: {e}")),
-        }
+        // Windows 上 rename 覆盖可能失败：回退走 tools 的可恢复备份路径（绝不先删旧文件），
+        // 旧目标的真实状态写在 err 里。
+        chaoset_tools::fsutil::replace_file(&tmp, path)
+            .map_err(|e| format!("替换导出文件失败: {e}"))
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
