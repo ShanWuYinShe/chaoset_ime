@@ -640,6 +640,12 @@ void CandidateWindow::layoutAndPosition() {
                     GetTextExtentPoint32W(memDC, kEllipsis, 1, &szEll);
                     while (item.textStr.size() > 1) {
                         item.textStr.resize(item.textStr.size() - 1);
+                        // 截断点不能落在代理对中间：CJK 扩展 B 等非 BMP 字被切出一个孤立
+                        // 高代理时 DrawTextW 会画成方框／替换符。
+                        if (!item.textStr.empty() && item.textStr.back() >= 0xD800 &&
+                            item.textStr.back() <= 0xDBFF) {
+                            item.textStr.resize(item.textStr.size() - 1);
+                        }
                         GetTextExtentPoint32W(memDC, item.textStr.c_str(), static_cast<int>(item.textStr.size()), &szTxt);
                         if (szTxt.cx + szEll.cx <= avail) break;
                     }

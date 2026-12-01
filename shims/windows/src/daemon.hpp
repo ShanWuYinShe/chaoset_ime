@@ -13,6 +13,9 @@
 
 namespace chaoset::win {
 
+// daemon 单实例互斥体是否存在（spawn 前的强判据，见 daemon.cpp）。
+bool daemonMutexPresent();
+
 // 返回 true 表示本次确实发起了 daemon 进程（CreateProcess 成功）。
 bool ensureDaemonStarted();
 
