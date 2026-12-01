@@ -53,6 +53,9 @@ make package-windows
 `make package-windows` 在 Windows（Git Bash/MSYS）下委派 `shims/windows/package_msvc.sh`
 （MSVC + NSIS），生成 `dist/chaoset-windows-x64.zip` 与 `dist/ChaosetSetup.exe`；
 非 Windows 平台直接报错（不再用 mingw/Go 交叉打包）。
+打包脚本把全部编译中间产物收在 `dist/chaoset-windows-x64/`（三次 `cl.exe` 都带 `/Fo`，`.obj` 不落
+仓库根；`.res`/`.rc`/`.lib`/`.exp` 同目录），打包前一并清掉；32 位编译用的临时 `build32.bat`
+由 EXIT trap 保证删除（失败也不会残留）；zip 先删再打包，不会把上次构建的文件追加进包。
 ZIP 内含 64/32 位 DLL（`ChaosetIME.dll`/`ChaosetIME32.dll`）、`chaoset-ui.exe`（单例 UI 宿主）、
 `chaosetctl.exe`（唯一命令行工具，multicall：config/import/userdict/client/version）、
 `chaosetd.exe`、`chaoset-settings.exe`、`chaoset-dictc.exe`、`dict.tsv`、`dict.bin`、
