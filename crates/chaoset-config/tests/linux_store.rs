@@ -131,3 +131,39 @@ fn empty_file_defaults() {
     f.write_all(b"   \n\t").unwrap();
     assert_eq!(store(&dir).load().unwrap(), chaoset_config::Settings::default());
 }
+
+/// config.json 是符号链接（dotfiles 常见）时写到链接指向的真实文件：rename 顶替链接
+/// 自身会让原目标脱离管理、内容停在旧值。
+#[test]
+fn set_writes_through_symlink_target() {
+    let dir = TempDir::new().unwrap();
+    let real = dir.path().join("real.json");
+    std::fs::write(&real, "{}\n").unwrap();
+    let link = dir.path().join("config.json");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let st = LinuxStore::new(&link);
+    st.set_fuzzy(true).unwrap();
+    assert!(
+        link.symlink_metadata().unwrap().file_type().is_symlink(),
+        "链接本身不得被普通文件顶替"
+    );
+    assert!(std::fs::read_to_string(&real).unwrap().contains("\"fuzzy\": true"));
+}
+
+/// 读-改-写由同目录的 flock 锁文件串行化；锁文件保留（删文件会引入双持锁竞态）。
+#[test]
+fn update_takes_lock_file_beside_config() {
+    let dir = TempDir::new().unwrap();
+    let st = store(&dir);
+    st.set_fuzzy(true).unwrap();
+    let lock = dir.path().join("config.json.lock");
+    assert!(lock.is_file(), "锁文件应存在");
+    assert_eq!(
+        std::fs::metadata(&lock).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+    // 锁随 fd 关闭释放：再次写入不被自己阻塞。
+    st.set_associate(true).unwrap();
+    let s = st.load().unwrap();
+    assert!(s.fuzzy && s.associate);
+}
