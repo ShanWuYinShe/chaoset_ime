@@ -17,7 +17,9 @@ daemon 与壳之间的纯数据协议;帧格式与传输契约的现行摘要见
 （回车：返回原始拼音并清空组词）/ `select`（`{"index":0}`，
 返回 `{"committed":"你好"}`）/ `selectPrefix`（`{"index":0}`，**渐进上屏**：只消耗
 候选音节对应的 input 前缀，返回剩余组词状态 + `committed`，壳据此上屏前缀段并
-用剩余 `preedit` 继续组词——三端选词走此路径）/ `nextPage` / `prevPage`（候选翻页，
+用剩余 `preedit` 继续组词——三端选词走此路径；两者的 `index` 必须是非负整数
+（页内下标），负数 / 非整数 / 缺失一律返回 `index 非法` 错误且不改动会话与学习
+记录，越界返回越界错误）/ `nextPage` / `prevPage`（候选翻页，
 返回当前组词状态，含 `page`/`page_count`）/ `punct`（`{"key":","}` 中文标点：
 组词中返回 `{"committed":"你好，"}`，空组词返回 `{"committed":"，"}`）/
 `associate`（`{"sylls":["xian","zai"]}`，返回与 Composition 同构的联想候选列表）/

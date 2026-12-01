@@ -140,3 +140,112 @@ fn test_ipc_round_trip() {
     let _ = server_handle.join();
     let _ = std::fs::remove_file(&socket_path);
 }
+
+/// `select` / `selectPrefix` 的 `index` 必须是非负整数：负数、字符串、缺失都
+/// 报错且会话状态与学习记录不变；合法下标照常。
+///
+/// 旧实现 `as_i64().unwrap_or(0) as usize`：release 下 index=-1 回绕成 page*6-1
+/// （翻到第 2 页后恰好选中第 1 页末位并学习），非整数静默选第 0 项。
+#[cfg(unix)]
+#[test]
+fn select_rejects_invalid_index_without_touching_session() {
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+    use std::time::Duration;
+
+    use chaoset_engine::{Dictionary, UserDict};
+    use chaosetd::ipc::{read_message, write_message, Request, Response};
+    use chaosetd::server::{run_unix_server, ServerConfig};
+    use serde_json::json;
+
+    let socket_path = format!("/tmp/chaoset_test_index_{}.sock", std::process::id());
+    let _ = std::fs::remove_file(&socket_path);
+    let listener = UnixListener::bind(&socket_path).unwrap();
+
+    // 单音节 8 个候选（page_size=6）：翻页后第 2 页有 2 项。
+    let mut dict = Dictionary::new();
+    dict.load_tsv_str(
+        "是	shi	900
+时	shi	800
+十	shi	700
+事	shi	600
+使	shi	500
+世	shi	400
+市	shi	300
+式	shi	200
+",
+    );
+    let user_dict = Arc::new(UserDict::new::<&str>(None));
+
+    let running = Arc::new(AtomicBool::new(true));
+    let server_running = Arc::clone(&running);
+    let config = ServerConfig {
+        dict: Arc::new(dict),
+        user_dict: Some(Arc::clone(&user_dict)),
+        fuzzy: false,
+        traditional: false,
+        shuangpin: None,
+    };
+    let server_handle = thread::spawn(move || {
+        let _ = run_unix_server(listener, config, server_running);
+    });
+    thread::sleep(Duration::from_millis(50));
+
+    let mut stream = UnixStream::connect(&socket_path).unwrap();
+    let mut next_id = 0;
+    let mut call = |method: &str, params: Option<serde_json::Value>| -> Response {
+        next_id += 1;
+        let req = Request {
+            id: next_id,
+            method: method.to_string(),
+            params,
+        };
+        write_message(&mut stream, &req).unwrap();
+        read_message(&mut stream).unwrap().expect("daemon 不应断开连接")
+    };
+
+    let first = call("input", Some(json!({ "text": "shi", "half": false })))
+        .result
+        .unwrap();
+    assert_eq!(first["candidates"].as_array().unwrap().len(), 6, "首页应满 6 项");
+    let second = call("nextPage", None).result.unwrap();
+    assert_eq!(second["page"], 1, "应翻到第 2 页");
+    let page2_first = second["candidates"][0]["text"].as_str().unwrap().to_string();
+    assert_eq!(user_dict.stats().words, 0);
+
+    // 负数 / 字符串 / 缺失：select 与 selectPrefix 都必须报错，且不产生学习记录。
+    for method in ["select", "selectPrefix"] {
+        for params in [json!({ "index": -1 }), json!({ "index": "1" }), json!({})] {
+            let resp = call(method, Some(params.clone()));
+            let err = resp
+                .error
+                .unwrap_or_else(|| panic!("{method} {params} 必须拒绝非法 index"));
+            assert!(err.contains("index 非法"), "{method} {params} 的错误文案: {err}");
+        }
+    }
+    assert_eq!(user_dict.stats().words, 0, "非法 index 不得产生学习记录");
+
+    // 会话状态不变：仍在第 2 页，合法下标 0 选中的仍是第 2 页首项。
+    let committed = call("select", Some(json!({ "index": 0 })))
+        .result
+        .unwrap()["committed"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(committed, page2_first);
+    assert_eq!(user_dict.stats().words, 1);
+
+    // selectPrefix 的合法下标同样正常：选中第 2 页首项并消耗整个输入。
+    call("input", Some(json!({ "text": "shi", "half": false })));
+    let second = call("nextPage", None).result.unwrap();
+    let page2_first = second["candidates"][0]["text"].as_str().unwrap().to_string();
+    let resp = call("selectPrefix", Some(json!({ "index": 0 })));
+    assert_eq!(resp.result.unwrap()["committed"], page2_first);
+
+    drop(stream);
+    running.store(false, Ordering::SeqCst);
+    let _ = server_handle.join();
+    let _ = std::fs::remove_file(&socket_path);
+}

@@ -122,7 +122,7 @@ pub fn dispatch(
                 .params
                 .as_ref()
                 .ok_or_else(|| "解析 select 参数失败".to_string())?;
-            let index = params.get("index").and_then(|v| v.as_i64()).unwrap_or(0) as usize;
+            let index = parse_index(params)?;
             let text = sess.select(index)?;
             Ok(json!({ "committed": text }))
         }
@@ -132,7 +132,7 @@ pub fn dispatch(
                 .params
                 .as_ref()
                 .ok_or_else(|| "解析 selectPrefix 参数失败".to_string())?;
-            let index = params.get("index").and_then(|v| v.as_i64()).unwrap_or(0) as usize;
+            let index = parse_index(params)?;
             let comp = sess.select_prefix(index)?;
             Ok(json!(comp))
         }
@@ -288,6 +288,20 @@ pub fn dispatch(
 
         _ => Err(format!("未知方法 \"{}\"", req.method)),
     }
+}
+
+/// `select` / `selectPrefix` 的 `index`：必须是能转成 usize 的非负整数。
+///
+/// 不能写 `as_i64().unwrap_or(0) as usize`：负数在 release 下回绕成
+/// `page*6-1`（选中上一页末位并学习），非整数则静默选第 0 项。三端壳
+/// （macOS `EngineClient`、C++ `core.cpp` 的 `Session::select*`）与
+/// `chaoset-ipc` 客户端都总是带整数 index，缺失同样按非法处理。
+fn parse_index(params: &Value) -> Result<usize, String> {
+    params
+        .get("index")
+        .and_then(Value::as_u64)
+        .and_then(|i| usize::try_from(i).ok())
+        .ok_or_else(|| "index 非法（必须是非负整数）".to_string())
 }
 
 pub fn paginate_tsv(full: &str, offset: i64, limit: i64) -> (String, i64) {
