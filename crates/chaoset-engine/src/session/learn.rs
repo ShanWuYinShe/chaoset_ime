@@ -556,9 +556,10 @@ mod tests {
     }
 
     /// 完整消费输入的候选严格排在还要补字母的续接之前（用户要求：shiji 先给 shi'ji）；
-    /// 反向：续接仍可达——zhonggu 的「中国」留在首页，学过的续接词也不越过精确层，
-    /// 无法干净切分（quanmia）时续接仍领跑。次序断言限定在常规层（单字块之前）：
-    /// 组合候选（rankComposition）夹在回退单字与兜底单字之间是既有行为，不在此约束内。
+    /// 反向：续接仍可达——zhonggu 的「中国」留在首页，无法干净切分（quanmia）时续接
+    /// 仍领跑；学过的续接词视同完整消费置顶（用户词组优先级最高）。次序断言限定在
+    /// 常规层（单字块之前）：组合候选（rankComposition）夹在回退单字与兜底单字之间
+    /// 是既有行为，不在此约束内。
     #[test]
     fn exact_consumption_ranks_before_continuation() {
         let check = |all: Vec<(String, String, bool)>, want_user: bool| {
@@ -581,10 +582,22 @@ mod tests {
         };
         check(all_candidates(&mut fresh(None), "zhonggu"), false);
 
+        // 学过的续接词置顶：用户曾在这个输入下确认过「中国」，下次同一输入它排第 1，
+        // 不再被精确词组压到后面（用户明确「自己的词组习惯优先级最高」）。
         let user = Arc::new(UserDict::new::<&str>(None));
         user.bump_word("中国", Some("zhong'guo"), None);
-        // 学过的续接词（from_user）仍不越过完整消费输入的词典词
-        check(all_candidates(&mut fresh(Some(user)), "zhonggu"), true);
+        let learned = all_candidates(&mut fresh(Some(Arc::clone(&user))), "zhonggu");
+        assert_eq!(learned[0].0, "中国", "学过的续接词应置顶: {learned:?}");
+        assert!(learned[0].2, "学过的续接词应带用户标记");
+        // shiji 下 12 个精确词组封顶 + 组合候选：未学时「世界」被压到第 4 页，学过置顶首页
+        user.bump_word("世界", Some("shi'jie"), None);
+        let mut sess = fresh(Some(Arc::clone(&user)));
+        let comp = sess.input("shiji", false).unwrap();
+        assert_eq!(
+            comp.candidates[0].text, "世界",
+            "shiji 学过「世界」后应置顶首页: {:?}",
+            comp.candidates
+        );
 
         let mut sess = fresh(None);
         assert_eq!(
