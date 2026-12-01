@@ -353,7 +353,13 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Deactivate() {
 // ITfKeyEventSink
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnSetFocus(BOOL fForeground) {
     if (!fForeground) {
-        if (contextMenuTracking_) return S_OK;
+        if (contextMenuTracking_) {
+            // 菜单模态期间不销毁候选窗（菜单以它为 owner），只记下焦点已丢，
+            // 菜单关闭后由 setContextMenuTracking 补做完整退场。
+            focused_ = false;
+            menuRetirePending_ = true;
+            return S_OK;
+        }
         focused_ = false;
         // 从未激活的实例：**零动作**（不比较 goal、不清理、不上报）。
         if (!inputActive_) return S_OK;
@@ -635,6 +641,8 @@ void ChaosetTIP::onForegroundChanged(HWND fg) {
         //（Process 作用域下托盘跟 app 对齐）。
         focused_ = true;
         updateInputActive(true);
+        // 菜单期间记下的「待退场」作废：前台已经回到本进程，焦点事件会重新激活。
+        menuRetirePending_ = false;
         if (!inputActive_ && isActiveTip() && foregroundIsSelf()) {
             // 前台回到本进程但没有 TSF 文本焦点：仍然必须显示托盘（issue #3）。
             applyModeForCurrentScope();
@@ -645,7 +653,11 @@ void ChaosetTIP::onForegroundChanged(HWND fg) {
     // 前台离开本进程：开始菜单/搜索等宿主不投递 OnSetFocus(FALSE)，靠这里收口。
     // **只退场、不隐藏托盘**（issue #3）：前台换到别的进程（含桌面/任务栏）不代表
     // 用户切走了输入法，托盘必须继续显示；隐藏只由 OnActivated(FALSE) 触发。
-    if (contextMenuTracking_) return;
+    if (contextMenuTracking_) {
+        // 菜单模态期间不销毁候选窗，只记下待退场；菜单关闭后按当前前台补做（setContextMenuTracking）。
+        menuRetirePending_ = true;
+        return;
+    }
     const bool wasActive = inputActive_;
     inputActive_ = false;
     focused_ = false;
@@ -861,7 +873,12 @@ void ChaosetTIP::warmDaemonInBackgroundOnce() {
 //   * retire() 直接 destroy() 窗口 + 撤掉所有钩子 + 停掉定时器，下次真正
 //     激活时按需重建（建窗成本远小于「挡住用户鼠标」的代价）。
 void ChaosetTIP::retireUiCompletely() {
-    if (contextMenuTracking_) return;
+    if (contextMenuTracking_) {
+        // 菜单模态期间只记下待退场（切走输入法 / 失活通知都走这里），不销毁以菜单
+        // owner 身份的候选窗；菜单关闭后由 setContextMenuTracking 补做。
+        menuRetirePending_ = true;
+        return;
+    }
     // 1) 候选窗/提示条：销毁而不是隐藏（destroy 内部会把 g_live* 计数归还）。
     endCandidatesUiElement();  // UILess 协商一并收口（EndUIElement 幂等）
     candidateWnd_.setActiveGate(false);

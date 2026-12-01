@@ -134,6 +134,17 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 				fail("%s 的失败处理出现 %q——daemon 慢/失败不得关闭候选窗或清空组词", macAsyncController, bad)
 			}
 		}
+		// 失败的 rebuild 必须自己出队：看门狗每 200ms 投一个，留在 pendingOps 里
+		// 会随故障时长无界增长（每次按键都要扫它）。
+		if !strings.Contains(failBlock, "if r.op.kind == .rebuild { pendingOps.removeAll { $0.seq == r.op.seq } }") {
+			fail("%s 的失败处理没有把失败的 rebuild 出队——失联期间 pendingOps 会随故障时长无界增长", macAsyncController)
+		}
+	}
+	// 本地已无组词（失联期间退格删空）时没有重建目标：必须结束失联态（停定时器 + 清
+	// engineLost），否则 10Hz 定时器空转、上一组候选留在面板上、焦点守卫也不收尾。
+	if rebuild := swiftBraceBlock(ctrl, "private func scheduleRebuild() {"); rebuild == "" ||
+		!strings.Contains(rebuild, "stopEngineLostTimer()") || !strings.Contains(rebuild, "engineLost = false") {
+		fail("%s 的 scheduleRebuild 在本地已无组词时没有结束失联态（停定时器 + 清 engineLost）", macAsyncController)
 	}
 	// 候选窗只按既有语义路径关闭：refresh 的隐藏必须受「没有在飞按键」保护。
 	if !strings.Contains(read(macController), "if pendingOps.isEmpty {") {

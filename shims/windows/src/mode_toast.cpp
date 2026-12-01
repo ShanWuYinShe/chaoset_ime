@@ -49,7 +49,10 @@ void ModeToast::show(HINSTANCE hinst, const std::wstring& text, int x, int y) {
         if (y + h_ > mi.rcWork.bottom) y = mi.rcWork.bottom - h_ - edge;
         if (y < mi.rcWork.top) y = mi.rcWork.top + edge;
     }
-    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, w_, h_, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // SWP_NOOWNERZORDER：带 owner 的 TOPMOST 窗口一显示就会把 owner 窗口组抬到前面，
+    // 自动布局宿主（开始菜单/搜索/explorer）跟着重排——与候选窗同一修法（issue #162）。
+    SetWindowPos(hwnd_, HWND_TOPMOST, x, y, w_, h_,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
     // DWM 圆角已生效时不再套锯齿 region（语义同候选窗；绘制半径 pt(10) ≥
     // DWM 系统圆角半径，裁剪区 ⊆ 绘制区，无透明缺口）。
     if (!dwmRounded_) {
@@ -202,7 +205,7 @@ LRESULT CALLBACK ModeToast::wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
                 RECT wr{};
                 GetWindowRect(hwnd, &wr);
                 SetWindowPos(hwnd, HWND_TOPMOST, wr.left, wr.top, self->w_, self->h_,
-                             SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
                 InvalidateRect(hwnd, nullptr, TRUE);
             }
             break;
