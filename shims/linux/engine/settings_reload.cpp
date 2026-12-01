@@ -17,6 +17,7 @@ void IbusEngineState::reloadConfig(const UserConfig& cfg) {
     const bool schemeChanged = nextScheme != dpScheme_;
     assocOn_ = cfg.associate;
     assocFlagSet_ = false;
+    assocCheckedAt_ = monotonicMs();  // 刚取到新值，兜底读盘的 TTL 重新计时
     dpScheme_ = nextScheme;
     // 引擎侧快照同步更新（daemon 自己读设置，但 traditional 等仍走 options）。
     options_.fuzzy = cfg.fuzzy;
