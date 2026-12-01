@@ -51,7 +51,10 @@ impl Client {
             let stream = std::os::unix::net::UnixStream::connect(path)
                 .map_err(|e| format!("连接 daemon 失败（unix: {}）: {e}", path.display()))?;
             Ok(Client {
-                conn: Some(Conn::Unix(stream)),
+                conn: Some(Conn::Unix(UnixConn {
+                    stream,
+                    deadline: None,
+                })),
                 next_id: 0,
                 call_timeout: DEFAULT_CALL_TIMEOUT,
             })
@@ -368,9 +371,45 @@ struct ExportPage {
 /// 传输层连接：Unix socket 或 Windows 命名管道。
 enum Conn {
     #[cfg(unix)]
-    Unix(std::os::unix::net::UnixStream),
+    Unix(UnixConn),
     #[cfg(windows)]
     Pipe(PipeStream),
+}
+
+/// Unix socket 连接：保存本次调用的截止时间，每次 read/write 前按**剩余量**重设
+/// socket 超时。`SO_RCVTIMEO` 只约束单次 syscall，而一帧响应会分多次 read 到达——
+/// 只在调用开始设一次的话，daemon 中途停顿时每一段都重新获得完整 5s，单次调用的
+/// 总时长没有上界（Windows 分支 `PipeStream::remaining` 一直是按剩余量算的）。
+#[cfg(unix)]
+struct UnixConn {
+    stream: std::os::unix::net::UnixStream,
+    deadline: Option<Instant>,
+}
+
+#[cfg(unix)]
+impl UnixConn {
+    /// 距截止时间的剩余量（None = 无截止）；已到期直接报 TimedOut。
+    fn remaining(&self) -> io::Result<Option<Duration>> {
+        match self.deadline {
+            None => Ok(None),
+            Some(d) => {
+                let now = Instant::now();
+                if now >= d {
+                    Err(io::Error::new(io::ErrorKind::TimedOut, "请求超时"))
+                } else {
+                    Ok(Some((d - now).max(Duration::from_millis(1))))
+                }
+            }
+        }
+    }
+
+    fn before_read(&self) -> io::Result<()> {
+        self.stream.set_read_timeout(self.remaining()?)
+    }
+
+    fn before_write(&self) -> io::Result<()> {
+        self.stream.set_write_timeout(self.remaining()?)
+    }
 }
 
 impl Conn {
@@ -378,14 +417,8 @@ impl Conn {
     fn set_deadline(&mut self, deadline: Option<Instant>) -> io::Result<()> {
         match self {
             #[cfg(unix)]
-            Conn::Unix(stream) => {
-                // Unix socket 只有按次读写超时：用距离截止时间的剩余量，至少 1ms。
-                let timeout = deadline.map(|d| {
-                    d.saturating_duration_since(Instant::now())
-                        .max(Duration::from_millis(1))
-                });
-                stream.set_read_timeout(timeout)?;
-                stream.set_write_timeout(timeout)?;
+            Conn::Unix(conn) => {
+                conn.deadline = deadline;
                 Ok(())
             }
             #[cfg(windows)]
@@ -401,7 +434,10 @@ impl Read for Conn {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
             #[cfg(unix)]
-            Conn::Unix(stream) => stream.read(buf).map_err(map_unix_timeout),
+            Conn::Unix(conn) => {
+                conn.before_read()?;
+                conn.stream.read(buf).map_err(map_unix_timeout)
+            }
             #[cfg(windows)]
             Conn::Pipe(pipe) => pipe.read(buf),
         }
@@ -412,7 +448,10 @@ impl Write for Conn {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
             #[cfg(unix)]
-            Conn::Unix(stream) => stream.write(buf).map_err(map_unix_timeout),
+            Conn::Unix(conn) => {
+                conn.before_write()?;
+                conn.stream.write(buf).map_err(map_unix_timeout)
+            }
             #[cfg(windows)]
             Conn::Pipe(pipe) => pipe.write(buf),
         }
@@ -421,7 +460,7 @@ impl Write for Conn {
     fn flush(&mut self) -> io::Result<()> {
         match self {
             #[cfg(unix)]
-            Conn::Unix(stream) => stream.flush(),
+            Conn::Unix(conn) => conn.stream.flush(),
             #[cfg(windows)]
             Conn::Pipe(pipe) => pipe.flush(),
         }
@@ -503,7 +542,8 @@ impl PipeStream {
             GetLastError, ERROR_PIPE_BUSY, GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE,
         };
         use windows_sys::Win32::Storage::FileSystem::{
-            CreateFileW, FILE_FLAG_OVERLAPPED, OPEN_EXISTING,
+            CreateFileW, FILE_FLAG_OVERLAPPED, OPEN_EXISTING, SECURITY_IDENTIFICATION,
+            SECURITY_SQOS_PRESENT,
         };
 
         let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
@@ -516,7 +556,10 @@ impl PipeStream {
                     0,
                     std::ptr::null(),
                     OPEN_EXISTING,
-                    FILE_FLAG_OVERLAPPED,
+                    // SQOS：只允许服务端识别（IDENTIFICATION）、不得模拟客户端——管道名可被
+                    // 同会话低权限进程抢注（pipe squatting），默认的 SecurityImpersonation
+                    // 会让抢注方拿到本进程令牌。
+                    FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
                     0,
                 )
             };
@@ -648,8 +691,15 @@ impl PipeStream {
             unsafe { CloseHandle(event) };
             return Err(io::Error::new(io::ErrorKind::TimedOut, "请求超时"));
         }
-        if wait_rc != WAIT_OBJECT_0 {
-            unsafe { CloseHandle(event) };
+        if wait_rc != WAIT_OBJECT_0 && wait_rc != WAIT_TIMEOUT {
+            // 等待本身失败（实际只有 ERROR_INVALID_HANDLE）：I/O 可能仍 pending，栈上的
+            // OVERLAPPED 与缓冲区还被内核引用——必须先取消并等它结束再返回，不能直接丢。
+            unsafe {
+                CancelIoEx(self.handle, &overlapped);
+                let mut drained: u32 = 0;
+                GetOverlappedResult(self.handle, &overlapped, &mut drained, 1);
+                CloseHandle(event);
+            }
             return Err(io::Error::new(
                 io::ErrorKind::Other,
                 format!("等待管道读写完成失败: {}", io::Error::last_os_error()),
