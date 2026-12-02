@@ -281,6 +281,35 @@ pub fn normalize_loaded_syllable(raw: &str) -> Option<String> {
     }
 }
 
+/// 折叠连续重复字母（niihaoo → nihao）。连击/按键粘连手误的唯一修正形态。
+pub fn collapse_repeated(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let has_dup = b.windows(2).any(|w| w[0] == w[1]);
+    if !has_dup {
+        return None;
+    }
+    let mut out = Vec::with_capacity(b.len());
+    for (i, &c) in b.iter().enumerate() {
+        if i == 0 || c != b[i - 1] {
+            out.push(c);
+        }
+    }
+    Some(String::from_utf8_lossy(&out).to_string())
+}
+
+/// 干净切分里是否含「孤立的单字母元音音节」（a/e/o）。
+///
+/// 多敲一个字母时，多出来的字母常恰好与相邻字母拼成合法的孤立元音音节
+/// （xiaaban → xia|a|ban，geeren → ge|e|ren），整串因此「能干净切分」而不走纠错，
+/// 首选变成 下啊办 / 个而恩。单字母元音在词库里只有 啊/诶/哦 这类语气词，
+/// 几乎不出现在多字词中间——出现即视为强手误信号，调用方只补一条连击折叠修正。
+pub fn has_isolated_vowel_syllable(patterns: &[Vec<Token>]) -> bool {
+    patterns.iter().any(|pat| {
+        pat.iter()
+            .any(|t| t.is_exact && matches!(t.text.as_str(), "a" | "e" | "o"))
+    })
+}
+
 /// 切分词元
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Token {
