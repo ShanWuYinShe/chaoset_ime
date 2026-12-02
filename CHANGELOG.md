@@ -10,6 +10,7 @@
 
   固定口径 1132 词扫描：tail1（末音节少打一个字母）首选 **34.4% → 36.5%**、首页 82.0% → 82.5%；full/tail2/initials/mixed 逐项不变（±0.1 噪声内）。41 场景冻结快照 3 处变化均为「完整消费的组合升到首位」（`basic-sentence` 今天的天气、`backspace-single`/`uppercase-mixed-case` 的 你哈类拼接），已核对候选集合与打分未变。新增 3 组回归：完整消费先于部分词、用户来源优先于内置、整词命中时拼接噪声不上浮。README/AGENTS.md 的排序优先级口径同步。
 
+- **改进(引擎/整句)：组合候选的段尾不再套「右重心」偏置，整句连打的自然句尾可达**：组合 DP（`composed_phrase_entries`）此前对尾段套纠错路径的「中文词组右重心」常量（尾段多字词 +40 / 尾段单字 −20），但整句的末段恰恰常是单字虚词——`womenyiqichifanba` 因此首选「我们一启齿反霸」（一/七/尺 等高频单字堆 + 尾段成词奖励），真正的「我们一起吃饭吧」完全出不来。现在 `composed_phrase_entries` 增加 `sentence_mode`：整句组合路径（`add_composition_candidates`）不套段尾偏置，纠错路径（`typo_fix_phrase_bonus` 的 DP）保留原偏好。改后 `womenyiqichifanba` → **我们一起吃饭把 / 我们一起吃饭吧 / …**（把/吧 同音虚词的先后纯词典词频分不出，需语言模型，不在本次范围）；`wochifanle` → 我吃饭了；`wojintianqugongsi` → 我今天去公司、`jintiantianqihenhao` → 今天天气很好 等既已正确的整句不变。五形态扫描（1132 词）逐项零回归；41 场景冻结快照仅组合候选 score 数值变化（尾段常量不再累加），候选文本与顺序全部一致，已重新冻结。新增双向回归：`typo.rs::test_sentence_mode_ignores_tail_bias`（两种模式排序不同、自然分段压住单字堆）与 `session.rs::test_sentence_composition_prefers_natural_tail`。
 ### 上一批（v0.7.3 tag 之后合入）
 
 - **改进(词库)：补录人称代词 + 的与高频主谓/问候组合，`wode`/`woshi` 等不再首选同音碎词**：上游 jieba 词频表未收「我的/你的/他的/我们的/我是/你是…」这类最高频两字/三字组合，此前打 `wode` 首页是「握的/握得/我等/我的回合」、`woshi` 是「我市/卧室/卧式/卧室里」、`nide` 连「你的」都没有（`tade` 的「它的」在、其它人称作格全缺）。补 22 条到 `data/dict_extra.tsv` 并重新生成 `data/dict_common.tsv`（200000 → 200022 条；含口语「麻烦了」）。权重按「派生词频必须低于词根」定，验证：`wode`→我的、`nide`→你的、`tade`→他的/她的/它的、`womende`→我们的、`woshi`→我是、`nishi`→你是、`womenshihaopengyou`→我们是。固定采样下五形态指标逐项不变（词库只增词、不改既有词条），日常高频 51 例首选 51/51。

@@ -53,10 +53,16 @@ struct PhrasePath {
 
 /// 把完整音节序列切成已有词序列，返回组合候选（Go composedPhraseEntries）。
 /// tokens 必须是纯完整音节；任一段不是完整音节时返回空（不造词）。
+///
+/// `sentence_mode`（整句组合路径）不套用段尾偏置（尾段多字词 +40 / 尾段单字 −20）：
+/// 那组常量服务纠错路径的「中文词组右重心」假设；整句的末段恰恰常是单字虚词
+///（吧/了/吗），带偏置会系统性拒绝自然句尾——womenyiqichifanba 会因尾段「吧」被
+///「我们一启齿反霸」压住。其余常量（成词奖励/分段惩罚/单字惩罚）两条路径共用。
 pub fn composed_phrase_entries(
     dict: &Dictionary,
     tokens: &[Token],
     max_results: usize,
+    sentence_mode: bool,
 ) -> Vec<PhraseSpan> {
     let n = tokens.len();
     if n < 2 || n > TYPO_DP_MAX_SYLLABLES {
@@ -127,7 +133,7 @@ pub fn composed_phrase_entries(
                     if !st.words.is_empty() {
                         np.score -= TYPO_DP_SEGMENT_PENALTY;
                     }
-                    if j == n {
+                    if j == n && !sentence_mode {
                         if sp.syllables.len() > 1 {
                             np.score += TYPO_DP_TAIL_WORD_BONUS;
                         } else {
@@ -177,4 +183,68 @@ pub fn composed_phrase_entries(
             freq: p.score,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dict::WordEntry;
+
+    fn test_dict() -> Dictionary {
+        let mut dict = Dictionary::new();
+        for (word, pinyin, freq) in [
+            ("我们", "wo'men", 82u32),
+            ("一起", "yi'qi", 68),
+            ("吃饭", "chi'fan", 53),
+            ("把", "ba", 49),
+            ("吧", "ba", 41),
+            ("启齿", "qi'chi", 21),
+            ("反霸", "fan'ba", 20),
+            ("一", "yi", 92),
+        ] {
+            dict.insert(WordEntry {
+                word: word.to_string(),
+                syllables: pinyin.split('\'').map(|s| s.to_string()).collect(),
+                freq,
+            });
+        }
+        dict.sort_nodes();
+        dict
+    }
+
+    fn tokens_of(dict: &Dictionary, input: &str) -> Vec<Token> {
+        dict.exact_words(&[]);
+        input
+            .split('\'')
+            .map(|s| Token {
+                text: s.to_string(),
+                is_exact: true,
+            })
+            .collect()
+    }
+
+    /// 整句组合（sentence_mode）不套段尾偏置：尾段单字虚词「吧」的路径
+    /// 必须压住「启齿+反霸」这类高词频单字堆——womenyiqichifanba 的自然切分
+    /// 是 我们+一起+吃饭+吧，不是 我们+一+启齿+反霸。
+    #[test]
+    fn test_sentence_mode_ignores_tail_bias() {
+        let dict = test_dict();
+        let tokens = tokens_of(&dict, "wo'men'yi'qi'chi'fan'ba");
+        let sentence = composed_phrase_entries(&dict, &tokens, 4, true);
+        // 一起+吃饭 的自然分段必须压住 一+启齿+反霸 的单字堆；「把 vs 吧」是同音
+        // 虚词歧义，纯词典词频分不出先后（需要语言模型），不在此断言。
+        assert_eq!(sentence[0].word, "我们一起吃饭把", "{sentence:?}");
+        assert!(
+            !sentence.iter().take(2).any(|e| e.word.contains("启齿")),
+            "自然句尾不得被单字堆压住: {sentence:?}"
+        );
+
+        // 纠错路径（sentence_mode=false）保留右重心偏置：尾段「吧」被惩罚，
+        // 「启齿+反霸」类尾段成词的路径排前——两条路径口径不同是有意为之。
+        let typo = composed_phrase_entries(&dict, &tokens, 4, false);
+        assert_ne!(
+            sentence[0].word, typo[0].word,
+            "两种模式的段尾偏置应产生不同排序: sentence={sentence:?} typo={typo:?}"
+        );
+    }
 }
