@@ -229,6 +229,58 @@ pub fn canonical_syllable<'a>(s: &'a str) -> Cow<'a, str> {
     Cow::Borrowed(s)
 }
 
+/// 带调字母 → 无调字母（词库加载归一化用）；ü 系列归一为键盘写法 v。
+fn tone_char_to_base(c: char) -> Option<char> {
+    Some(match c {
+        'ā' | 'á' | 'ǎ' | 'à' => 'a',
+        'ē' | 'é' | 'ě' | 'è' => 'e',
+        'ī' | 'í' | 'ǐ' | 'ì' => 'i',
+        'ō' | 'ó' | 'ǒ' | 'ò' => 'o',
+        'ū' | 'ú' | 'ǔ' | 'ù' => 'u',
+        'ǖ' | 'ǘ' | 'ǚ' | 'ǜ' => 'v',
+        _ => return None,
+    })
+}
+
+/// 词库加载路径的音节归一化（运行期宽松加载契约：拼音归一化 + 非法音节跳过）。
+///
+/// 处理：去首尾空白、小写化、去声调数字后缀（`ni3` → `ni`）、带调字母去调
+///（`nǚ` → `nv`，CC-CEDICT 风格）、ü → v（pinyin-data 风格）、省写与 jqxy 的
+/// v 习惯归一（`canonical_syllable`）；最终不是合法音节时返回 None，调用方
+/// 跳过该词条并计入警告，绝不静默收进词库。
+pub fn normalize_loaded_syllable(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let mut s = String::with_capacity(trimmed.len());
+    for c in trimmed.chars() {
+        if c.is_ascii_lowercase() {
+            s.push(c);
+        } else if c.is_ascii_uppercase() {
+            s.push(c.to_ascii_lowercase());
+        } else if c == 'ü' {
+            s.push('v');
+        } else if let Some(base) = tone_char_to_base(c) {
+            s.push(base);
+        } else if c.is_ascii_digit() {
+            // 声调数字（ni3 / lv4）：丢弃
+        } else {
+            // 其它字符（标点、非拉丁字母）不构成合法音节
+            return None;
+        }
+    }
+    if s.is_empty() {
+        return None;
+    }
+    let canonical = canonical_syllable(&s).into_owned();
+    if is_syllable(&canonical) {
+        Some(canonical)
+    } else {
+        None
+    }
+}
+
 /// 切分词元
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Token {

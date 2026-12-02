@@ -428,4 +428,32 @@ fn test_query_exact_same_freq_order_is_deterministic() {
             "同频截断边界必须按字序确定保留: {words:?}"
         );
     }
+
+    /// 宽松加载契约：音节归一化（大小写/ü/声调数字/带调字母/省写）+ 非法音节
+    /// 跳过并汇总警告，绝不静默收进词库。
+    #[test]
+    fn test_load_tsv_str_normalizes_and_warns() {
+        let mut dict = Dictionary::new();
+        let count = dict.load_tsv_str(
+            "你好\tNI Hao\t50\n            \n女\tnü3\t40\n绿\tlǜ4 se4\t30\n坏词\tabcxyz\t60\n只有注释行\n",
+        );
+        assert_eq!(count, 3, "3 条有效词条应加载，非法音节整条跳过");
+
+        // 大写归一：NI Hao → ni'hao
+        let hits = dict.query_exact(&["ni", "hao"], 300);
+        assert!(hits.iter().any(|e| e.word == "你好"), "大写音节应归一后可查");
+        // ü + 声调数字：nü3 → nv
+        let hits = dict.query_exact(&["nv"], 300);
+        assert!(hits.iter().any(|e| e.word == "女"), "ü/声调数字应归一为 v: {:?}", hits);
+        // 带调字母：lǜ4 se4 → lv'se（canonical: lü→lv, se 合法）
+        let hits = dict.query_exact(&["lv", "se"], 300);
+        assert!(hits.iter().any(|e| e.word == "绿"), "带调字母应去调归一: {:?}", hits);
+        // 非法音节 abcxyz：词条不入库，且记入警告
+        let hits = dict.query_exact(&["abcxyz"], 300);
+        assert!(hits.is_empty(), "非法音节不得入库");
+        let warns = dict.load_warnings();
+        assert!(!warns.is_empty(), "应有跳过警告: {warns:?}");
+        assert!(warns.iter().any(|w| w.contains("音节非法")), "{warns:?}");
+        assert!(warns.last().unwrap().contains("共跳过 1 行"), "{warns:?}");
+    }
 }

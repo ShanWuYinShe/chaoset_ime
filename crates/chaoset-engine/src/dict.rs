@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Result as IoResult};
 use std::path::Path;
 
 /// 词条对象
@@ -31,6 +31,9 @@ struct TrieNode {
 pub struct Dictionary {
     pub entries: Vec<WordEntry>,
     trie: TrieNode,
+    /// 最近一次 TSV 加载的跳过行警告（宽松加载契约：坏行跳过并汇总警告）。
+    /// 只保留前 20 条明细 + 总数；`load_tsv` / `load_tsv_str` 每次调用时重置。
+    load_warnings: Vec<String>,
 }
 
 impl Dictionary {
@@ -38,61 +41,52 @@ impl Dictionary {
         Self {
             entries: Vec::new(),
             trie: TrieNode::default(),
+            load_warnings: Vec::new(),
         }
     }
 
-    /// 从 TSV 文件加载词典
+    /// 最近一次 TSV 加载的跳过行警告（明细 ≤20 条，末条为总数汇总）。
+    pub fn load_warnings(&self) -> &[String] {
+        &self.load_warnings
+    }
+
+    /// 从 TSV 文件加载词典（运行期宽松加载：音节归一化 + 坏行跳过并汇总警告）。
     pub fn load_tsv<P: AsRef<Path>>(&mut self, path: P) -> std::io::Result<usize> {
         let file = File::open(path)?;
         let reader = BufReader::new(file);
-        let mut count = 0;
-
-        for line_res in reader.lines() {
-            let line = line_res?;
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-
-            let parts: Vec<&str> = trimmed.split('\t').collect();
-            if parts.len() < 2 {
-                continue;
-            }
-
-            let word = parts[0].trim().to_string();
-            let freq = if parts.len() >= 3 {
-                parts[2].trim().parse::<u32>().unwrap_or(100)
-            } else {
-                100
-            };
-
-            let syllables: Vec<String> = parts[1]
-                .trim()
-                .replace('\'', " ")
-                .split_whitespace()
-                .map(|s| s.to_string())
-                .collect();
-
-            if syllables.is_empty() || word.is_empty() {
-                continue;
-            }
-
-            self.insert(WordEntry {
-                word,
-                syllables,
-                freq,
-            });
-            count += 1;
-        }
-
-        self.sort_nodes();
-        Ok(count)
+        Ok(self.load_tsv_lines(reader.lines().map(|l| {
+            l.map(|line| {
+                if line.ends_with('\r') {
+                    line[..line.len() - 1].to_string()
+                } else {
+                    line
+                }
+            })
+        })))
     }
 
-    /// 从 TSV 字符串加载词典
+    /// 从内存字符串加载词典（测试与小词库）。
     pub fn load_tsv_str(&mut self, content: &str) -> usize {
+        self.load_tsv_lines(content.lines().map(|l| Ok(l.to_string())))
+    }
+
+    /// TSV 行迭代器共用解析：归一化音节、跳过坏行并记录警告。返回词条数。
+    fn load_tsv_lines<I: Iterator<Item = IoResult<String>>>(&mut self, lines: I) -> usize {
+        self.load_warnings.clear();
         let mut count = 0;
-        for line in content.lines() {
+        let mut skipped = 0usize;
+        let mut line_no = 0usize;
+        for line_res in lines {
+            line_no += 1;
+            let line = match line_res {
+                Ok(l) => l,
+                Err(e) => {
+                    if self.load_warnings.len() < 20 {
+                        self.load_warnings.push(format!("第 {line_no} 行读取失败: {e}"));
+                    }
+                    continue;
+                }
+            };
             let trimmed = line.trim();
             if trimmed.is_empty() || trimmed.starts_with('#') {
                 continue;
@@ -100,6 +94,11 @@ impl Dictionary {
 
             let parts: Vec<&str> = trimmed.split('\t').collect();
             if parts.len() < 2 {
+                skipped += 1;
+                if self.load_warnings.len() < 20 {
+                    self.load_warnings
+                        .push(format!("第 {line_no} 行跳过：缺少音节列"));
+                }
                 continue;
             }
 
@@ -110,14 +109,25 @@ impl Dictionary {
                 100
             };
 
-            let syllables: Vec<String> = parts[1]
-                .trim()
-                .replace('\'', " ")
-                .split_whitespace()
-                .map(|s| s.to_string())
-                .collect();
-
-            if syllables.is_empty() || word.is_empty() {
+            let mut syllables: Vec<String> = Vec::new();
+            let mut bad = false;
+            for raw in parts[1].trim().replace('\'', " ").split_whitespace() {
+                match crate::syllable::normalize_loaded_syllable(raw) {
+                    Some(s) => syllables.push(s),
+                    None => {
+                        bad = true;
+                        break;
+                    }
+                }
+            }
+            if bad || syllables.is_empty() || word.is_empty() {
+                skipped += 1;
+                if self.load_warnings.len() < 20 {
+                    self.load_warnings.push(format!(
+                        "第 {line_no} 行跳过：音节非法（{}）",
+                        parts[1].trim()
+                    ));
+                }
                 continue;
             }
 
@@ -128,7 +138,10 @@ impl Dictionary {
             });
             count += 1;
         }
-
+        if skipped > 0 {
+            self.load_warnings
+                .push(format!("共跳过 {skipped} 行无效词条"));
+        }
         self.sort_nodes();
         count
     }
