@@ -941,6 +941,71 @@ fn place_typo_fixed_position(items: Vec<(Candidate, i32, i32)>) -> Vec<(Candidat
     out
 }
 
+/// 候选优先级分层（第一排序维度，层号越小越靠前）。用户要求的第一顺位是「能够匹配全部
+/// 输入的候选」：先完整消费输入，再谈来源与词频。
+///
+/// 0. **用户完整消费**：用户学过/自定义/导入的词条恰好把输入吃完；也包含「学过的续接词」
+///    （用户曾在这个输入下确认过少打一个字母的词，shiji → 世界），下次同一输入置顶。
+/// 1. **内置完整消费**：词典真实词条恰好把输入吃完（音节数 == 本次首选切分的段数）。
+/// 2. **续接补全**：末音节还没打完，候选在输入之后继续（daxu → 大学、zhonggu → 中国、
+///    zhongguo → 中国人）。这是当前最可能的意图，排在拼接产物之前。必须与「丢字回退」
+///    区分：`changshuru` 下续接层给出的「常数」(chang'shu) 是把末段丢掉的回退解，不是
+///    在输入后面继续，不能借这一层压住真正吃完输入的「长输入」。
+/// 3. **组合完整消费**：词库真实词段拼起来恰好吃完输入（changshuru → 长+输入）。只在本次
+///    输入**没有任何真实词条整词命中**时才启用：`nihao` 已能出「你好」时，把「你号/你毫」
+///    这类拼接产物提到单字之前就是噪声——拼接能保证的只是「每段都是真词」，不能证明整串
+///    是人话。
+/// 4. **未完整消费（常规层）**：其余正常命中——精确但欠段/超段、前缀、偏长词。
+/// 5. **回退层**：逐级回退碎片与单字兜底（rank ≥ RANK_BACKOFF），排在所有常规候选之后。
+///    层内先按来源（用户 > 内置），再按层级 rank、得分降序、词长、字典序。
+fn candidate_tier(item: &(Candidate, i32, i32), ctx: &TierCtx) -> u8 {
+    let rank = item.2;
+    let from_user = item.0.from_user;
+    let syllables = &item.0.syllables;
+    let segs = syllables.split('\'').count() as i32;
+    // 「完整消费」的判据是覆盖全部**精确音节**：`changshuru` 的 chang/shu/ru 都是完整音节，
+    // 2 个音节的「常数」漏掉了 ru，不算吃完；而 `womend` 的末段 d 只是没打完的碎片，
+    // 「我们」(wo'men) 已经覆盖了全部完整音节，仍算吃完（这也是它一直以来的首选语义）。
+    let consumes_all = ctx.exact_segs > 0 && segs >= ctx.exact_segs;
+    // 「在输入后面继续」= 候选字母序列以整串输入开头；丢字回退不满足。
+    let extends = !ctx.input_plain.is_empty()
+        && syllables.chars().filter(|c| *c != '\'').collect::<String>().starts_with(&ctx.input_plain);
+    // 纠错候选不参与分层：先后由 `place_typo_fixed_position` 统一接管（固定从第 3 位起），
+    // 这里给同一层，避免「恰好消费全部音节」的纠错组合把同批纠错单字挤到后面。
+    if item.0.typo_fix {
+        return 4;
+    }
+    if from_user && (rank <= RANK_CONTINUATION || (rank <= RANK_INITIAL_EXACT && consumes_all)) {
+        return 0;
+    }
+    if rank <= RANK_INITIAL_EXACT && consumes_all {
+        return 1;
+    }
+    if (rank == RANK_CONTINUATION || rank == RANK_CONTINUATION_LEAD) && extends && !ctx.has_real_full {
+        return 2;
+    }
+    // 纠错/手误输入不启用组合层：此时用户要的是被纠正的那个词，拼接产物往前挤会把
+    // 纠错候选顶出「固定第 3 位」契约（hoa → 好哦/好啊 压住「好」）。
+    if rank == RANK_COMPOSITION && consumes_all && !ctx.has_real_full && !ctx.typo_input {
+        return 3;
+    }
+    if rank >= RANK_BACKOFF {
+        5
+    } else {
+        4
+    }
+}
+
+/// 分层判定所需的输入上下文。
+struct TierCtx {
+    /// 首选切分里**完整音节**的个数（碎片 token 不计）。
+    exact_segs: i32,
+    input_plain: String,
+    has_real_full: bool,
+    /// 本次输入是错拼/手误（纠错路径接管）。
+    typo_input: bool,
+}
+
 /// 正常输入的「已有词组合」候选（Go addCompositionCandidates）：
 /// 正确拼写的多音节输入如果整串在词库里没有单条词条、但能切成已有词的序列
 /// （changshuru → 长+输入、tuzhong → 图+中），也作为候选给出。约束：只允许
@@ -1928,16 +1993,33 @@ impl Session {
         let max_input_segs = shape.max_input_segs;
         let input_has_initials = shape.input_has_initials;
         let mut sorted: Vec<(Candidate, i32, i32)> = pool.into_ordered_vec();
+        // 分层上下文：去分隔符的小写输入、是否存在「真实词条整词命中」的候选。
+        let input_plain: String = match_input.chars().filter(|c| *c != '\'').collect();
+        let exact_segs = patterns
+            .first()
+            .map(|p| p.iter().filter(|t| t.is_exact).count() as i32)
+            .unwrap_or(0);
+        let has_real_full = sorted.iter().any(|it| {
+            let segs = it.0.syllables.split('\'').count() as i32;
+            it.2 <= RANK_INITIAL_EXACT && exact_segs > 0 && segs >= exact_segs
+        });
+        let tier_ctx = TierCtx {
+            exact_segs,
+            input_plain,
+            has_real_full,
+            typo_input: shape.typo_suspicious
+                || shape.mid_suspicious
+                || shape.tail_suspicious
+                || shape.mistake_input,
+        };
         sorted.sort_by(|a, b| {
             use std::cmp::Ordering;
-            let a_backoff = a.2 >= RANK_BACKOFF;
-            let b_backoff = b.2 >= RANK_BACKOFF;
-            if a_backoff != b_backoff {
-                return if a_backoff {
-                    Ordering::Greater
-                } else {
-                    Ordering::Less
-                };
+            // ① 优先级分层（见 `candidate_tier`）：完整消费输入的候选永远排在「只吃到
+            //    一部分输入」的候选之前；层内才比较来源、层级与得分。
+            let a_tier = candidate_tier(a, &tier_ctx);
+            let b_tier = candidate_tier(b, &tier_ctx);
+            if a_tier != b_tier {
+                return a_tier.cmp(&b_tier);
             }
             if max_input_segs > 0 && !input_has_initials {
                 let a_n = a.0.syllables.split('\'').count() as i32;
@@ -1952,19 +2034,7 @@ impl Session {
                     };
                 }
             }
-            // 学过的续接词（from_user 且 rank ≤ RANK_CONTINUATION）视同完整消费：用户曾在这个
-            // 输入下确认过「少打一个字母」的词（shiji → 世界），下次同一输入它必须置顶，而不是
-            // 被 12 个精确词组压到第 4 页——用户明确「自己的词组习惯优先级最高」。学过的偏长词
-            // （rank PREFIX，学过「学生装」打 xuesheng）不提升：没打全时精确词更可能是目标。
-            let a_full = a.2 <= RANK_INITIAL_EXACT || (a.0.from_user && a.2 <= RANK_CONTINUATION);
-            let b_full = b.2 <= RANK_INITIAL_EXACT || (b.0.from_user && b.2 <= RANK_CONTINUATION);
-            if a_full != b_full {
-                return if a_full {
-                    Ordering::Less
-                } else {
-                    Ordering::Greater
-                };
-            }
+            // 同一层内：来源（用户 > 内置）→ 层级（真实词条先于拼接、续接先于回退）。
             if a.0.from_user != b.0.from_user {
                 return if a.0.from_user {
                     Ordering::Less
@@ -3609,6 +3679,49 @@ mod tests {
         assert_eq!(count, 1, "用户词与转繁词条不得重复展示: {:?}", comp.candidates);
         assert!(comp.candidates[0].from_user);
     }
+    /// 候选优先级：完整消费输入的候选（含词段拼接）排在「只吃下一部分输入」的词之前。
+    /// changshuru 下「常数」(chang'shu) 只覆盖两个音节，不能压住吃完三个音节的「长输入」。
+    #[test]
+    fn test_full_consumption_ranks_before_partial_word() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("changshuru", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+        let full = texts.iter().position(|t| *t == "长输入").expect("应出「长输入」");
+        let partial = texts.iter().position(|t| *t == "常数").expect("应出「常数」");
+        assert!(
+            full < partial,
+            "完整消费输入的组合应先于只吃下一部分的词: {texts:?}"
+        );
+        assert!(full < PAGE_SIZE, "必须在首页可达: {texts:?}");
+    }
+
+    /// 同层内来源优先：用户自定义/导入/学过的词条排在内置词条之前。
+    #[test]
+    fn test_user_source_outranks_builtin() {
+        let dict = common_dict();
+        let user = Arc::new(UserDict::new(None::<&str>));
+        user.bump_phrase("长输入法", "chang'shu'ru'fa", None);
+        let mut sess = Session::new(Arc::clone(&dict), Some(Arc::clone(&user)));
+        let comp = sess.input("changshurufa", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "长输入法", "{:?}", comp.candidates);
+        assert!(comp.candidates[0].from_user, "首选必须是用户来源: {:?}", comp.candidates[0]);
+    }
+
+    /// 反向约束：已有真实词整词命中时，拼接产物不得抢到单字前面（「你号/你毫」类噪声）。
+    #[test]
+    fn test_composition_noise_not_promoted_when_real_word_exists() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("nihao", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+        let single = texts.iter().position(|t| *t == "你").expect("应出单字「你」");
+        let noise = texts.iter().position(|t| *t == "你号");
+        if let Some(noise) = noise {
+            assert!(single < noise, "单字必须排在拼接噪声之前: {texts:?}");
+        }
+        assert_eq!(texts[0], "你好", "{:?}", comp.candidates);
+    }
 
     /// issue #147 原始样例：连写/大写输入与手工分词都必须是可选取的候选，
     /// 渐进选词后剩余输入保留用户原始大小写与分隔符（此前无法选中即回退）。
@@ -3625,15 +3738,27 @@ mod tests {
             assert!(comp.input.is_empty(), "{input}: {comp:?}");
         }
 
-        for (input, rest) in [
-            ("xiaoxiexiaoxi", "xiaoxi"),
-            ("xiao'xie'xiao'xi", "xiao'xi"),
-            ("XiaoXieXiaoXi", "XiaoXi"),
-        ] {
+        // 「完整消费输入」优先：整串拼起来恰好吃完输入的组合候选（小写+消息）排第一，
+        // 一次上屏即可；渐进选段仍可用（「小写」排在第 5 位）。
+        for input in ["xiaoxiexiaoxi", "xiao'xie'xiao'xi", "XiaoXieXiaoXi"] {
             let mut sess = Session::new(Arc::clone(&dict), None);
             let comp = sess.input(input, false).unwrap();
-            assert_eq!(comp.candidates[0].text, "小写", "{input}: {comp:?}");
-            let comp = sess.select_prefix(0).unwrap();
+            assert_eq!(comp.candidates[0].text, "小写消息", "{input}: {comp:?}");
+            assert_eq!(sess.select_prefix(0).unwrap().committed, "小写消息", "{input}");
+            let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+            assert!(texts.contains(&"小写"), "{input}: 渐进选段仍须可选: {texts:?}");
+        }
+
+        // 渐进选段路径本身不变：先选「小写」再接「消息」，剩余输入保留原始形态。
+        for (input, rest) in [("xiaoxiexiaoxi", "xiaoxi"), ("XiaoXieXiaoXi", "XiaoXi")] {
+            let mut sess = Session::new(Arc::clone(&dict), None);
+            let comp = sess.input(input, false).unwrap();
+            let idx = comp
+                .candidates
+                .iter()
+                .position(|c| c.text == "小写")
+                .unwrap_or_else(|| panic!("{input}: 候选里没有「小写」: {comp:?}"));
+            let comp = sess.select_prefix(idx).unwrap();
             assert_eq!(comp.committed, "小写", "{input}");
             assert_eq!(comp.input, rest, "{input}: 剩余输入必须保留原始形态");
             let comp = sess.select_prefix(0).unwrap();
