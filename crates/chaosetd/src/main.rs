@@ -201,7 +201,13 @@ fn load_dict_lenient(paths: &[String]) -> (Dictionary, usize) {
 
     for p in paths {
         match dict.load_with_cache(p) {
-            Ok(count) => total_loaded += count,
+            Ok(count) => {
+                // 宽松加载契约：坏行跳过并汇总警告（音节已归一化，非法音节整条跳过）。
+                for w in dict.load_warnings() {
+                    eprintln!("警告: 词库 {p} {w}");
+                }
+                total_loaded += count;
+            }
             Err(e) => eprintln!("警告: 加载词库 {} 失败: {}", p, e),
         }
     }

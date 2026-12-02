@@ -30,7 +30,8 @@ const TYPO_DP_TAIL_WORD_BONUS: i32 = 40;
 const TYPO_DP_TAIL_SINGLE_PENALTY: i32 = 20;
 /// 限制参与 DP 的音节数：错拼场景输入不会太长，超长串组合数爆炸且价值低。
 const TYPO_DP_MAX_SYLLABLES: usize = 12;
-/// 每个位置保留的最优路径数（按累计得分截断）。
+/// 每个位置保留的最优路径数（按累计得分截断）。截断带滞回：位置路径数超过
+/// `MAX_STATES * 4` 才排序截回 `MAX_STATES`，避免每个 (i, j) 都整段重排。
 const TYPO_DP_MAX_STATES: usize = 24;
 /// 一个词最多占用的音节数。
 const TYPO_DP_MAX_SPAN: usize = 6;
@@ -110,12 +111,14 @@ pub fn composed_phrase_entries(
             continue;
         }
         let max_j = (i + TYPO_DP_MAX_SPAN).min(n);
+        // states[i] 在整个 j 循环里只读（写的是 states[j], j > i）：克隆一次提到
+        // 循环外，不要每个 span 位置都深拷贝一份 Vec<PhrasePath>（长错拼串的键路径热点）。
+        let base_states = states[i].clone();
         for j in (i + 1)..=max_j {
             let spans = span(i, j);
             if spans.is_empty() {
                 continue;
             }
-            let base_states = states[i].clone();
             for st in &base_states {
                 for sp in &spans {
                     let mut np = PhrasePath {
