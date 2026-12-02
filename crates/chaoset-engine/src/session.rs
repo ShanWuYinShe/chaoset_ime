@@ -480,7 +480,21 @@ fn add_typo_corrections(
     const TYPO_MAX_PHRASE_QUERIES: usize = 16;
 
     let tail_suspicious = shape.tail_suspicious;
-    if shape.typo_suspicious || shape.mid_suspicious || tail_suspicious {
+    // 「能干净切分但含孤立元音音节 + 重复字母」的连击手误（xiaaban → 下班、
+    // geeren → 个人）：形态判定因干净切分判它不是错拼，常规候选把 啊/而/哦 拼进
+    // 首选（下啊办 / 个而恩）。这里只补一条连击折叠修正，走同一纠错管线（固定
+    // 第 3 位），不放开通用编辑——干净切分的正常输入（xiane 类）不受影响。
+    let dup_collapse = if !shape.typo_suspicious && !shape.mid_suspicious && !tail_suspicious {
+        let bare = input.replace('\'', "");
+        crate::syllable::collapse_repeated(&bare).filter(|collapsed| {
+            let pats = crate::syllable::tokenize_pinyin(&bare);
+            crate::syllable::has_isolated_vowel_syllable(&pats)
+                && crate::syllable::has_clean_syllable_split(collapsed)
+        })
+    } else {
+        None
+    };
+    if shape.typo_suspicious || shape.mid_suspicious || tail_suspicious || dup_collapse.is_some() {
         // 含「反序双字母」时只使用最高置信度的归位修正；归位之外仍保留通用
         // 纠错作为兜底（单字候选来自这里），归位候选会无条件提升到精确层。
         //
@@ -497,7 +511,14 @@ fn add_typo_corrections(
         let input = if shape.mid_suspicious { input } else { bare_input.as_str() };
         let mistake_only = shape.mistake_input;
         let mut fixes: Vec<TypoCorrection> = Vec::new();
-        if mistake_only {
+        if let Some(collapsed) = &dup_collapse {
+            // 只做连击折叠这一种修正：它是最高置信度的手误形态（重复字母在
+            // 拼音里不存在），不混入通用编辑以免干净切分的正常输入被搅动。
+            fixes.push(TypoCorrection {
+                text: collapsed.clone(),
+                is_near: true,
+            });
+        } else if mistake_only {
             let cluster_fixes = crate::syllable::common_mistake_fixes(input);
             typo.cluster_fix_count = cluster_fixes.len();
             for f in cluster_fixes {
@@ -2010,7 +2031,8 @@ impl Session {
             typo_input: shape.typo_suspicious
                 || shape.mid_suspicious
                 || shape.tail_suspicious
-                || shape.mistake_input,
+                || shape.mistake_input
+                || !typo.added.is_empty(),
         };
         sorted.sort_by(|a, b| {
             use std::cmp::Ordering;
@@ -3657,63 +3679,6 @@ mod tests {
         }
     }
 
-    /// 繁体模式下错拼提升/拼合噪声丢弃与用户词库去重（issue #147 举一反三）。
-    #[test]
-    fn test_traditional_typo_and_userdict_dedup() {
-        let dict = common_dict();
-        let user = Arc::new(UserDict::new::<&str>(None));
-        user.bump_word("畫蛇添足", Some("hua'she'tian'zu"), None);
-        let mut sess = Session::new(Arc::clone(&dict), Some(user));
-        sess.set_traditional(true);
-
-        let comp = sess.input("zhezhogn", false).unwrap();
-        assert_eq!(comp.candidates[0].text, "這種", "繁体 zhezhogn 应首选「這種」: {comp:?}");
-
-        sess.reset();
-        let comp = sess.input("hua'she'tian'zu", false).unwrap();
-        let count = comp
-            .candidates
-            .iter()
-            .filter(|c| c.text == "畫蛇添足")
-            .count();
-        assert_eq!(count, 1, "用户词与转繁词条不得重复展示: {:?}", comp.candidates);
-        assert!(comp.candidates[0].from_user);
-    }
-    /// 整句组合的段尾不再套「右重心」偏置：句尾单字虚词（了/吧）的路径必须可达，
-    /// 且自然分段（一起+吃饭）压住单字堆（一+启齿+反霸）。
-    #[test]
-    fn test_sentence_composition_prefers_natural_tail() {
-        let dict = common_dict();
-        let mut sess = Session::new(Arc::clone(&dict), None);
-        let comp = sess.input("womenyiqichifanba", false).unwrap();
-        assert_eq!(comp.candidates[0].text, "我们一起吃饭把", "{:?}", comp.candidates);
-        assert!(
-            !comp.candidates.iter().take(2).any(|c| c.text.contains("启齿") || c.text.contains("反霸")),
-            "自然分段必须压住单字堆: {:?}",
-            comp.candidates.iter().take(4).map(|c| c.text.as_str()).collect::<Vec<_>>()
-        );
-
-        let mut sess = Session::new(Arc::clone(&dict), None);
-        let comp = sess.input("wochifanle", false).unwrap();
-        assert_eq!(comp.candidates[0].text, "我吃饭了", "{:?}", comp.candidates);
-    }
-    /// 候选优先级：完整消费输入的候选（含词段拼接）排在「只吃下一部分输入」的词之前。
-    /// changshuru 下「常数」(chang'shu) 只覆盖两个音节，不能压住吃完三个音节的「长输入」。
-    #[test]
-    fn test_full_consumption_ranks_before_partial_word() {
-        let dict = common_dict();
-        let mut sess = Session::new(Arc::clone(&dict), None);
-        let comp = sess.input("changshuru", false).unwrap();
-        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
-        let full = texts.iter().position(|t| *t == "长输入").expect("应出「长输入」");
-        let partial = texts.iter().position(|t| *t == "常数").expect("应出「常数」");
-        assert!(
-            full < partial,
-            "完整消费输入的组合应先于只吃下一部分的词: {texts:?}"
-        );
-        assert!(full < PAGE_SIZE, "必须在首页可达: {texts:?}");
-    }
-
     /// 同层内来源优先：用户自定义/导入/学过的词条排在内置词条之前。
     #[test]
     fn test_user_source_outranks_builtin() {
@@ -4235,5 +4200,98 @@ mod tests {
             "{:?}",
             comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
         );
+    }
+    /// 多敲一个字母恰好拼成孤立元音音节时（xiaaban → xia|a|ban），整串能干净切分
+    /// 而不走纠错，首选被拼成 下啊办。现在只补一条连击折叠修正走纠错管线（固定第 3 位）。
+    #[test]
+    fn test_double_tap_with_isolated_vowel_gets_collapse_fix() {
+        let dict = common_dict();
+        for (input, want) in [
+            ("xieexie", "谢谢"),
+            ("xiaaban", "下班"),
+            ("geeren", "个人"),
+            ("jiaage", "价格"),
+        ] {
+            let mut sess = Session::new(Arc::clone(&dict), None);
+            let comp = sess.input(input, false).unwrap();
+            assert_typo_position(&comp.candidates, input, want);
+        }
+    }
+
+    /// 反向约束：干净切分的正常输入不受连击折叠影响——`xiane` 首选仍是「限额」，
+    /// 不出现任何纠错候选；非元音位置的重复（qinnai → 亲乃）没有足够手误信号，
+    /// 保持原样。
+    #[test]
+    fn test_clean_split_not_hijacked_by_collapse() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("xiane", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "限额", "{:?}", comp.candidates);
+        assert!(
+            comp.candidates.iter().all(|c| !c.typo_fix),
+            "正常干净切分不应产生纠错候选: {:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("qinnai", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "亲乃", "{:?}", comp.candidates);
+    }
+
+    /// 繁体模式下错拼提升/拼合噪声丢弃与用户词库去重（issue #147 举一反三）。
+    #[test]
+    fn test_traditional_typo_and_userdict_dedup() {
+        let dict = common_dict();
+        let user = Arc::new(UserDict::new::<&str>(None));
+        user.bump_word("畫蛇添足", Some("hua'she'tian'zu"), None);
+        let mut sess = Session::new(Arc::clone(&dict), Some(user));
+        sess.set_traditional(true);
+
+        let comp = sess.input("zhezhogn", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "這種", "繁体 zhezhogn 应首选「這種」: {comp:?}");
+
+        sess.reset();
+        let comp = sess.input("hua'she'tian'zu", false).unwrap();
+        let count = comp
+            .candidates
+            .iter()
+            .filter(|c| c.text == "畫蛇添足")
+            .count();
+        assert_eq!(count, 1, "用户词与转繁词条不得重复展示: {:?}", comp.candidates);
+        assert!(comp.candidates[0].from_user);
+    }
+    /// 整句组合的段尾不再套「右重心」偏置：句尾单字虚词（了/吧）的路径必须可达，
+    /// 且自然分段（一起+吃饭）压住单字堆（一+启齿+反霸）。
+    #[test]
+    fn test_sentence_composition_prefers_natural_tail() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("womenyiqichifanba", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "我们一起吃饭把", "{:?}", comp.candidates);
+        assert!(
+            !comp.candidates.iter().take(2).any(|c| c.text.contains("启齿") || c.text.contains("反霸")),
+            "自然分段必须压住单字堆: {:?}",
+            comp.candidates.iter().take(4).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("wochifanle", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "我吃饭了", "{:?}", comp.candidates);
+    }
+    /// 候选优先级：完整消费输入的候选（含词段拼接）排在「只吃下一部分输入」的词之前。
+    /// changshuru 下「常数」(chang'shu) 只覆盖两个音节，不能压住吃完三个音节的「长输入」。
+    #[test]
+    fn test_full_consumption_ranks_before_partial_word() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("changshuru", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+        let full = texts.iter().position(|t| *t == "长输入").expect("应出「长输入」");
+        let partial = texts.iter().position(|t| *t == "常数").expect("应出「常数」");
+        assert!(
+            full < partial,
+            "完整消费输入的组合应先于只吃下一部分的词: {texts:?}"
+        );
+        assert!(full < PAGE_SIZE, "必须在首页可达: {texts:?}");
     }
 }
