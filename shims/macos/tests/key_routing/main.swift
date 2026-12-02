@@ -74,6 +74,28 @@ final class MockClient: NSObject, IMKTextInput {
 /// 它忽略除 Shift 外的修饰键——CapsLock 被忽略（CapsLock+A 返回 "a"），
 /// Shift 仍生效（Shift+A 返回 "A"）。默认与 characters 相同；CapsLock 大写
 /// 用例显式传小写 ignoring，才能复现旧壳把大写吞成小写的真实路径。
+/// 数字键 1–9 的 macOS 虚拟键码（18,19,20,21,23,22,26,28,25）。
+let digitKeyCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+
+/// 在当前候选里按文本找序号键，返回 ("5", 23) 这种可直接喂给 ev 的按键。
+func pickKey(for text: String, in candidates: [Candidate]) -> (String, UInt16)? {
+    guard let idx = candidates.firstIndex(where: { $0.text == text }), idx < digitKeyCodes.count else {
+        return nil
+    }
+    return (String(idx + 1), digitKeyCodes[idx])
+}
+
+/// 取最短的候选（单字优先）：用于「渐进选段」这类只需要留下剩余输入的场景，
+/// 不依赖具体是哪个词，也不会因为前面用例残留的状态而找不到目标。
+func pickShortest(in candidates: [Candidate]) -> (String, UInt16)? {
+    guard let idx = candidates.prefix(digitKeyCodes.count).indices.min(by: {
+        candidates[$0].text.count < candidates[$1].text.count
+    }) else {
+        return nil
+    }
+    return (String(idx + 1), digitKeyCodes[idx])
+}
+
 func ev(_ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
         _ type: NSEvent.EventType = .keyDown, ignoring: String? = nil,
         ts: TimeInterval = 0) -> NSEvent {
@@ -426,7 +448,11 @@ check("无会话时焦点信号零副作用", m.inserted.count == insertedBefore
 for ch in "nihaoshijie" {
     _ = k(ev(String(ch), UInt16(ch.asciiValue ?? 0)), client: m)
 }
-_ = k(ev("1", 18), client: m) // 选 1「你好」→ 已确认段「你好」+ 剩余 shijie
+// 完整消费输入的组合候选（你好世界）排在首位，这里要的是一次渐进选段，按文本挑「你好」。
+guard let progressive = pickKey(for: "你好", in: c.current?.candidates ?? []) else {
+    fatalError("nihaoshijie 的候选里没有「你好」")
+}
+_ = k(ev(progressive.0, progressive.1), client: m) // 选「你好」→ 已确认段「你好」+ 剩余 shijie
 check("渐进上屏前置于失焦用例：已确认段存在", c.confirmedText == "你好",
       "confirmed=\(c.confirmedText) input=\(c.current?.input ?? "nil")")
 let insertedProgressive = m.inserted.count
@@ -545,7 +571,10 @@ for (ch, code) in [("n", 45), ("i", 34), ("h", 4), ("a", 0), ("o", 31),
                     ("s", 1), ("h", 4), ("i", 34), ("j", 38), ("i", 34), ("e", 14)] {
     _ = k(ev(ch, UInt16(code)), client: m)
 }
-_ = k(ev("1", 18), client: m)  // 先确认前半（confirmedText）
+guard let progressivePick = pickShortest(in: c.current?.candidates ?? []) else {
+    fatalError("渐进失败兜底用例：没有可选候选（input=\(c.current?.input ?? "nil")）")
+}
+_ = k(ev(progressivePick.0, progressivePick.1), client: m)  // 先确认前半（confirmedText）
 let firstConfirmed = c.confirmedText
 let remInputBeforeFail = c.current?.input ?? ""
 let remPickText = c.current?.candidates.first?.text ?? ""
