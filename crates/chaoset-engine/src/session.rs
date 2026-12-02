@@ -621,7 +621,7 @@ fn add_typo_corrections(
             if let Some(phrase_bonus) = typo_fix_phrase_bonus(input, &fix.text) {
                 if !tail_suspicious && typo.phrase_queries < TYPO_MAX_PHRASE_QUERIES {
                     typo.phrase_queries += 1;
-                    for e in crate::typo::composed_phrase_entries(dict, qp, 6) {
+                    for e in crate::typo::composed_phrase_entries(dict, qp, 6, false) {
                         let syllables = e.syllables.join("'");
                         let (_, key) = pool.key_for(&e.word, &syllables);
                         if typo.added.contains(&key) {
@@ -1026,7 +1026,7 @@ fn add_composition_candidates(
     if clean.len() < 2 || clean.iter().any(|t| !t.is_exact) {
         return;
     }
-    for e in crate::typo::composed_phrase_entries(dict, clean, 4) {
+    for e in crate::typo::composed_phrase_entries(dict, clean, 4, true) {
         let (boost, from_user) = user_cache.score(&e.word);
         pool.add(
             &e.word,
@@ -3678,6 +3678,24 @@ mod tests {
             .count();
         assert_eq!(count, 1, "用户词与转繁词条不得重复展示: {:?}", comp.candidates);
         assert!(comp.candidates[0].from_user);
+    }
+    /// 整句组合的段尾不再套「右重心」偏置：句尾单字虚词（了/吧）的路径必须可达，
+    /// 且自然分段（一起+吃饭）压住单字堆（一+启齿+反霸）。
+    #[test]
+    fn test_sentence_composition_prefers_natural_tail() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("womenyiqichifanba", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "我们一起吃饭把", "{:?}", comp.candidates);
+        assert!(
+            !comp.candidates.iter().take(2).any(|c| c.text.contains("启齿") || c.text.contains("反霸")),
+            "自然分段必须压住单字堆: {:?}",
+            comp.candidates.iter().take(4).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("wochifanle", false).unwrap();
+        assert_eq!(comp.candidates[0].text, "我吃饭了", "{:?}", comp.candidates);
     }
     /// 候选优先级：完整消费输入的候选（含词段拼接）排在「只吃下一部分输入」的词之前。
     /// changshuru 下「常数」(chang'shu) 只覆盖两个音节，不能压住吃完三个音节的「长输入」。
