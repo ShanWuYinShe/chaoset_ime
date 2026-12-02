@@ -308,6 +308,47 @@ impl Pool {
     }
 }
 
+/// 「折叠 = 边界修正 + 词频判据」：原串含 XX 连写、能干净切分；折叠一个 X 后的串
+/// 也能干净切分，且**重复字母的位置恰好是折叠后切分的音节边界**（qinnai → qin|ai，
+/// 用户漏打的是分隔符而非多敲）；同时折叠后整词词频 ≥ 原整词词频 × 2（原串不是词
+/// 时 orig=0）。词频判据是防误伤的关键：diannao（电脑 81）、yinggai（应该 71）、
+/// xianggang（香港 70）这类真实词的拼音天然含 XX 连写，折叠后要么不是词、要么
+/// 词频远低于原词，不会被翻转。
+fn collapse_hits_word_boundary(dict: &Dictionary, raw: &str, collapsed: &str) -> bool {
+    let Some(p) = raw.as_bytes().windows(2).position(|w| w[0] == w[1]) else {
+        return false;
+    };
+    let pats = crate::syllable::tokenize_pinyin(raw);
+    if !crate::syllable::has_clean_full_split(&pats) {
+        return false;
+    }
+    let fold_pats = crate::syllable::tokenize_pinyin(collapsed);
+    if !crate::syllable::has_clean_full_split(&fold_pats) {
+        return false;
+    }
+    // 重复字母对 (p, p+1)：折叠保留 p、删 p+1，所以 p+1 应恰好是折叠后某音节的末尾。
+    let mut end = 0usize;
+    for t in &fold_pats[0] {
+        end += t.text.len();
+        if end == p + 1 {
+            let orig = whole_word_freq(dict, raw);
+            let fold = whole_word_freq(dict, collapsed);
+            return fold > 0 && fold >= orig.saturating_mul(2);
+        }
+    }
+    false
+}
+
+/// 整串作为「整词」在词库里的词频（全部音节精确匹配的首条）。
+fn whole_word_freq(dict: &Dictionary, s: &str) -> u32 {
+    let pats = crate::syllable::tokenize_pinyin(s);
+    let Some(p) = pats.first() else {
+        return 0;
+    };
+    let refs: Vec<&str> = p.iter().map(|t| t.text.as_str()).collect();
+    dict.exact_words(&refs).first().map(|e| e.freq).unwrap_or(0)
+}
+
 /// 错拼修正的阶段一（Go addTypoCorrections）：生成修正串 → 查词库 → 以最低
 /// 层 rankTypoFix 加入候选池并打 typo_fix 标记；对可组合的修正做分词 DP。
 /// 只有输入形态被判定为可疑（typo/mid/tail）时才执行。
@@ -480,16 +521,23 @@ fn add_typo_corrections(
     const TYPO_MAX_PHRASE_QUERIES: usize = 16;
 
     let tail_suspicious = shape.tail_suspicious;
-    // 「能干净切分但含孤立元音音节 + 重复字母」的连击手误（xiaaban → 下班、
-    // geeren → 个人）：形态判定因干净切分判它不是错拼，常规候选把 啊/而/哦 拼进
-    // 首选（下啊办 / 个而恩）。这里只补一条连击折叠修正，走同一纠错管线（固定
-    // 第 3 位），不放开通用编辑——干净切分的正常输入（xiane 类）不受影响。
+    // 「能干净切分但含重复字母」的连击手误，两种窄口（都只补一条连击折叠修正，走
+    // 同一纠错管线固定第 3 位，不放开通用编辑——干净切分的正常输入不受影响）：
+    //  ① 孤立元音：xiaaban → xia|a|ban，常规候选把 啊/而/哦 拼进首选（下啊办）；
+    //  ② 边界修正 + 词频判据：qinnai（亲爱 漏打分隔符）被切成 qin|nai，折叠后的
+    //     qinai 恰好以重复字母为音节边界（qin|ai）。单靠形态无法与 diannao（电脑）、
+    //     yinggai（应该）这类天然含 XX 连写的真实词区分，必须加词频判据：折叠后整词
+    //     词频 ≥ 原整词词频 × 2（原串不是词时 orig=0，任何折叠成词都满足）。实测
+    //     高频真实词零误翻转（中国 81→0、应该 71→0、相关 66→39 不到 2 倍）。
     let dup_collapse = if !shape.typo_suspicious && !shape.mid_suspicious && !tail_suspicious {
         let bare = input.replace('\'', "");
         crate::syllable::collapse_repeated(&bare).filter(|collapsed| {
             let pats = crate::syllable::tokenize_pinyin(&bare);
-            crate::syllable::has_isolated_vowel_syllable(&pats)
-                && crate::syllable::has_clean_syllable_split(collapsed)
+            let vowel_case =
+                crate::syllable::has_isolated_vowel_syllable(&pats)
+                    && crate::syllable::has_clean_syllable_split(collapsed);
+            let boundary_case = collapse_hits_word_boundary(dict, &bare, collapsed);
+            vowel_case || boundary_case
         })
     } else {
         None
@@ -4236,9 +4284,21 @@ mod tests {
             comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
         );
 
+        // `qinnai`（亲爱 漏打分隔符）现在走边界修正窄口，不再被当成「亲乃」这类假词；
+        // 常规首选是单字「亲」（逐字拼 亲+爱 的正常入口），纠错项「亲爱」紧随其后。
+        // 这与本测试的核心不变量一致：干净切分的正常输入（xiane）不产生任何纠错候选。
         let mut sess = Session::new(Arc::clone(&dict), None);
         let comp = sess.input("qinnai", false).unwrap();
-        assert_eq!(comp.candidates[0].text, "亲乃", "{:?}", comp.candidates);
+        assert_ne!(
+            comp.candidates[0].text, "亲乃",
+            "不应把假词「亲乃」当首选: {:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+        assert!(
+            comp.candidates.iter().take(6).any(|c| c.text == "亲爱" && c.typo_fix),
+            "漏打分隔符的「亲爱」应在纠错候选中: {:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
     }
 
     /// 繁体模式下错拼提升/拼合噪声丢弃与用户词库去重（issue #147 举一反三）。
@@ -4311,6 +4371,56 @@ mod tests {
             comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
         );
         assert!(comp.candidates[0].typo_fix, "应为纠错候选");
+    }
+
+    /// 漏打分隔符的边界修正窄口：qinnai（亲爱 qin'ai）被切成 qin|nai，折叠后的
+    /// qinai 恰好以重复字母为音节边界；词频判据（折叠整词 ≥ 原整词 × 2）挡住
+    /// 天然含 XX 连写的真实词，零误翻转。
+    #[test]
+    fn test_collapse_boundary_fix_gets_syllable_word() {
+        let dict = common_dict();
+        for (input, want) in [
+            ("qinnai", "亲爱"),
+            ("cunnan", "存案"),
+            ("chennai", "尘埃"),
+            ("fanggan", "方案"),
+            ("cannan", "惨案"),
+        ] {
+            let mut sess = Session::new(Arc::clone(&dict), None);
+            let comp = sess.input(input, false).unwrap();
+            assert!(
+                comp.candidates.iter().take(6).any(|c| c.text == want),
+                "{input}: 首页应含「{want}」: {:?}",
+                comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    /// 反向约束：拼音天然含 XX 连写的高频真实词首选必须不变（误伤红线）。
+    #[test]
+    fn test_natural_xx_words_keep_top_choice() {
+        let dict = common_dict();
+        for (input, want) in [
+            ("diannao", "电脑"),
+            ("yinggai", "应该"),
+            ("xianggang", "香港"),
+            ("liangge", "两个"),
+            ("nenggou", "能够"),
+            ("zhengge", "整个"),
+            ("kunnan", "困难"),
+            ("guanggao", "广告"),
+            ("ganggang", "刚刚"),
+            ("yunnan", "云南"),
+            ("fengge", "风格"),
+        ] {
+            let mut sess = Session::new(Arc::clone(&dict), None);
+            let comp = sess.input(input, false).unwrap();
+            assert_eq!(
+                comp.candidates[0].text, want,
+                "{input}: 天然含 XX 连写的真实词首选不得被折叠规则改变: {:?}",
+                comp.candidates.iter().take(4).map(|c| c.text.as_str()).collect::<Vec<_>>()
+            );
+        }
     }
 
 }
