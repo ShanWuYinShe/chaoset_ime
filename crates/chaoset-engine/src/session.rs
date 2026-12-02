@@ -715,7 +715,10 @@ fn typo_fix_phrase_bonus(src: &str, fixed: &str) -> Option<i32> {
         return None;
     }
     if fixed.len() < src.len() {
-        return Some(30); // 删除或连击折叠
+        // 删除/连击折叠与相邻互换同为「单点编辑」，置信度同级（此前折叠 +30、
+        // 互换 +50：wojintiianqugongsi 下互换串 ti↔it 的 DP 产物「我机你天区公司」
+        // 以 332 压过折叠串的「我今天去公司」318，而两者修出的其实是同一个串）。
+        return Some(50);
     }
     if fixed.len() != src.len() {
         return None; // 插入：交给单词语义
@@ -4294,4 +4297,20 @@ mod tests {
         );
         assert!(full < PAGE_SIZE, "必须在首页可达: {texts:?}");
     }
+    /// 连击折叠与相邻互换同为单点编辑，置信度必须同级：wojintiianqugongsi 下
+    /// 互换串 ti↔it 与折叠串 ii→i 修出的是同一个串，但此前折叠 +30、互换 +50，
+    /// 互换标签的 DP 产物「我机你天区公司」以 332 压过折叠串的「我今天去公司」318。
+    #[test]
+    fn test_collapse_and_transpose_bonus_parity() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("wojintiianqugongsi", false).unwrap();
+        assert_eq!(
+            comp.candidates[0].text, "我今天去公司",
+            "折叠串的组合候选不得被互换串的 DP 产物压住: {:?}",
+            comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect::<Vec<_>>()
+        );
+        assert!(comp.candidates[0].typo_fix, "应为纠错候选");
+    }
+
 }
