@@ -166,6 +166,9 @@ struct TypoState {
     lens: std::collections::HashMap<String, usize>,
     /// 是否命中过「整词级」结果：有整词级结果时组合候选不得抢到精确层。
     word_found: bool,
+    /// 整词级结果消费的音节数（取最大值）。只消费了输入一部分的整词（`tamennlaile`
+    /// 的「他们」只吃 2/4 音节）不该挡掉吃满全部音节的组合候选（「他们来了」）。
+    word_found_segs: usize,
     /// 反序归位修正后的首个音节（只有词组候选时补首音节单字）。
     mistake_syllable: String,
     /// 归位修正在 fixes 里的条目数。
@@ -646,6 +649,7 @@ fn add_typo_corrections(
                     typo.mistake_keys.insert(key);
                 }
                 typo.word_found = true;
+                typo.word_found_segs = typo.word_found_segs.max(qp.len());
             }
 
             // 用户词库：自学习词与主词典同层参与纠错召回（Go 同口径：仅在非
@@ -678,6 +682,7 @@ fn add_typo_corrections(
                         typo.mistake_keys.insert(key);
                     }
                     typo.word_found = true;
+                    typo.word_found_segs = typo.word_found_segs.max(qp.len());
                 }
             }
 
@@ -763,10 +768,12 @@ fn typo_fix_phrase_bonus(src: &str, fixed: &str) -> Option<i32> {
         return None;
     }
     if fixed.len() < src.len() {
-        // 删除/连击折叠与相邻互换同为「单点编辑」，置信度同级（此前折叠 +30、
-        // 互换 +50：wojintiianqugongsi 下互换串 ti↔it 的 DP 产物「我机你天区公司」
-        // 以 332 压过折叠串的「我今天去公司」318，而两者修出的其实是同一个串）。
-        return Some(50);
+        // 连击折叠（删字符）是**最强**的单点编辑信号：拼音里不存在连续的相同字母，
+        // 修复结果几乎无歧义。它比「替换/互换」高 20 分——`tamennlaile` 下折叠串
+        // `tamenlaile` 的「他们来了」(231) 要压过替换串 `tamennalile` 的
+        // 「他们那离了」(252)，靠同级 +50 拉不开，+70 刚好（+80 会过头：
+        // `chagnshuru` 的误删串 `chanshuru` 会把「长输入」挤出首页）。
+        return Some(70);
     }
     if fixed.len() != src.len() {
         return None; // 插入：交给单词语义
@@ -797,7 +804,7 @@ fn typo_fix_phrase_bonus(src: &str, fixed: &str) -> Option<i32> {
 /// 「整词级」纠错命中时，才把纠错组合 DP 候选提升到精确层。
 fn promote_typo_compositions(pool: &mut Pool, typo: &TypoState) {
     const TYPO_PHRASE_PROMOTE_MAX: usize = 8;
-    if typo.phrase_added.is_empty() || typo.word_found {
+    if typo.phrase_added.is_empty() {
         return;
     }
     let mut entries: Vec<(String, i32)> = Vec::new();
@@ -806,9 +813,20 @@ fn promote_typo_compositions(pool: &mut Pool, typo: &TypoState) {
             continue;
         }
         let key = pool_key(&cand.text, &cand.syllables);
-        if typo.phrase_added.contains(&key) {
-            entries.push((key, score));
+        if !typo.phrase_added.contains(&key) {
+            continue;
         }
+        // 整词命中的消费层级是硬门槛：**只消费了输入一部分**的整词（tamennlaile
+        // 的「他们」= 2/4 音节）不能挡掉吃满全部音节的组合（「他们来了」）；
+        // 反过来，整词已吃满全部音节时（nihaox 的「你好」），同批拼接产物就是
+        // 噪声，继续丢弃。
+        if typo.word_found {
+            let segs = cand.syllables.split('\'').count();
+            if segs <= typo.word_found_segs {
+                continue;
+            }
+        }
+        entries.push((key, score));
     }
     entries.sort_by(|a, b| b.1.cmp(&a.1));
     entries.truncate(TYPO_PHRASE_PROMOTE_MAX);
@@ -4421,6 +4439,32 @@ mod tests {
                 comp.candidates.iter().take(4).map(|c| c.text.as_str()).collect::<Vec<_>>()
             );
         }
+    }
+
+    /// 多敲长串（tamennlaile → 他们来了）：整词命中「他们」只吃 2/4 音节，
+    /// 不得挡掉吃满 4 音节的组合「他们来了」；折叠串需压过替换串的「他们那离了」。
+    #[test]
+    fn test_long_dup_gets_full_sentence_phrase() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("tamennlaile", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect();
+        assert!(texts.contains(&"他们来了"), "首页应含「他们来了」: {texts:?}");
+        assert!(
+            comp.candidates.iter().take(6).any(|c| c.text == "他们来了" && c.typo_fix),
+            "应为纠错候选"
+        );
+    }
+
+    /// 反向约束：折叠加权不得过头——`chagnshuru`（gn→ng 归位）的首选语义不变，
+    /// 「长输入」仍须在首页（此前 +80 时被误删串 `chanshuru` 的「产输入」挤掉）。
+    #[test]
+    fn test_transposition_fix_keeps_sentence_phrase() {
+        let dict = common_dict();
+        let mut sess = Session::new(Arc::clone(&dict), None);
+        let comp = sess.input("chagnshuru", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect();
+        assert!(texts.contains(&"长输入"), "首页应含「长输入」: {texts:?}");
     }
 
 }
