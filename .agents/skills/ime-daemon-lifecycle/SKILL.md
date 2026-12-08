@@ -8,22 +8,29 @@ description: chaoset_ime 守护进程（chaosetd）与 macOS 输入源（TIS）/
 两类高频现象根因相通：后台出现多个 chaosetd；切换到这个输入法后首字母丢失、打不出字。
 按下面的顺序查最快。
 
-## 零、系统高负载时打字卡顿 / 偶发丢拼音
+## 零、系统高负载时打字卡顿 / 候选窗慢半拍
 
 **先查 daemon 的 QoS，不要先怀疑引擎或语言性能。**
 
 - 现象：系统忙（编译/渲染/多任务满载）时按键明显延迟、候选窗慢半拍，
-  偶发首字母丢失或整段拼音被清掉；空闲时一切正常。
+  空闲时一切正常。
 - 根因：macOS LaunchAgent 未声明 `ProcessType` 时按 **Background** 调度，
-  系统高负载下 CPU 被节流；输入法 daemon 的 IPC 往返 p99 会从 ~7ms 恶化到
-  数百毫秒，超过壳侧 250ms 收发超时后按键被 passThrough/丢组词。
+  系统高负载下 CPU 被节流，daemon 的 IPC 往返 p99 从 ~7ms 恶化到数百毫秒，
+  候选/预编辑更新肉眼可见地落后于按键。
+- **慢响应不丢键、不断连**：三端读路径都没有硬超时（macOS 异步管线
+  `unboundedRead`、Linux `Daemon::setDeadlineMs(0)`、Windows 引擎线程
+  `setDeadlineMs(INFINITE)`）；macOS 的 250ms 只是**写超时**
+  （`DaemonTransport.swift` 的 `SO_SNDTIMEO`）。首字母丢失/打不出字是另一条
+  链路，见第一章，不要记到 QoS 账上。
 - 检查：`plutil -p ~/Library/LaunchAgents/ime.chaoset.daemon.plist | grep ProcessType`
   必须看到 `"ProcessType" => "Interactive"`。
 - 修复：`shims/macos/install.sh` 生成 plist 时已带
   `<key>ProcessType</key><string>Interactive</string>`；手工补 key 后
   `launchctl bootout gui/$(id -u) <plist>` + `launchctl bootstrap gui/$(id -u) <plist>`
   让新调度生效。
-- 实测结论（同机复测，不写死数字）：8 核 `yes` 满载下，未声明 ProcessType 时 p99 可超过壳侧 250ms 超时并出现丢字；声明 `Interactive` 后 p99 显著下降、无超时。换机或负载变化按同一口径（600 次 IPC 采样）重测，超过壳侧超时即复现。
+- 实测口径：同机 8 核 `yes` 满载、600 次 IPC 采样比较 p99（不写死数字）——未声明
+  ProcessType 时 p99 会恶化到数百毫秒；声明 `Interactive` 后回到毫秒级。换机或负载
+  变化按同一口径重测。
 
 ## 一、「打不出字 / 首字母丢失」的排查顺序
 
@@ -66,16 +73,31 @@ launchctl print "gui/$(id -u)/ime.chaoset.daemon" | grep -E 'state|last exit'
 都不能丢键**——daemon 不可达时必须 `passThrough` 放行原键，绝不能
 `current = nil; return true`（那正是首字母凭空消失的直接原因）。
 
-### 第 4 步：超时是否与 daemon 侧尖峰咬合
+### 第 4 步：慢响应是否与 daemon 侧尖峰咬合
 
 ```bash
-# daemon（Rust）没有 GC 停顿，单键处理在微秒级。若壳偶发拿不到响应 → 判定失败 →
-# 丢键，先查：daemon 是否刚启动/正在重建词库 .bin 缓存（首次解析大 TSV 的短暂窗口）、
+# daemon（Rust）没有 GC 停顿，单键处理在微秒级。若壳偶发拿不到响应，先查：
+# daemon 是否刚启动/正在重建词库 .bin 缓存（首次解析大 TSV 的短暂窗口）、
 # 系统是否高负载、是否多个 daemon 在抢单实例锁。
 ```
-现行实现：客户端每次调用 5s 截止（`crates/chaoset-ipc`），壳侧收发超时 250ms 作为
-安全边界（`DaemonTransport.swift`）；读类方法失败重试一次（写类不重试，避免学习数据
-记两遍）。超时/IO 错误会关闭连接，靠壳的懒启动/重连逻辑恢复。
+
+现行实现（三端契约见 `AGENTS.md`「零阻塞契约」与 `docs/ui-parity.md`）：
+
+- **读路径无硬超时**：请求完整发出后一直等 daemon 回包——macOS 异步管线
+  `unboundedRead`（`DaemonTransport.swift` 用 `poll` 等数据或 `abort()` 唤醒）、
+  Linux `Daemon::setDeadlineMs(0)`、Windows 引擎线程 `setDeadlineMs(INFINITE)`。
+  慢响应不丢键、不丢组词，只让候选/预编辑更新变慢。
+- **250ms 只是写超时**（macOS `SO_SNDTIMEO`，`DaemonTransport.swift`）：请求帧写不完
+  才断连——帧不完整，字节流无法再对齐。
+- **只有有界读路径有读超时**（Windows worker/设置窗 200ms、Linux 默认 300ms、
+  Rust 客户端 `crates/chaoset-ipc` 默认 5s）：读超时**保留连接与会话**，迟到响应记入
+  `staleResponses` 后按帧长丢弃；只有「一个字节都没消费」的干净超时才保留，部分读取 /
+  EOF / 写超时 / 对端关闭必须断连。
+- **重试纪律**：幂等方法（`nextPage` 等）可重试；`input`/`backspace`/`selectPrefix`
+  等有状态方法不得盲目重发，必须用 `base` 做幂等重放（macOS
+  `EngineClient.input(_:halfWidth:base:)`、Linux `Daemon::inputWithRebuild`、
+  Windows `kRebuild`）。
+- 连接真断了才靠壳的懒启动/重连逻辑恢复。
 
 ## 二、多实例 / 重复条目的排查
 
@@ -192,7 +214,9 @@ Application Support），别急着当成 bug。真正的双实例是单实例锁
 ## IPC 超时与断连韧性（三端）
 
 契约在 `shims/common/ipc/core.{hpp,cpp}`、`shims/windows/src/transport.hpp`、
-`shims/macos/src/DaemonTransport.swift`：
+`shims/macos/src/DaemonTransport.swift`。引擎线程本身用**无界读**（见第一章第 4 步），
+不会产生读超时；下面这些分支管的是**有界** I/O 路径（Windows worker/设置窗 200ms、
+Linux 默认 300ms、Rust 客户端 `crates/chaoset-ipc` 5s）与 `core_test` 的脚本化传输：
 
 - **读超时 ≠ 连接坏了**：请求已完整发出，daemon 只是慢。保留连接与会话，把这次响应
   记为「迟到待丢」（`staleResponses_`）——daemon 的 `Session` 原地保留，下一键就是
@@ -205,13 +229,17 @@ Application Support），别急着当成 bug。真正的双实例是单实例锁
     把 daemon 侧状态修正回来。
   - 翻页失败**原样放行**（`passThrough`）：翻页键在宿主里无破坏性，绝不吞键；方向键翻页在
     组词态已消费时失败则保持不动（不放行，否则光标会跑）。
-  - Windows 走失步态：读超时 `enterDesyncOnTimeout` → `backspaceLocally` 本地回退并保留组词。
+  - Windows 异步管线：退格先在本地乐观回放（`backspaceLocally`，`tip_desync.cpp` 只保留
+    这个与引擎无关的编辑原语），失败结果不弹出乐观项，按键与组词都不丢；引擎线程侧用
+    `sessionDesynced_`（`shims/windows/src/engine_pump.cpp`）+ `kRebuild` 整串重建恢复
+    （`tip_async.cpp` 的 `markEngineLost` → `scheduleRebuild`，`base`=壳侧已解码前缀、
+    `text`=未解码按键）。
 - **读超时后不得原样重放增量 `input`**：daemon 可能已经执行、只是响应迟到，原样重发
   会把同一段字符追加两次（预编辑 `aa`、上屏错字）。三端都必须把「壳侧已知的完整
   输入串」作为 `base` 传下去做**幂等重放**（daemon 先把引擎输入串整体置为 base 再追加
   text，与逐键输入同构）：macOS `EngineClient.input(_:halfWidth:base:)`（`call` 层读超时
   直接返回、由 `input` 用 base 重放）、Linux `Daemon::inputWithRebuild`（失败后带 base
-  重发）、Windows 失步态 `syncDaemonInput` 的 base 重建。新增读/写方法时先判断它是否
+  重发）、Windows 引擎线程的 `kRebuild`（`base` + 壳侧完整输入串重放）。新增读/写方法时先判断它是否
   幂等：非幂等方法（`input`/`backspace`）读超时后只能重建，不能盲目重试。
 - **只有「一个字节都没消费」的超时才保留连接**：读超时若本次 `readAll` 已读进过字节
   （帧头部分到达、或跨 chunk 的前一段已完成），这些字节已从管道/socket 取出，随失败
@@ -307,11 +335,22 @@ may experience longer queue times"。macos-build 排队几分钟是正常现象�
 
 ### linux-e2e 用 test-ci.sh（不用 test.sh）
 
-`test.sh` 假设本地已用 `setup-container.sh` 起了 docker 容器并通过 `docker exec`
-操作；GitHub runner 本身就是一次性 VM，再套 docker 要多花时间拉镜像、装 ibus。
+`test.sh` 假设已经用 `setup-container.sh` 起好 docker 容器、经 `docker exec` 操作；
+GitHub runner 本身就是一次性 VM，再套 docker 要多花时间拉镜像、装 ibus。
 `test-ci.sh` 直接在 runner 上起 dbus + ibus-daemon 跑同样的断言。
 
-常规 linux-e2e 交 CI 跑（runner 上直接起 dbus + ibus，无需套容器）；本地排障可临时用 `setup-container.sh` 起容器预演，验证完清理容器，不作为常规验证路径。
+常规 linux-e2e 交 CI 跑（runner 上直接起 dbus + ibus，无需套容器）。
+本地要预演 `setup-container.sh` 时先看它的挂载方式——`docker run -v "$ROOT":/src`
+是**本机绝对路径**的 bind mount，容器必须能按同一路径看到源码，所以：
+
+- **本机 OrbStack**：Docker 默认已迁远端 WSL（见 `docker-workflow`），本机 OrbStack
+  只在远端不可用时兜底，需手动打开、用完退出；它直连本机文件系统，脚本可直接跑。
+- **默认远端 Docker（WSL over SSH）**：`-v` 里的 macOS 路径在远端不存在，容器会挂到
+  空目录、构建必然失败——先 `offload sync <仓库目录> <远端子目录>` 同步到
+  `/home/liyou/work/<项目>`，在远端用**远端路径**执行同一脚本（与 `docker-workflow`
+  「compose 带 bind mount 时必须在远端执行」同口径）。
+
+预演完清理容器（`docker rm -f chaoset-ibus`），不作为常规验证路径。
 
 ## 六、输入源置灰 / 无法选择
 
