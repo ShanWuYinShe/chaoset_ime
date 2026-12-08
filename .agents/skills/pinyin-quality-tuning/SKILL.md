@@ -5,7 +5,7 @@ description: chaoset_ime 拼音匹配与输入预测的质量调优流程（Rust
 
 # 拼音匹配与输入预测调优（本项目专用）
 
-适用于 `crates/chaoset-engine`（引擎的**唯一实现**；旧 Go `engine/` 已删除）里与
+适用于 `crates/chaoset-engine`（引擎的**唯一实现**）里与
 「输入串 → 候选列表」相关的任何改动（切分、匹配层级、排序打分、续接预测、
 联想、用户学习加权）。核心原则：**先用数据量化，再改代码；改完必须前后对比**。
 
@@ -215,11 +215,11 @@ git status --short                            # 确认改动回来了
   到单字」）：首页第 4–6 位是「少打一个字母」的续接词高频位，首页 3+3 让续接词首页命中
   96.0%→84.5%、4+2 → 90.4%、5+1 → 93.8%，6+0 零损失；首页全给词组时前 9 个常用词落在前
   两页，第 2 页起每页都有单字，选单字最多翻 1 页。
-  **逐字拼出词典已有的词也要调频**：`learn_progressive_sequence` 曾对 `contains_word` 为真的
-  整串直接跳过，整词选中会 `bump_word` 置顶、逐字拼出的同一个词却按词典词频排在不常用
-  同音词之后（shipei → 适 + 配 后再输入 shipei，「失陪」30 仍排在「适配」8 前面）。现在
-  词典词逐字拼出按整词选中的同一口径 `bump_word`（不带分段，2 字词典词打 shi 出前缀
-  候选是正常行为）。
+  **逐字拼出词典已有的词也要调频**：词典词逐字拼出必须与整词选中同一口径 `bump_word`
+  （不带分段，2 字词典词打 shi 出前缀候选是正常行为）。漏掉这一步时整词选中会置顶、
+  逐字拼出的同一个词却按词典词频排在不常用同音词之后（shipei → 适 + 配 后再输入
+  shipei，「失陪」30 排在「适配」8 前面）。回归口径：逐字拼出词典词后再次输入同一串，
+  该词必须排在不常用同音词之前。
   **完整匹配契约**：`select_prefix` 对候选音节字母序列与输入（无显式分隔符）完全一致的
   候选强制整串消耗，是对回溯对齐的契约级兜底；纠错候选整串清空。回归
   `test_full_match_always_consumes_all_input`（精确/偏长/续接/纠错/双拼）。
@@ -234,8 +234,9 @@ git status --short                            # 确认改动回来了
 
 末音节在输入串上**无法区分**「已打完」与「还差几个字母」：
 `yisha` 既可能是 `yi'sha`（一霎，完整）也可能是 `yi'shang` 的前缀。
-如果无条件把续接候选置于最高优先级，「一霎」会被高频的「以上」压掉（旧 Go 实现
-实测全拼首选率 80.75% → 77.95%，Rust 侧请用扫描器复测，不要沿用旧数字）。
+如果无条件把续接候选置于最高优先级，「一霎」会被高频的「以上」压掉。
+所以**续接不得提到精确层同层比分**，层内定序与代价必须用第一章的扫描器在改动前后
+实测（`full` 必须不降、`tail1` 看取舍），不沿用任何历史数字。
 
 现行做法（用户明确要求「完全消耗所有输入拼音的结果优先」）：干净切分下续接落
 `RANK_CONTINUATION`=2，**严格排在精确层之后**，层内再按「词频 − `CONTINUATION_PENALTY` ×
@@ -272,8 +273,9 @@ git status --short                            # 确认改动回来了
 2. 是否让纠错候选领跑，由**词典事实**决定：纠错命中的词频必须 ≥ 常规单词级
    候选最高词频的若干倍（本项目取 2，见 `session.rs` 的 `TYPO_PROMOTE_RATIO`）。
 
-旧 Go 实现直接放开（纠错候选无条件置顶）的代价：合法混拼首选率 34.32% → 20.75%，
-且 `zhongg` → 中国 这类既有用例直接失败。Rust 侧改动必须用扫描器复测该场景。
+**纠错候选不得无条件置顶**：放开后合法混拼首选率会明显下滑，`zhongg` → 中国 这类
+既有用例直接失败（`session.rs` 的相关测试守着）。改动这个门槛必须在 `mixed` 场景
+用第一章的扫描器给出前后对比数据。
 
 另一个必须避开的坑：比较「常规候选有多强」时**只能用单词级精确匹配**
 （`RANK_EXACT` / `RANK_INITIAL_EXACT`），不能用 Score 或任何含「拼接/组合产物」的
@@ -284,9 +286,10 @@ git status --short                            # 确认改动回来了
 
 单次编辑会产生上百个修正串。两个开销必须分开控制：
 
-- **生成便宜**（纯音节 DP 校验，旧 Go 实现实测约 39µs；Rust 侧需复测）；
-- **每条一次的词典 Trie 查询很贵**（旧 Go 实现 160 条约 2ms，`zhonguo` 从 0.8µs
-  涨到 25ms）。
+- **生成便宜**（纯音节 DP 校验，微秒量级）；
+- **每条一次的词典 Trie 查询很贵**（上百条修正串累计查询会把单键耗时抬一个数量级
+  以上，`zhonguo` 这类典型输入即受影响）——两个量级都用 `examples/scan` 计时实测
+  （release 构建、多次采样），不写死数字。
 
 因此：① 修正串只取**首条切分**，不枚举全部歧义路径；② 实际查询条数用独立
 常量封顶（`session.rs` 的 `TYPO_MAX_QUERIES`=32），不要让它等于生成上限。另外
@@ -341,26 +344,28 @@ git status --short                            # 确认改动回来了
   `learn::progressive_selection_with_separators_learns_sentence`、
   `learn::select_prefix_consumes_aliases_and_typo_fixes`。
 
-### 陷阱 7：移植/重构把学习路径整体丢掉
+### 陷阱 7：重构/拆文件把学习路径整体丢掉
 
-Rust 移植 Go 引擎时，`learnSelection`（history + `learnPhrase` 词组进化）与 `seqSegs`
-（渐进选段整句固化）都没有带过来：`select`/`select_prefix` 只对单段 `bump_word`，
-用户逐段拼出的「你好世界」从不进词库，表现为「自己输入过的词组没有自动记忆」。
-这类丢失**不会让任何现有测试变红**（冻结快照只回放输入/选词，不验证学习结果），
-只能靠「学过 → 再输入置顶」的端到端用例抓住。
+`select` / `select_prefix` / `associate_select` 只对单段 `bump_word` 的话，用户逐段
+拼出的「你好世界」从不进词库，表现为「自己输入过的词组没有自动记忆」。这类丢失
+**不会让任何现有测试变红**（冻结快照只回放输入/选词，不验证学习结果），只能靠
+「学过 → 再输入置顶」的端到端用例抓住。
 
-核对方法（移植、跨语言重写、按职责拆文件后各跑一次）：
+现行契约：上屏学习三条路径缺一不可（`session/learn.rs`）——调频+共现
+（`learn_selection`）、相邻共现词组进化（`learn_phrase`，阈值 2 次）、渐进选段整句
+固化（`seq_segs` + `learn_progressive_sequence`，组词从空重启即作废）。
+
+核对方法（重构、按职责拆文件、跨语言重写后各跑一次）：
 
 ```sh
-# 源实现里每个只被学习路径引用的符号，在新实现里必须能找到对应物；
-# 找不到就是丢了，不是「优化掉了」
-git log --oneline -S'seqSegs' -- engine/            # 源实现的符号出现在哪些文件
+# 学习入口只允许一处：三个符号都必须落在 session/learn.rs，
+# 调用方只有 select / select_prefix / associate_select；找不到就是丢了，不是「优化掉了」
 grep -rn 'seq_segs\|learn_phrase\|learn_selection' crates/chaoset-engine/src/
+cargo test --manifest-path crates/Cargo.toml -p chaoset-engine learn
 ```
 
-判据：学习入口必须只有一处（`session/learn.rs::learn_selection`），`select` /
-`select_prefix` / `associate_select` 都走它；端到端回归至少覆盖「渐进拼词 → 再输入
-置顶」「相邻共现满阈值 → 词组」「部分输入不出整句尾巴」三条（`learn.rs` tests）。
+判据：端到端回归至少覆盖「渐进拼词 → 再输入置顶」「相邻共现满阈值 → 词组」「部分
+输入不出整句尾巴」三条（`learn.rs` tests）。
 
 ### 陷阱 8：渐进选词的拼音消耗按块贪心取最长
 
@@ -451,9 +456,8 @@ cargo run --release --bin replay --manifest-path crates/Cargo.toml -- \
   > crates/chaoset-engine/tests/data/parity_expected.jsonl
 ```
 
-性能数据必须多次采样对比（旧 Go 基准已随引擎删除；Rust 侧没有内建 benchmark，
-用临时 `examples/scan` 计时或多次 release 构建实测），单次结果抖动大，容易把噪声
-判成回归。
+性能数据必须多次采样对比（项目没有内建 benchmark，用临时 `examples/scan` 计时或
+多次 release 构建实测），单次结果抖动大，容易把噪声判成回归。
 
 ## 五、回归测试要守住的两个方向
 
