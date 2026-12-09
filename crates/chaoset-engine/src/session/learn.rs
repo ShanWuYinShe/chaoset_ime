@@ -270,6 +270,26 @@ impl Session {
         self.infer_segs(word, syllables).len() >= 2
     }
 
+    /// 续接层专用的整句判定：只认「显式整句记录」（segs≥2）与旧数据里
+    /// >4 音节且不在词典的记录；**不**把 2–4 音节、不在词典的用户词组用
+    /// `infer_segs` 推断成整句——「你好呀」这类正常续接词必须继续参与部分
+    /// 输入的续接候选（冻结回放基线 user-continuation 依赖）。
+    pub(super) fn is_sentence_continuation_entry(
+        &self,
+        word: &str,
+        syllables: &[String],
+        segs: &[String],
+    ) -> bool {
+        if segs.len() >= 2 {
+            return true;
+        }
+        if syllables.len() <= 4 {
+            return false;
+        }
+        let syl_refs: Vec<&str> = syllables.iter().map(|s| s.as_str()).collect();
+        !self.dict.contains_word(word, &syl_refs)
+    }
+
     /// 在整句式学习记录的分段边界上剥掉已上屏前缀（Go stripAtSegmentBoundary）：
     /// prev_word 必须恰好等于前 k 段（k≥1 且 k<总段数）的拼接且音节数一致；
     /// 不在边界上返回 None——调用方不应提供该「尾巴」候选。
