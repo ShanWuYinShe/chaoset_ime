@@ -23,6 +23,24 @@ func checkCandidateNoPrivilege(fsys fs.FS, problems *[]string) {
 		"NSWorkspace.didActivateApplicationNotification", "NSWorkspace.activeSpaceDidChangeNotification",
 		"func abandonSessionOnFocusLoss()", "static func handleFocusLossSignal(pid: pid_t?)",
 		"CandidatePanelController.onResignKey", "refresh(lastClient)")
+	// 候选窗/联想面板的鼠标、翻页、右键菜单是 AppKit 回调，不是 IMK 回调：
+	// 会话结束后向 IMK 要 client 可能 EXC_BAD_ACCESS，必须统一用 lastClient。
+	for _, sig := range []string{
+		"func showNativePanel(client: (any IMKTextInput)?) -> Bool",
+		"func showAssociatePanel(client: (any IMKTextInput)?, candidates: [Candidate]) -> Bool",
+	} {
+		body, ok := swiftFunctionBody(mustRead(fsys, macController), sig)
+		if !ok {
+			fail("找不到 %s 定义", sig)
+			continue
+		}
+		if strings.Contains(body, "self.client()") {
+			fail("%s 的 AppKit 回调仍调用 self.client()——必须用 lastClient", sig)
+		}
+		if !strings.Contains(body, "lastClient") {
+			fail("%s 没有使用 lastClient", sig)
+		}
+	}
 	checkContains(fsys, problems, group, macPanel,
 		"NSWindow.didResignKeyNotification", "static var onResignKey")
 	checkContains(fsys, problems, group, macKeyTest, "handleFocusLossSignal")
