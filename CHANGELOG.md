@@ -2,7 +2,7 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## 未发布
+## v0.7.6（2026-12-09）
 
 - **修复(合规/打包)：三端发行包补齐数据许可链与 NOTICE**：审查 P1-10 指出此前只有 Windows 便携包带 MIT `LICENSE`，Linux tar/deb 只带 `LICENSE`、Arch 连 LICENSE 都没有，macOS app 只放词库；`data/NOTICE.md` 要求的 CC BY-SA 4.0 署名链在发行物里断开。新增 `data/licenses/CC-BY-SA-4.0.txt`、`UNICODE.txt`、`APACHE-2.0.txt`，并让 Windows 安装目录、Linux tar/install.sh/deb、Arch `/usr/share/licenses/chaoset-ime/`、macOS `ChaosetIME.app/Contents/Resources/` 同时携带 `NOTICE.md` 与三份许可正文；`make check-uiparity`「打包安装」组增加机器断言，防止后续漏拷。
 - **修复(词库/合规)：内置词库移除 Jun Da 单字字频依赖，改用自建字频表**：审查 P1-9 指出 Jun Da 字频仅允许研究/教学、商业分发需书面许可；此前 `data/dict_common.tsv` 的 8,121 个单字词频均由它折算。新增 `data/char_freq.csv`（方案 A：Unicode 18.0.0 `kHanyuPinlu` 2,831 字锚点 + wordfreq 聚合/单字 zipf 回归补齐 5,290 字）与 `data/char_freq_hanlp.csv`（方案 B：同锚点 + HanLP 词频回归，保持 Apache-2.0/Unicode 许可），生成脚本 `scripts/gen_char_freq.py`；`chaoset-dictgen -reweight` 以字频表为唯一单字来源，保留基线多字词与单字读音占比，字表缺字直接报错。质量扫描 full 100%/79.06%、tail1 91.07%/36.52%、tail2 92.53%/32.18%、initials 31.89%/13.34%、mixed 91.87%/31.80% 与改前一致；单字排序抽查国>过、生>省、毫>薅。`data/NOTICE.md`/`docs/dict.md`/README 同步移除 Jun Da 风险说明与打包前待办。
