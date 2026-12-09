@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- **修复(macOS)：GUI 安装器补齐 TIS 收尾，与 CLI 安装器等价**：Setup.app 此前只调 `TISEnableInputSource`/`TISSelectInputSource`，不写 `com.apple.HIToolbox`，沙盒宿主（开始菜单/搜索）查询可能拿到 NULL 崩溃（863e600 根因），且不会合并重复输入源条目。现在安装/升级后与 `install.sh` 同序调用随包 `tis`：只禁用历史 `.Hans` → 父容器 + Pinyin 模式都 `enable` → `dedupe` → `select ...Pinyin` → `sync`；`findSource` 从 `hasPrefix` 改为精确 `== modeID`，避免误选父容器。`checkuiparity`「macOS 输入源登记幂等」组新增机器断言。
 - **修复(Windows)：输入法管道客户端加 SQOS，UI 模式查询超时不再写已释放栈内存**：所有 daemon/UI 命令管道 `CreateFileW` 增加 `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`，防止低权限 TSF 宿主冒充输入法进程；`uiQueryMode` 的写/读 OVERLAPPED 在 200ms 超时后先 `CancelIoEx` 并 `GetOverlappedResult(..., TRUE)` 等内核真正完成，再让栈上结构失效（恰在超时瞬间完成仍按正常完成处理），消除宿主崩溃风险。
 - **修复(引擎)：整句学习记录不再从续接/回退层泄漏为部分输入候选**：学完「今天星期一」后输入 `jintianxin`，整句不再顶到首选（此前命中续接层 tier 0，违反「部分输入不得出现整词候选」）；新增 `is_sentence_continuation_entry` 只过滤显式 `segs>=2` 整句与旧数据 >4 音节记录，避免误伤「你好呀」这类正常续接词组。补 `jintianxin`/`jintianxi`、完整输入、纠错位次、普通续接五组双向回归。
 - **修复(daemon)：单实例锁前移到用户词典/词库加载之前**：launchd 与壳懒启动抢锁失败时不再先解析 4.36MB 用户词典、不再写共享 `chaosetd.log`；重复实例以 0 退出（其他错误仍 1），配合 LaunchAgent `KeepAlive.SuccessfulExit=false` 消除每 ~10s 一次的重启循环（现网实测 runs>35000、日志>8MB）。
