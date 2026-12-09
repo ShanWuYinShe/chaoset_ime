@@ -3110,11 +3110,12 @@ mod tests {
             page2.candidates
         );
 
-        // 首页本就有单字：与交织前完全一致
+        // 首页本就有单字：与交织前完全一致。单字权重来自自建字频表，
+        // 泥/拟 的先后随 1..99 量化变化；这里锁定的是「首页纯词组」契约。
         let mut sess = Session::new(common_dict(), None);
         let comp = sess.input("nihao", false).unwrap();
         let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
-        assert_eq!(texts, vec!["你好", "拟好", "你", "尼", "呢", "拟"]);
+        assert_eq!(texts, vec!["你好", "拟好", "你", "尼", "呢", "泥"]);
 
         // 单段输入全是单字，无交织
         let mut sess = Session::new(common_dict(), None);

@@ -16,10 +16,10 @@
 //	词频统一压缩到 1..99；数据只有 1..99 是有意为之：用户调频一次上屏就 +500，
 //	静态词频只是基础分（见 README「内置词库与再生成」）。
 //
-// 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ Jun Da 现代汉语字频排名。
+// 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表。
 //
-//	Jun Da 字表原作者声明仅限研究/教学、商业使用需书面许可（见 README 许可风险）；
-//	换用 Unihan kHanyuPinlu/kFrequency 后可平滑替换 -charfreq 格式。
+//	字频表 data/char_freq.csv 由 wordfreq 中文词频按词聚合 + 单字 zipf 校准生成，
+//	数据 CC BY-SA 4.0（见 data/NOTICE.md）；生成方法见 README「内置词库与再生成」。
 //
 // 输出：确定性排序（词频降序、同频按词、再按音节），同一输入重复运行逐字节一致。
 package main
@@ -70,10 +70,11 @@ type options struct {
 	hanlpMini    string
 	thuclDir     string
 
-	pinyinPath      string
-	singlePath      string
-	charfreqPath    string
-	hanlpPinyinPath string
+	pinyinPath        string
+	singlePath        string
+	charfreqPath      string
+	charOverridesPath string
+	hanlpPinyinPath   string
 
 	gsc1 string
 	gsc2 string
@@ -88,6 +89,9 @@ type options struct {
 	// 只按最新 pinyin-data/large_pinyin 重算单字读音与词频，并追加
 	// dict_extra/dict_hot 里基线尚未包含的新词。
 	basePath string
+	// reweight 为单字字频重标定模式：-base + -charfreq，保留基线多字词与
+	// 单字读音比例，只按新字频表重算单字绝对词频。
+	reweight bool
 
 	highfreqTop  int
 	highfreqConf float64
@@ -132,7 +136,8 @@ func main() {
 	flag.StringVar(&o.thuclDir, "thucl", "", "THUOCL 领域词表目录（可选；主词频源没有的词用它兜底）")
 	flag.StringVar(&o.pinyinPath, "pinyin", "", "phrase-pinyin-data large_pinyin.txt（必填）")
 	flag.StringVar(&o.singlePath, "single", "", "pinyin-data pinyin.txt（必填）")
-	flag.StringVar(&o.charfreqPath, "charfreq", "", "Jun Da 现代汉语字频 CSV（必填）")
+	flag.StringVar(&o.charfreqPath, "charfreq", "", "字频 CSV（frequency_rank,character；仓库内 data/char_freq.csv）")
+	flag.StringVar(&o.charOverridesPath, "charfreq-overrides", "", "单字词频覆盖 TSV（character<TAB>freq；可选，仓库内 data/char_freq_overrides.tsv）")
 	flag.StringVar(&o.hanlpPinyinPath, "hanlppinyin", "", "HanLP 拼音词典 pinyin.txt（可选，补拼音/校对用）")
 	flag.StringVar(&o.gsc1, "gsc1", "", "通用规范汉字表一级字表 3500（必填）")
 	flag.StringVar(&o.gsc2, "gsc2", "", "通用规范汉字表二级字表 3000（可选，建议提供）")
@@ -146,6 +151,7 @@ func main() {
 	flag.Float64Var(&o.freqGamma, "freqgamma", 1.15, "词频归一化后的幂次（>1 拉开高频差距；默认 1.15 由固定词表扫描定型，见 README）")
 	flag.Float64Var(&o.readingShare, "readingshare", minReadingShareDefault, "单字次读音保留门槛（占该字 large_pinyin 词条读音的比例，低于此值丢弃；首读音始终保留）")
 	flag.StringVar(&o.basePath, "base", "", "单字刷新模式：以该词库为基线，保留多字词、重算单字读音与词频；不填则做完整生成")
+	flag.BoolVar(&o.reweight, "reweight", false, "单字字频重标定：-base 词库的多字词/读音比例不变，单字绝对词频按 -charfreq 重算")
 	flag.Parse()
 	if err := validateOptions(o); err != nil {
 		fmt.Fprintln(os.Stderr, "chaoset-dictgen:", err)
@@ -153,7 +159,9 @@ func main() {
 		os.Exit(2)
 	}
 	var err error
-	if o.basePath != "" {
+	if o.reweight {
+		err = runReweightSingles(o)
+	} else if o.basePath != "" {
 		if o.pinyinPath == "" && o.singlePath == "" && o.charfreqPath == "" {
 			err = runMergeManual(o)
 		} else {
@@ -174,6 +182,12 @@ func validateOptions(o options) error {
 	}
 	if o.readingShare < 0 || o.readingShare > 1 {
 		return fmt.Errorf("-readingshare 必须在 0..1 之间")
+	}
+	if o.reweight {
+		if o.basePath == "" || o.charfreqPath == "" {
+			return fmt.Errorf("-reweight 需要 -base 与 -charfreq")
+		}
+		return nil
 	}
 	if o.basePath != "" {
 		if o.pinyinPath == "" && o.singlePath == "" && o.charfreqPath == "" {
@@ -229,6 +243,10 @@ func run(o options) error {
 		return err
 	}
 	charRank, rankTotal, err := parseCharFrequency(o.charfreqPath)
+	if err != nil {
+		return err
+	}
+	charOverrides, err := parseCharFreqOverrides(o.charOverridesPath)
 	if err != nil {
 		return err
 	}
@@ -451,6 +469,9 @@ func run(o options) error {
 				base = 99
 			}
 		}
+		if fr, ok := charOverrides[ch]; ok {
+			base = fr
+		}
 		// 多音字按「该读音在词条拼音里出现的比例」折算词频，而不是简单把次读音
 		// 减半：单字总字频高不代表每个读音都常用。例：率 有三个读音
 		// （lv/shuai/lve），只按字频会让 lve 与「略」同分抢首位；按读音占比
@@ -488,7 +509,8 @@ func run(o options) error {
 		fr := manualFreq(r.weight)
 		key := r.word + "\x00" + strings.Join(r.sylls, " ")
 		if i, ok := index[key]; ok {
-			if fr > entries[i].freq {
+			// 单字词频以自建字频表为准；手工表只补多字词（或字表未收录的单字）。
+			if len([]rune(r.word)) > 1 && fr > entries[i].freq {
 				entries[i].freq = fr
 			}
 			continue
@@ -981,7 +1003,7 @@ func parseSinglePinyin(path string) (map[rune][]string, error) {
 	return out, nil
 }
 
-// parseCharFrequency 解析 Jun Da 字频 CSV，返回「字 → 排名」与排名总数。
+// parseCharFrequency 解析字频 CSV（frequency_rank/character 两列），返回「字 → 排名」与排名总数。
 func parseCharFrequency(path string) (map[rune]int, int, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -1031,6 +1053,49 @@ func parseCharFrequency(path string) (map[rune]int, int, error) {
 		return nil, 0, fmt.Errorf("字频表 %s 没有有效条目", path)
 	}
 	return out, len(out), nil
+}
+
+// charOverrideFlag 返回命令行片段（前面带空格）；未指定时为空，保证头部命令可读。
+func charOverrideFlag(path string) string {
+	if path == "" {
+		return ""
+	}
+	return " -charfreq-overrides " + path
+}
+
+// parseCharFreqOverrides 解析单字词频覆盖表（character<TAB>freq，可带 # 注释）。
+// 用于修掉统计校准在组合/纠错路径上的极端值；覆盖值为最终 1..99 词频。
+func parseCharFreqOverrides(path string) (map[rune]int, error) {
+	if path == "" {
+		return nil, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("打开字频覆盖表 %s 失败: %w", path, err)
+	}
+	defer f.Close()
+	out := make(map[rune]int)
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		parts := strings.Split(line, "\t")
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("字频覆盖表 %s 行格式应为 character<TAB>freq: %q", path, line)
+		}
+		runes := []rune(strings.TrimSpace(parts[0]))
+		fr, err := strconv.Atoi(strings.TrimSpace(parts[1]))
+		if len(runes) != 1 || err != nil || fr < 1 || fr > 99 {
+			return nil, fmt.Errorf("字频覆盖表 %s 行非法: %q", path, line)
+		}
+		out[runes[0]] = fr
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("读取字频覆盖表 %s 失败: %w", path, err)
+	}
+	return out, nil
 }
 
 // parseGSCChars 读取通用规范汉字表一级/二级/三级字表（每行一个字）。
@@ -1468,9 +1533,13 @@ func runRefreshSingles(o options) error {
 	if err != nil {
 		return err
 	}
+	charOverrides, err := parseCharFreqOverrides(o.charOverridesPath)
+	if err != nil {
+		return err
+	}
 
-	// 手工补充表：单字词的权重用于覆盖字频（屌/囧不在通用规范汉字表与
-	// Jun Da 字频表里），多字词在最后追加到基线尚未包含的位置。
+	// 手工补充表：多字词在最后追加到基线尚未包含的位置；单字权重只在
+	// 自建字频表未收录该字时兜底（reweight 模式以字频表为唯一来源）。
 	var manualRows []manualRow
 	manualSingles := make(map[rune]int)
 	for _, path := range []string{o.extraPath, o.hotPath} {
@@ -1513,9 +1582,7 @@ func runRefreshSingles(o options) error {
 		}
 
 		base := 0
-		if fr, ok := manualSingles[ch]; ok {
-			base = fr
-		} else if rank, ok := charRank[ch]; ok {
+		if rank, ok := charRank[ch]; ok {
 			base = charRankToFreq(rank, rankTotal)
 			if isOralParticle(ch) {
 				base += oralParticleBoost
@@ -1523,6 +1590,11 @@ func runRefreshSingles(o options) error {
 					base = 99
 				}
 			}
+		} else if fr, ok := manualSingles[ch]; ok {
+			base = fr
+		}
+		if fr, ok := charOverrides[ch]; ok {
+			base = fr
 		}
 		if base <= 0 {
 			// 字频表未收录的字（如手工补充的方言/网络字）：沿用基线词频。
@@ -1579,6 +1651,101 @@ func runRefreshSingles(o options) error {
 	}
 	fmt.Printf("单字刷新完成：%d → %d 条（丢弃次读音 %d；补充词表新增 %d）\n",
 		len(baseMulti)+countSingles(baseSingles), len(entries), dropped, manualAdded)
+	return nil
+}
+
+// runReweightSingles 是「单字字频重标定」模式：以现有词库为基线，多字词原样
+// 保留；单字绝对词频按 -charfreq 的新表重算，读音集合与各读音相对占比沿用
+// 基线（占比来自 large_pinyin 语料，不是字频表）。这样替换字频源时不需要
+// 重新下载 pinyin/wordfreq 全量输入，也不会改变多字词。
+//
+// 基线单字必须全部出现在新字频表中；缺一个就报错，禁止静默保留旧字频。
+func runReweightSingles(o options) error {
+	baseMulti, baseSingles, _, err := readBaseDict(o.basePath)
+	if err != nil {
+		return err
+	}
+	charRank, rankTotal, err := parseCharFrequency(o.charfreqPath)
+	if err != nil {
+		return err
+	}
+	charOverrides, err := parseCharFreqOverrides(o.charOverridesPath)
+	if err != nil {
+		return err
+	}
+
+	chars := make([]rune, 0, len(baseSingles))
+	for ch := range baseSingles {
+		chars = append(chars, ch)
+	}
+	sort.Slice(chars, func(i, j int) bool { return chars[i] < chars[j] })
+
+	entries := append([]entry(nil), baseMulti...)
+	missing := make([]rune, 0)
+	for _, ch := range chars {
+		cur := baseSingles[ch]
+		if len(cur) == 0 {
+			continue
+		}
+		base := 0
+		if rank, ok := charRank[ch]; ok {
+			base = charRankToFreq(rank, rankTotal)
+			if isOralParticle(ch) {
+				base += oralParticleBoost
+				if base > 99 {
+					base = 99
+				}
+			}
+		} else {
+			missing = append(missing, ch)
+			continue
+		}
+		if fr, ok := charOverrides[ch]; ok {
+			base = fr
+		}
+		if base <= 0 {
+			base = 1
+		}
+		maxCur := 0
+		for _, fr := range cur {
+			if fr > maxCur {
+				maxCur = fr
+			}
+		}
+		if maxCur <= 0 {
+			continue
+		}
+		sylls := make([]string, 0, len(cur))
+		for syl := range cur {
+			sylls = append(sylls, syl)
+		}
+		sort.Strings(sylls)
+		for _, syl := range sylls {
+			fr := int(math.Round(float64(base) * float64(cur[syl]) / float64(maxCur)))
+			if fr < 1 {
+				fr = 1
+			}
+			if fr > base {
+				fr = base
+			}
+			entries = append(entries, entry{word: string(ch), sylls: []string{syl}, freq: fr})
+		}
+	}
+	if len(missing) > 0 {
+		preview := missing
+		if len(preview) > 20 {
+			preview = preview[:20]
+		}
+		return fmt.Errorf("字频表未覆盖 %d 个基线单字（例 %q），拒绝保留旧字频；请先补全 %s",
+			len(missing), string(preview), o.charfreqPath)
+	}
+
+	sortEntries(entries)
+	if err := writeTSV(o.outPath, entries, o); err != nil {
+		return err
+	}
+	fmt.Printf("单字字频重标定完成：%d 条（多字词 %d；单字 %d）\n",
+		len(entries), len(baseMulti), len(chars))
 	return nil
 }
 
@@ -1730,7 +1897,7 @@ func writeTSV(path string, entries []entry, o options) error {
 		"#   ∪ data/dict_hot.tsv（现代/热词） ∪ data/dict_extra.tsv（口语补充）；",
 		"#   不在 phrase-pinyin-data 的词用「词内词组拼音 → HanLP 拼音词典 →",
 		"#   大词表字读音统计 → pinyin-data 首读音」补拼音，不整词丢弃。",
-		"# 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ Jun Da 现代汉语字频排名。",
+		"# 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表（wordfreq 聚合 + 模型校准）。",
 		"#",
 		"# 拼音数据：phrase-pinyin-data large_pinyin.txt（MIT）+ pinyin-data pinyin.txt（MIT）",
 		"#   + 通用规范汉字表（国家标准）+ HanLP 拼音词典（Apache-2.0，仅补缺用）",
@@ -1755,13 +1922,27 @@ func writeTSV(path string, entries []entry, o options) error {
 			"#   + THUOCL（MIT，领域词兜底，https://github.com/THUNLP/THUOCL）",
 		)
 	}
+	charFreqFlag := "data/char_freq.csv"
+	if o.freqMode == "hanlp" {
+		charFreqFlag = "data/char_freq_hanlp.csv"
+	}
 	header = append(header,
 		"#",
-		"# 单字字频源：Jun Da 现代汉语字频（https://github.com/ruddfawcett/hanziDB.csv）；",
-		"#   原作者声明仅限研究/教学、商业使用需书面许可——发布前需替换为 Unihan",
-		"#   kHanyuPinlu/kFrequency（Unicode License）或取得授权。",
+		"# 单字字频源：本项目自建字频表（方案 A data/char_freq.csv；方案 B",
+		"#   data/char_freq_hanlp.csv；以 Unihan kHanyuPinlu 为锚点、对应词频源回归补齐）；",
+		"#   生成方法、拟合参数与许可见 data/char_freq.md。",
 	)
-	if o.basePath != "" {
+	if o.reweight {
+		header = append(header,
+			"#",
+			"# 本次为单字字频重标定（-reweight）：多字词与单字读音比例沿用基线；单字",
+			"#   绝对词频按 -charfreq 指定的自建字频表重算（口语助词仍加 oralParticleBoost）。",
+			"#",
+			"# 重标定命令（在仓库根目录）：",
+			"#   go run ./cmd/chaoset-dictgen -reweight -base data/dict_common.tsv \\",
+			fmt.Sprintf("#     -charfreq %s%s -o data/dict_common.tsv", o.charfreqPath, charOverrideFlag(o.charOverridesPath)),
+		)
+	} else if o.basePath != "" {
 		if o.pinyinPath == "" && o.singlePath == "" && o.charfreqPath == "" {
 			header = append(header,
 				"#",
@@ -1777,12 +1958,12 @@ func writeTSV(path string, entries []entry, o options) error {
 				"#",
 				"# 本次为单字读音质量刷新（-base）：多字词沿基线原样保留；单字读音按",
 				"#   pinyin-data + large_pinyin 占比重新筛选：首读音必留，其余读音占比",
-				fmt.Sprintf("#   < %g 的丢弃；词频 = Jun Da 字频 × 读音占比（无下限）；", o.readingShare),
+				fmt.Sprintf("#   < %g 的丢弃；词频 = 自建字频 × 读音占比（无下限）；", o.readingShare),
 				"#   data/dict_extra.tsv / dict_hot.tsv 里基线尚未包含的新词按手工词频追加。",
 				"#",
 				"# 刷新命令（在仓库根目录）：",
 				"#   go run ./cmd/chaoset-dictgen -base data/dict_common.tsv \\",
-				"#     -pinyin large_pinyin.txt -single pinyin.txt -charfreq hanzi_db.csv \\",
+				fmt.Sprintf("#     -pinyin large_pinyin.txt -single pinyin.txt -charfreq %s \\", charFreqFlag),
 				"#     -extra data/dict_extra.tsv -hot data/dict_hot.tsv -o data/dict_common.tsv",
 			)
 		}
@@ -1792,7 +1973,7 @@ func writeTSV(path string, entries []entry, o options) error {
 			"# 再生成（在仓库根目录，数据文件需自行下载；完整参数见 README「内置词库与再生成」）：",
 			fmt.Sprintf("#   go run ./cmd/chaoset-dictgen -freq %s -norm changyongcibiao.txt -hsk hsk30_words.txt \\", o.freqMode),
 			fmt.Sprintf("#     %s -thucl THUOCL_data \\", freqFlagHint(o.freqMode)),
-			"#     -pinyin large_pinyin.txt -single pinyin.txt -charfreq hanzi_db.csv \\",
+			fmt.Sprintf("#     -pinyin large_pinyin.txt -single pinyin.txt -charfreq %s \\", charFreqFlag),
 			"#     -hanlppinyin hanlp_pinyin.txt -gsc1 level-1.txt -gsc2 level-2.txt -gsc3 level-3.txt \\",
 			"#     -hot data/dict_hot.tsv -extra data/dict_extra.tsv -o data/dict_common.tsv",
 		)
