@@ -339,6 +339,50 @@ fn main() {
         return;
     }
 
+    // 单实例与端点判断（Unix 与 Windows 均先加单实例锁再解析用户词典/加载词库，
+    // 避免并发懒启动重复解析 4MB 级用户词典；重复实例以 0 退出，配合
+    // LaunchAgent 的 KeepAlive.SuccessfulExit=false 不再触发 10s 重启循环）。
+    #[cfg(unix)]
+    let (socket_path, _unix_lock) = {
+        let socket_path = if let Some(ref s) = args.socket {
+            PathBuf::from(s)
+        } else {
+            match chaoset_config::paths::socket_path() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("获取 socket 路径失败: {}", e);
+                    std::process::exit(1);
+                }
+            }
+        };
+        let lock = match LockHandle::acquire(&socket_path) {
+            Ok(l) => l,
+            Err(e) => {
+                // 「已有实例」是正常竞争，不是错误：以 0 退出，launchd 的
+                // KeepAlive.SuccessfulExit=false 才不会每 10s 重启一次。
+                let code = if e.kind() == std::io::ErrorKind::AlreadyExists { 0 } else { 1 };
+                eprintln!("{}", e);
+                std::process::exit(code);
+            }
+        };
+        (socket_path, lock)
+    };
+    #[cfg(target_os = "windows")]
+    let _win_lock = {
+        let lock = match LockHandle::acquire("chaosetd") {
+            Ok(l) => l,
+            Err(e) => {
+                // 与 Unix 同口径：已有实例不是错误，重复实例以 0 退出。
+                let code = if e.kind() == std::io::ErrorKind::AlreadyExists { 0 } else { 1 };
+                eprintln!("{}", e);
+                std::process::exit(code);
+            }
+        };
+        lock
+    };
+
+    // 拿到单实例锁后再打开日志：重复实例不再往共享 chaosetd.log 追加
+    // 「已有 chaosetd 在运行」，避免 launchd 重启循环时刷爆日志。
     attach_log_file(args.log_path.as_deref().unwrap_or(""));
 
     // 用户词典：与 Go daemon 同口径——「用户词典永远存在」，见
@@ -362,41 +406,6 @@ fn main() {
     if let Some(ref seed) = args.seed_dict {
         dict_paths = seed_dict_files(seed, &dict_paths);
     }
-
-    // 单实例与端点判断（Unix 与 Windows 均先加单实例锁再加载词库，避免并发懒启动重复 load_dict_lenient）
-    #[cfg(unix)]
-    let (socket_path, _unix_lock) = {
-        let socket_path = if let Some(ref s) = args.socket {
-            PathBuf::from(s)
-        } else {
-            match chaoset_config::paths::socket_path() {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("获取 socket 路径失败: {}", e);
-                    std::process::exit(1);
-                }
-            }
-        };
-        let lock = match LockHandle::acquire(&socket_path) {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("{}", e);
-                std::process::exit(1);
-            }
-        };
-        (socket_path, lock)
-    };
-    #[cfg(target_os = "windows")]
-    let _win_lock = {
-        let lock = match LockHandle::acquire("chaosetd") {
-            Ok(l) => l,
-            Err(e) => {
-                eprintln!("{}", e);
-                std::process::exit(1);
-            }
-        };
-        lock
-    };
 
     let (dict, line_count) = load_dict_lenient(&dict_paths);
     if line_count == 0 {
