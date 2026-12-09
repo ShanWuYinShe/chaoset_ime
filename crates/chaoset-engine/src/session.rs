@@ -1705,6 +1705,12 @@ impl Session {
                     .map(|t| (t.text.as_str(), t.is_exact))
                     .collect();
                 for (hit, remain) in ctx.query_continuation(&head_tokens, &last.text, 8) {
+                    // 整句式学习记录只在完整输入时作为整句候选；部分输入的末音节
+                    // 续接层同样不能把它带出来（与下方前缀层、partial_tail 层同一
+                    // 守卫，避免「jintianxin」把「今天星期一」顶到首选）。
+                    if self.is_sentence_continuation_entry(&hit.word, &hit.syllables, &hit.segs) {
+                        continue;
+                    }
                     hits.push((hit.word, hit.syllables, hit.freq.max(0) as u32, remain));
                 }
             }
@@ -1738,6 +1744,11 @@ impl Session {
             if let Some(ref ctx) = user_cache.ctx {
                 let head_tokens: Vec<(&str, bool)> = head.iter().map(|s| (*s, true)).collect();
                 for (hit, remain) in ctx.query_continuation(&head_tokens, &frag, 8) {
+                    // 同 4.1 末音节续接：partial_tail_splits 分支也不能让整句记录
+                    // 从部分输入泄漏成候选（项目红线）。
+                    if self.is_sentence_continuation_entry(&hit.word, &hit.syllables, &hit.segs) {
+                        continue;
+                    }
                     hits.push((hit.word, hit.syllables, hit.freq.max(0) as u32, remain));
                 }
             }
@@ -1960,6 +1971,18 @@ impl Session {
                                 let (u_exacts, u_prefixes) =
                                     user_cache.query_tokens(&qp_pairs, USER_PHRASES_UNLIMITED);
                                 for hit in u_exacts {
+                                    // is_full 只表示 token 数走到了末尾；末段是碎片
+                                    // （jintianxingqiy 的 y）时仍属部分输入，整句学习
+                                    // 记录不能借“精确命中”的层位顶到首选。
+                                    if has_fragment_in_pat
+                                        && self.is_sentence_continuation_entry(
+                                            &hit.word,
+                                            &hit.syllables,
+                                            &hit.segs,
+                                        )
+                                    {
+                                        continue;
+                                    }
                                     pool.add(
                                         &hit.word,
                                         hit.syllables.join("'"),
@@ -1989,6 +2012,14 @@ impl Session {
                                     .map(|t| (t.text.as_str(), t.is_exact))
                                     .collect();
                                 for hit in user_cache.query_tokens_exact(&sub_tokens, 5) {
+                                    // 回退层（非完整输入）同样不得放出整句式学习记录。
+                                    if self.is_sentence_continuation_entry(
+                                        &hit.word,
+                                        &hit.syllables,
+                                        &hit.segs,
+                                    ) {
+                                        continue;
+                                    }
                                     pool.add(
                                         &hit.word,
                                         hit.syllables.join("'"),
@@ -4165,6 +4196,78 @@ mod tests {
         assert!(
             comp.candidates.iter().any(|c| c.text == "今天星期一"),
             "完整输入应给出整句候选: {:?}",
+            comp.candidates
+                .iter()
+                .map(|c| c.text.as_str())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// 续接层同样不得把整句式学习记录当成部分输入候选：用户学完「今天星期一」
+    /// 后输入 `jintianxin` / `jintianxi` / `jintianxingqiy`，整句不能出现在候选里；
+    /// 完整输入仍应给出整句（守卫不能把整句能力一起删掉）。
+    #[test]
+    fn test_user_sentence_not_continuation_candidate() {
+        let user = std::sync::Arc::new(UserDict::new::<&str>(None));
+        user.bump_word(
+            "今天星期一",
+            Some("jin tian xing qi yi"),
+            Some(vec!["今天".to_string(), "星期一".to_string()]),
+        );
+        for input in ["jintianxin", "jintianxi"] {
+            let mut sess = Session::new(common_dict(), Some(std::sync::Arc::clone(&user)));
+            let comp = sess.input(input, false).unwrap();
+            let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+            assert!(
+                !texts.contains(&"今天星期一"),
+                "{input}: 部分输入不得从续接层带出整句记录: {texts:?}"
+            );
+        }
+        // 末段丢字母属于「纠错」而不是续接：整句可以作为纠错候选出现，但
+        // 必须由 place_typo_fixed_position 固定在第 3 位起，绝不能顶到首选。
+        let mut sess = Session::new(common_dict(), Some(std::sync::Arc::clone(&user)));
+        let comp = sess.input("jintianxingqiy", false).unwrap();
+        let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
+        let pos = texts.iter().position(|t| *t == "今天星期一");
+        assert!(pos.map_or(true, |p| p >= 2), "整句纠错候选只能从第 3 位起: {texts:?}");
+        let mut sess = Session::new(common_dict(), Some(user));
+        let comp = sess.input("jintianxingqiyi", false).unwrap();
+        assert!(
+            comp.candidates.iter().any(|c| c.text == "今天星期一"),
+            "完整输入应给出整句候选: {:?}",
+            comp.candidates
+                .iter()
+                .map(|c| c.text.as_str())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    /// 用户学过的普通续接词（非整句）仍要从续接层出现，防止整句守卫误伤。
+    #[test]
+    fn test_user_word_still_continuation_candidate() {
+        let user = std::sync::Arc::new(UserDict::new::<&str>(None));
+        user.bump_word("你好", Some("ni hao"), None);
+        let mut sess = Session::new(common_dict(), Some(user));
+        let comp = sess.input("nih", false).unwrap();
+        assert!(
+            comp.candidates.iter().any(|c| c.text == "你好"),
+            "学过的普通续接词不应被整句守卫过滤: {:?}",
+            comp.candidates
+                .iter()
+                .map(|c| c.text.as_str())
+                .collect::<Vec<_>>()
+        );
+
+        // 2–4 音节、不在词典的用户词组不能被 infer_segs 推断成整句：
+        // 冻结回放 user-continuation 依赖「你好呀」在 nihaoy 下置顶。
+        let phrase_user = std::sync::Arc::new(UserDict::new::<&str>(None));
+        phrase_user.bump_word("你好呀", Some("ni hao ya"), None);
+        let mut sess = Session::new(common_dict(), Some(phrase_user));
+        let comp = sess.input("nihaoy", false).unwrap();
+        assert_eq!(
+            comp.candidates.first().map(|c| c.text.as_str()),
+            Some("你好呀"),
+            "学过的用户词组应继续作为续接首选: {:?}",
             comp.candidates
                 .iter()
                 .map(|c| c.text.as_str())
