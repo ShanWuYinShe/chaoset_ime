@@ -29,6 +29,19 @@
 （Unicode License）+ 自建字频表 `data/char_freq_hanlp.csv`；不包含 wordfreq 数据，
 也不包含 Jun Da 字频。
 
+## 许可正文与发行包
+
+- 源代码 MIT：仓库根 `LICENSE`；
+- 词库数据 CC BY-SA 4.0（方案 A）：`data/licenses/CC-BY-SA-4.0.txt`；
+- Unihan / Unicode License：`data/licenses/UNICODE.txt`；
+- 方案 B 的 HanLP 衍生数据 Apache-2.0：`data/licenses/APACHE-2.0.txt`。
+
+三端发行包必须同时携带本 `NOTICE.md` 与上述许可正文；macOS 放在
+`ChaosetIME.app/Contents/Resources/`，Windows 放在安装目录，Linux 放在
+`/usr/share/chaoset/`（tar/install.sh）或 `/usr/share/doc/chaoset-ime/`（deb）/
+`/usr/share/licenses/chaoset-ime/`（Arch）。修改打包脚本后由 `make check-uiparity`
+的「打包安装」组机器校验。
+
 ## 说明
 
 - 上游原始数据文件不随仓库分发，生成时按 README「内置词库与再生成」自行下载；

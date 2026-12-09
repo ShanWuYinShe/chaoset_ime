@@ -347,6 +347,11 @@ package-linux:
 	cp shims/linux/install.sh dist/chaoset-linux-x86_64/
 	cp shims/linux/README.md dist/chaoset-linux-x86_64/
 	cp LICENSE dist/chaoset-linux-x86_64/LICENSE
+	# 数据许可链：词库数据 CC BY-SA 4.0 + 方案 B 的 Apache-2.0 + Unihan。
+	# 三端发行包都必须能脱离仓库读到 NOTICE 与许可正文。
+	cp data/NOTICE.md dist/chaoset-linux-x86_64/NOTICE.md
+	cp data/licenses/CC-BY-SA-4.0.txt data/licenses/UNICODE.txt data/licenses/APACHE-2.0.txt \
+		dist/chaoset-linux-x86_64/
 	@# 架构自检：包里的二进制必须真是 ELF，不能是开发机的 Mach-O
 	@for b in dist/chaoset-linux-x86_64/bin/*; do \
 		file -L "$$b" | grep -q ELF || { echo "错误：$$b 不是 ELF（Linux）可执行文件："; file -L "$$b"; exit 1; }; \
@@ -374,6 +379,9 @@ package-linux:
 		sed -e '/^#/d' -e "s/@VERSION@/$(PKG_VERSION)/g" shims/linux/debian/control > dist/deb_staging/DEBIAN/control; \
 		mkdir -p dist/deb_staging/usr/share/doc/chaoset-ime; \
 		cp LICENSE dist/deb_staging/usr/share/doc/chaoset-ime/copyright; \
+		cp data/NOTICE.md dist/deb_staging/usr/share/doc/chaoset-ime/NOTICE.md; \
+		cp data/licenses/CC-BY-SA-4.0.txt data/licenses/UNICODE.txt data/licenses/APACHE-2.0.txt \
+			dist/deb_staging/usr/share/doc/chaoset-ime/; \
 		cp shims/linux/debian/postinst dist/deb_staging/DEBIAN/postinst; \
 		cp shims/linux/debian/postrm dist/deb_staging/DEBIAN/postrm; \
 		chmod 0755 dist/deb_staging/DEBIAN/postinst dist/deb_staging/DEBIAN/postrm; \

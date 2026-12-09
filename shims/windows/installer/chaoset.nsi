@@ -150,6 +150,11 @@ Section "MainSection" SEC01
     ; 即构建失败，不允许出现「装完设置打不开」的半成品包。
     !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "chaoset-settings.exe"
     !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "dict.tsv"
+    ; 数据许可链：词库 CC BY-SA 4.0、Unihan、方案 B Apache-2.0；随安装目录保留。
+    !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "NOTICE.md"
+    !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "LICENSE-CC-BY-SA-4.0.txt"
+    !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "LICENSE-UNICODE.txt"
+    !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "LICENSE-APACHE-2.0.txt"
     ; 发布用二进制词库与其编译器：安装器用 dictc 为当前用户词库预生成 dict.bin
     ;（daemon 启动优先加载同目录同 stem 的 .bin，导入后按 mtime 自动重建）。
     !insertmacro InstallRobustFile "..\..\..\dist\chaoset-windows-x64" "chaoset-dictc.exe"
@@ -382,6 +387,10 @@ Section "Uninstall"
     Delete "$INSTDIR\chaoset-settings.exe"
     Delete "$INSTDIR\dict.tsv"
     Delete "$INSTDIR\dict.bin"
+    Delete "$INSTDIR\NOTICE.md"
+    Delete "$INSTDIR\LICENSE-CC-BY-SA-4.0.txt"
+    Delete "$INSTDIR\LICENSE-UNICODE.txt"
+    Delete "$INSTDIR\LICENSE-APACHE-2.0.txt"
     Delete "$INSTDIR\chaoset-dictc.exe"
     Delete "$INSTDIR\chaoset.ico"
     Delete "$INSTDIR\uninstall.exe"

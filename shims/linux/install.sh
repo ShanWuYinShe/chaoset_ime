@@ -94,6 +94,17 @@ install -d "$PREFIX_SHARE"
 install -m 0644 data/dict.tsv "$PREFIX_SHARE/dict.tsv"
 install -m 0644 data/dict.bin "$PREFIX_SHARE/dict.bin"  # 发布用二进制词库（daemon 缓存）
 
+# 数据许可链：词库数据 CC BY-SA 4.0 / 方案 B Apache-2.0 / Unihan；缺一份都算
+# 安装包不完整（发行包必须能脱离仓库读到 NOTICE 与许可正文）。
+echo "==> 安装数据许可与署名到 $PREFIX_SHARE"
+for f in NOTICE.md CC-BY-SA-4.0.txt UNICODE.txt APACHE-2.0.txt; do
+  if [ ! -f "$f" ]; then
+    echo "错误：包内缺少数据许可文件 ${f}，安装包不完整" >&2
+    exit 1
+  fi
+  install -m 0644 "$f" "$PREFIX_SHARE/$f"
+done
+
 echo "==> 安装 ibus 组件描述到 $COMPONENT_DIR"
 install -d "$COMPONENT_DIR"
 install -m 0644 component/chaoset.xml "$COMPONENT_DIR/chaoset.xml"
