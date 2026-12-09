@@ -592,6 +592,8 @@ TSV，每行三列（`#` 开头为注释）：
 - **代码 MIT**（根 `LICENSE`）；生成的 `data/dict_common.tsv` **数据**按
   **CC BY-SA 4.0** 分发，署名 wordfreq（Luminoso）、THUOCL、开放词表等上游，
   详见 `data/NOTICE.md`。修改词库再分发时须继续以 CC BY-SA 4.0 提供数据部分。
+- 三端发行包随包携带 `NOTICE.md` 与 `data/licenses/` 下的 CC BY-SA 4.0 / Unicode /
+  Apache-2.0 许可正文；打包脚本由 `make check-uiparity` 的「打包安装」组校验。
 - 单字字频已改为**本项目自建字频表**（`data/char_freq.csv` / `char_freq_hanlp.csv`）：
   以 Unihan `kHanyuPinlu`（Unicode License）为客观锚点，缺失字用 wordfreq（方案 A）
   或 HanLP（方案 B）词频回归补齐；生成方法、许可与再生成命令见 `data/char_freq.md`。

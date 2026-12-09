@@ -43,6 +43,15 @@ cp "$SRC_DIR/component/chaoset.xml" "$TMP_DIR/usr/share/ibus/component/"
 cp -r "$SRC_DIR/icons/hicolor" "$TMP_DIR/usr/share/icons/"
 cp "$SRC_DIR/chaoset-settings.desktop" "$TMP_DIR/usr/share/applications/chaoset-settings.desktop"
 
+# 数据许可链（Arch 约定 /usr/share/licenses/<pkg>/）：代码 MIT + 词库 CC BY-SA
+# + 方案 B Apache-2.0 + Unihan；NOTICE 记录完整署名。
+mkdir -p "$TMP_DIR/usr/share/licenses/chaoset-ime"
+cp "$SRC_DIR/LICENSE" "$TMP_DIR/usr/share/licenses/chaoset-ime/LICENSE"
+cp "$SRC_DIR/NOTICE.md" "$TMP_DIR/usr/share/licenses/chaoset-ime/NOTICE.md"
+cp "$SRC_DIR/CC-BY-SA-4.0.txt" "$SRC_DIR/UNICODE.txt" "$SRC_DIR/APACHE-2.0.txt" \
+    "$TMP_DIR/usr/share/licenses/chaoset-ime/"
+chmod 0644 "$TMP_DIR/usr/share/licenses/chaoset-ime/"*
+
 # FHS：/usr/local 属于系统管理员自建内容区域，发行包不得写入；旧版本遗留的
 # /usr/local/bin 兼容链由 chaoset-ime.install 的安装/升级钩子清理。这里显式断言
 # 打包结果不含 /usr/local，防止再次悄悄加回兼容链。

@@ -207,6 +207,12 @@ cp shims/windows/resources/chaoset.ico "$OUTDIR/chaoset.ico"
 cp shims/windows/install.bat "$OUTDIR/install.bat"
 cp shims/windows/README.md "$OUTDIR/README.md"
 cp LICENSE "$OUTDIR/LICENSE"
+# 数据许可链：词库 CC BY-SA 4.0 / 方案 B Apache-2.0 / Unihan；安装器必须
+# 一并装到安装目录，发行包不能只带代码 MIT。
+cp data/NOTICE.md "$OUTDIR/NOTICE.md"
+cp data/licenses/CC-BY-SA-4.0.txt "$OUTDIR/LICENSE-CC-BY-SA-4.0.txt"
+cp data/licenses/UNICODE.txt "$OUTDIR/LICENSE-UNICODE.txt"
+cp data/licenses/APACHE-2.0.txt "$OUTDIR/LICENSE-APACHE-2.0.txt"
 
 # 清理 $OUTDIR 内的全部构建中间产物：.obj（三次 cl.exe 都经 /Fo 落在这里）、
 # .res/.rc（资源编译中间件）、.lib/.exp（/LD + /DEF 的链接副产物，随 /Fe 同目录）。
@@ -215,7 +221,7 @@ rm -f "$OUTDIR"/*.obj "$OUTDIR"/*.res "$OUTDIR"/*.rc "$OUTDIR"/*.lib "$OUTDIR"/*
 
 # 11. 校验生成文件与导出符号
 echo "==> 校验生成的二进制与 COM 导出符号..."
-for f in install.bat dict.tsv dict.bin chaoset-dictc.exe ChaosetIME.dll ChaosetIME32.dll chaosetd.exe chaosetctl.exe chaoset-ui.exe chaoset-settings.exe README.md; do
+for f in install.bat dict.tsv dict.bin chaoset-dictc.exe ChaosetIME.dll ChaosetIME32.dll chaosetd.exe chaosetctl.exe chaoset-ui.exe chaoset-settings.exe README.md NOTICE.md LICENSE-CC-BY-SA-4.0.txt LICENSE-UNICODE.txt LICENSE-APACHE-2.0.txt; do
   test -f "$OUTDIR/$f" || { echo "缺少必要文件: $f"; ls -la "$OUTDIR"; exit 1; }
 done
 

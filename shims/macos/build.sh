@@ -326,6 +326,12 @@ cp build/chaosetd build/chaoset-import build/chaosetctl ../../data/dict_common.t
 chmod 755 "$APP/Contents/Resources/chaosetd" "$APP/Contents/Resources/chaoset-import" \
           "$APP/Contents/Resources/chaosetctl"
 
+# 数据许可链：词库数据 CC BY-SA 4.0 / 方案 B Apache-2.0 / Unihan；
+# 随 app 携带 NOTICE 与许可正文，用户无需回仓库查看。
+cp ../../LICENSE ../../data/NOTICE.md "$APP/Contents/Resources/"
+rm -rf "$APP/Contents/Resources/licenses"
+cp -R ../../data/licenses "$APP/Contents/Resources/licenses"
+
 # 统一设置中心打包为独立的 ChaosetSettings.app：它是 GUI app，必须有
 # Info.plist 与品牌图标，否则 Finder/Dock 只会显示通用可执行文件图标。
 # 直接 exec 其 Contents/MacOS/chaoset-settings 时 NSBundle 会自动识别外层

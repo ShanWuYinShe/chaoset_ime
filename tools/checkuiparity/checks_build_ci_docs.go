@@ -283,6 +283,21 @@ func checkPackaging(fsys fs.FS, problems *[]string) {
 		"cleanup_legacy_usr_local", "/usr/local/bin/chaosetctl",
 		"/usr/local/bin/chaoset-cli", "/usr/local/bin/chaoset-engine",
 		"/usr/local/bin/chaosetd")
+	// 数据许可链：三端发行包都必须带 NOTICE 与 CC BY-SA / Unicode / Apache 正文，
+	// 不能只带代码 MIT；改打包脚本时这里会拦住漏拷。
+	for _, p := range []string{
+		"data/licenses/CC-BY-SA-4.0.txt",
+		"data/licenses/UNICODE.txt",
+		"data/licenses/APACHE-2.0.txt",
+	} {
+		checkExists(fsys, problems, groupPackaging, p)
+	}
+	checkContains(fsys, problems, groupPackaging, makefile, "NOTICE.md", "CC-BY-SA-4.0.txt")
+	checkContains(fsys, problems, groupPackaging, installSh, "NOTICE.md", "CC-BY-SA-4.0.txt", "UNICODE.txt")
+	checkContains(fsys, problems, groupPackaging, archScript, "/usr/share/licenses/chaoset-ime")
+	checkContains(fsys, problems, groupPackaging, macBuild, "data/NOTICE.md", "data/licenses")
+	checkContains(fsys, problems, groupPackaging, winPackageMsvc, "NOTICE.md", "LICENSE-CC-BY-SA-4.0.txt")
+	checkContains(fsys, problems, groupPackaging, winInstaller, "NOTICE.md", "LICENSE-CC-BY-SA-4.0.txt")
 	// 发布词库二进制化：TSV 仍是仓库源，打包期编译 CSDB；daemon 优先加载缓存。
 	checkExists(fsys, problems, groupPackaging, "crates/chaoset-engine/src/dict_binary.rs")
 	checkExists(fsys, problems, groupPackaging, "crates/chaoset-engine/src/bin/dictc.rs")
