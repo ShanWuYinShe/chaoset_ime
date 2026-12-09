@@ -66,7 +66,7 @@ std::wstring uiMutexName() {
 bool uiSendCommandOnce(const char* command) {
     const std::wstring& name = uiPipeName();
     if (name.empty() || command == nullptr) return false;
-    HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
     if (pipe == INVALID_HANDLE_VALUE) {
         if (GetLastError() == ERROR_PIPE_BUSY) WaitNamedPipeW(name.c_str(), 50);
         return false;
@@ -111,7 +111,9 @@ bool uiQueryMode(bool* english) {
     const std::wstring& name = uiPipeName();
     if (name.empty()) return false;
     HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                              OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+                              OPEN_EXISTING,
+                              FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
+                              nullptr);
     if (pipe == INVALID_HANDLE_VALUE) return false;
     bool ok = false;
     OVERLAPPED wov{};
@@ -123,6 +125,17 @@ bool uiQueryMode(bool* english) {
         if (!w && GetLastError() == ERROR_IO_PENDING) {
             if (WaitForSingleObject(wov.hEvent, 200) == WAIT_OBJECT_0) {
                 w = GetOverlappedResult(pipe, &wov, &written, FALSE);
+            } else {
+                // 超时/等待失败：OVERLAPPED 在栈上，必须取消并等内核真正完成后
+                // 才能离开本函数，否则内核会写已释放的栈内存（宿主崩溃）。
+                CancelIoEx(pipe, &wov);
+                DWORD done = 0;
+                if (GetOverlappedResult(pipe, &wov, &done, TRUE)) {
+                    written = done;
+                    w = TRUE;  // 恰在超时瞬间完成：按正常完成处理
+                } else {
+                    w = FALSE;
+                }
             }
         }
         if (w && written == sizeof(req) - 1) {
@@ -136,8 +149,10 @@ bool uiQueryMode(bool* english) {
                     if (WaitForSingleObject(ov.hEvent, 200) == WAIT_OBJECT_0) {
                         if (!GetOverlappedResult(pipe, &ov, &read, FALSE)) read = 0;
                     } else {
+                        // 取消后必须等内核真正完成，栈上的 OVERLAPPED 才能失效。
                         CancelIoEx(pipe, &ov);
-                        read = 0;
+                        DWORD done = 0;
+                        read = GetOverlappedResult(pipe, &ov, &done, TRUE) ? done : 0;
                     }
                 }
                 std::string reply(buf, read);
@@ -223,7 +238,7 @@ static bool uiSpawnHost(const wchar_t* args) {
 static bool uiHostPipeExists() {
     const std::wstring& name = uiPipeName();
     if (name.empty()) return false;
-    HANDLE h = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE h = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         // 与 daemonPipeExists 同一判据：BUSY（首实例正在服务别的连接）与
         // ACCESS_DENIED 都说明宿主已在运行——旧实现据此再 spawn 一个，第二实例

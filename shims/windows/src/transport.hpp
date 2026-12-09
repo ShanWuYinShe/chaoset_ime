@@ -49,7 +49,7 @@ public:
         if (pipe_ != INVALID_HANDLE_VALUE) return true;
         if (pipeName_.empty()) return false;
         HANDLE h = ::CreateFileW(pipeName_.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-                                 OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+                                 OPEN_EXISTING, FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
         if (h == INVALID_HANDLE_VALUE) return false;
         pipe_ = h;
         ++connGen_;
@@ -83,7 +83,7 @@ public:
         // daemon 可能尚未创建管道实例：最多等 3×20ms。只在 worker 线程调用。
         for (int i = 0; i < 3; ++i) {
             h = ::CreateFileW(pipeName_.c_str(), GENERIC_READ | GENERIC_WRITE,
-                              0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+                              0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
             if (h != INVALID_HANDLE_VALUE) break;
             if (GetLastError() != ERROR_PIPE_BUSY) break;
             if (!::WaitNamedPipeW(pipeName_.c_str(), 20)) break;

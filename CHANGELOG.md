@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- **修复(Windows)：输入法管道客户端加 SQOS，UI 模式查询超时不再写已释放栈内存**：所有 daemon/UI 命令管道 `CreateFileW` 增加 `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`，防止低权限 TSF 宿主冒充输入法进程；`uiQueryMode` 的写/读 OVERLAPPED 在 200ms 超时后先 `CancelIoEx` 并 `GetOverlappedResult(..., TRUE)` 等内核真正完成，再让栈上结构失效（恰在超时瞬间完成仍按正常完成处理），消除宿主崩溃风险。
 - **修复(引擎)：整句学习记录不再从续接/回退层泄漏为部分输入候选**：学完「今天星期一」后输入 `jintianxin`，整句不再顶到首选（此前命中续接层 tier 0，违反「部分输入不得出现整词候选」）；新增 `is_sentence_continuation_entry` 只过滤显式 `segs>=2` 整句与旧数据 >4 音节记录，避免误伤「你好呀」这类正常续接词组。补 `jintianxin`/`jintianxi`、完整输入、纠错位次、普通续接五组双向回归。
 - **修复(daemon)：单实例锁前移到用户词典/词库加载之前**：launchd 与壳懒启动抢锁失败时不再先解析 4.36MB 用户词典、不再写共享 `chaosetd.log`；重复实例以 0 退出（其他错误仍 1），配合 LaunchAgent `KeepAlive.SuccessfulExit=false` 消除每 ~10s 一次的重启循环（现网实测 runs>35000、日志>8MB）。
 - **修复(macOS)：懒启动改由 launchd kickstart**：LaunchAgent 已加载时壳只发 `launchctl kickstart`，不再直接 fork daemon；`install.sh`/Setup.app 写入的 `KeepAlive` 改为 `SuccessfulExit=false` 并用 `plutil` 校验；`checkuiparity` 增加对应机器断言。
