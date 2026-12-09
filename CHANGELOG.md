@@ -2,6 +2,13 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
+## 未发布
+
+- **修复(引擎)：整句学习记录不再从续接/回退层泄漏为部分输入候选**：学完「今天星期一」后输入 `jintianxin`，整句不再顶到首选（此前命中续接层 tier 0，违反「部分输入不得出现整词候选」）；新增 `is_sentence_continuation_entry` 只过滤显式 `segs>=2` 整句与旧数据 >4 音节记录，避免误伤「你好呀」这类正常续接词组。补 `jintianxin`/`jintianxi`、完整输入、纠错位次、普通续接五组双向回归。
+- **修复(daemon)：单实例锁前移到用户词典/词库加载之前**：launchd 与壳懒启动抢锁失败时不再先解析 4.36MB 用户词典、不再写共享 `chaosetd.log`；重复实例以 0 退出（其他错误仍 1），配合 LaunchAgent `KeepAlive.SuccessfulExit=false` 消除每 ~10s 一次的重启循环（现网实测 runs>35000、日志>8MB）。
+- **修复(macOS)：懒启动改由 launchd kickstart**：LaunchAgent 已加载时壳只发 `launchctl kickstart`，不再直接 fork daemon；`install.sh`/Setup.app 写入的 `KeepAlive` 改为 `SuccessfulExit=false` 并用 `plutil` 校验；`checkuiparity` 增加对应机器断言。
+- **优化(引擎)：用户词典落盘去掉全量 clone，改紧凑 JSON**：锁内 `serde_json::to_vec`、锁外原子写，不再深拷贝整份词条表；写量约 -35%，2 秒落盘与丢数据窗口不变。每 2 秒全量重写的频率优化留待后续。
+
 ## v0.7.5（2026-12-04）
 
 > 从 v0.7.4 升级：单条纠错修复——长串多敲时，把输入吃满的整句组合不再被「只吃一部分」的整词挡掉（`tamennlaile` → 他们来了）。**配置、用户词典文件与 IPC 协议均与 v0.7.4 兼容**。
