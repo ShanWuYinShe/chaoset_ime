@@ -84,8 +84,11 @@ func sourceFlag(_ s: TISInputSource, _ k: CFString) -> Bool {
     guard let p = TISGetInputSourceProperty(s, k) else { return false }
     return (Unmanaged<CFTypeRef>.fromOpaque(p).takeUnretainedValue() as? Bool) ?? false
 }
+/// 精确匹配 Pinyin 模式，不能再用 hasPrefix：它会同时命中父容器
+/// `...ChaosetIME` 与模式 `...ChaosetIME.Pinyin`，选哪个取决于 TIS 表顺序；
+/// 选中/启用父容器不会让输入法真正可用，还会让状态文案误报。
 func findSource() -> TISInputSource? {
-    allSources().first { sourceProp($0, kTISPropertyInputSourceID).hasPrefix(sourceID) }
+    allSources().first { sourceProp($0, kTISPropertyInputSourceID) == modeID }
 }
 func chaosetSourceCount() -> Int {
     allSources().filter { sourceProp($0, kTISPropertyInputSourceID).hasPrefix(sourceID) }.count
@@ -123,6 +126,46 @@ func disableLegacyModes() {
     for s in allSources() where sourceProp(s, kTISPropertyInputSourceID) == legacy {
         _ = TISDisableInputSource(s)
     }
+}
+
+/// 与 install.sh 同序的 TIS 收尾；GUI 安装器唯一入口。
+///
+/// 为什么不能只调 TISEnableInputSource/TISSelectInputSource：
+/// - TIS API 只改当前会话的 TIS 表，不写 com.apple.HIToolbox；沙盒宿主
+///   （开始菜单/搜索）随后查询会拿到 NULL 并崩溃（863e600 的根因）。
+/// - 系统设置/菜单栏的「已启用/已选中」状态读 HIToolbox，必须由 tis
+///   enable/select/sync 显式落盘，GUI 与 CLI 才等价。
+/// - dedupe 必须在 enable 之后：它先全部 disable 让 TIS 合并重复实例，
+///   再只启用一个；先 dedupe 会把刚 enable 的状态又打散。
+///
+/// 随包 tis 缺失（构建异常）时退回内嵌 API；此时至少用精确 modeID
+/// 选择 Pinyin 模式，绝不再用 hasPrefix 误选父容器。
+func syncTISAfterInstall() -> String {
+    let fm = FileManager.default
+    let tis = res("tis")
+    if fm.isExecutableFile(atPath: tis) {
+        var out = ""
+        // 顺序与 shims/macos/install.sh 的 TIS 段逐条对应：
+        // 只禁用历史 .Hans → 父容器 + Pinyin 都 enable → dedupe → select → sync。
+        for args in [
+            ["disable", "ime.chaoset.inputmethod.ChaosetIME.Hans"],
+            ["enable", sourceID],
+            ["enable", modeID],
+            ["dedupe"],
+            ["select", modeID],
+            ["sync"],
+        ] {
+            let r = runTool(tis, args)
+            let line = r.output.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !line.isEmpty { out += line + "\n" }
+        }
+        return out
+    }
+    disableLegacyModes()
+    guard let s = findSource() else { return "" }
+    _ = TISEnableInputSource(s)
+    _ = TISSelectInputSource(s)
+    return "已启用并选中 \(modeID)\n"
 }
 
 // ---- 词库导入：壳只选文件/传路径；合并、备份、原子替换全部交给 Go 工具 ----
@@ -489,10 +532,9 @@ func installIME() -> String {
     }
     out += installSetupApp()
 
-    disableLegacyModes()
-    if let s = findSource() {
-        _ = TISEnableInputSource(s)
-        _ = TISSelectInputSource(s)
+    // TIS 收尾必须与 install.sh 等价：GUI 走同一套随包 tis 子命令。
+    out += syncTISAfterInstall()
+    if findSource() != nil {
         out += "完成：系统已收录本输入法，已为您自动启用并选中！\n"
         out += "提示：使用快捷键【Ctrl + 空格】（或 Fn / 地球仪键）即可随时切换。\n"
     } else {

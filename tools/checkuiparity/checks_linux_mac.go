@@ -354,11 +354,32 @@ func checkMacTisRegisterIdempotent(fsys fs.FS, problems *[]string) {
 		if !strings.Contains(body, `["register", dst]`) || !strings.Contains(body, `res("tis")`) {
 			*problems = append(*problems, fmt.Sprintf(`%s：%s 的 installIME 没有走随包 tis register（应先 runTool(res("tis"), ["register", dst])）`, group, macSetup))
 		}
+		if !strings.Contains(body, "syncTISAfterInstall()") {
+			*problems = append(*problems, fmt.Sprintf("%s：%s 的 installIME 没有调用 syncTISAfterInstall()——GUI 与 CLI 的 TIS 收尾不等价", group, macSetup))
+		}
 		guardIdx := strings.Index(body, "tisSourceRegistered(")
 		regIdx := strings.Index(body, "TISRegisterInputSource")
 		if regIdx >= 0 && (guardIdx < 0 || guardIdx > regIdx) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 的 installIME 仍有无条件 TISRegisterInputSource（必须先用 tisSourceRegistered 判重）", group, macSetup))
 		}
+	}
+
+	// GUI 安装/升级必须与 CLI 做同一套 TIS 收尾，不能只调 TIS API：
+	// 不写 HIToolbox 会让沙盒宿主查 NULL 崩溃（863e600 的根因），且重复
+	// 条目无法合并。findSource 必须精确命中 Pinyin 模式，不能 hasPrefix
+	// 误选父容器。
+	checkContains(fsys, problems, group, macSetup,
+		`func syncTISAfterInstall()`,
+		`["disable", "ime.chaoset.inputmethod.ChaosetIME.Hans"]`,
+		`["enable", sourceID]`,
+		`["enable", modeID]`,
+		`["dedupe"]`,
+		`["select", modeID]`,
+		`["sync"]`)
+	if findBody, ok := swiftFunctionBody(setup, "func findSource() -> TISInputSource?"); !ok {
+		*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 findSource()", group, macSetup))
+	} else if !strings.Contains(stripCppComments(findBody), "== modeID") {
+		*problems = append(*problems, fmt.Sprintf("%s：%s 的 findSource 必须精确匹配 modeID，不能用 hasPrefix 误选父容器", group, macSetup))
 	}
 
 	// CLI 安装器 / reregister：无条件走幂等 register，禁止再用 tis list 预判。
