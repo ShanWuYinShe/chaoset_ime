@@ -18,8 +18,8 @@
 //
 // 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表。
 //
-//	字频表 data/char_freq.csv 由 wordfreq 中文词频按词聚合 + 单字 zipf 校准生成，
-//	数据 CC BY-SA 4.0（见 data/NOTICE.md）；生成方法见 README「内置词库与再生成」。
+//	字频表 data/char_freq.csv 以 wordfreq 单字 token 频率为主、按成词频率降权，
+//	数据 CC BY-SA 4.0（见 data/NOTICE.md）；生成方法见 data/char_freq.md。
 //
 // 输出：确定性排序（词频降序、同频按词、再按音节），同一输入重复运行逐字节一致。
 package main
@@ -1897,7 +1897,7 @@ func writeTSV(path string, entries []entry, o options) error {
 		"#   ∪ data/dict_hot.tsv（现代/热词） ∪ data/dict_extra.tsv（口语补充）；",
 		"#   不在 phrase-pinyin-data 的词用「词内词组拼音 → HanLP 拼音词典 →",
 		"#   大词表字读音统计 → pinyin-data 首读音」补拼音，不整词丢弃。",
-		"# 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表（wordfreq 聚合 + 模型校准）。",
+		"# 单字：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表（单字使用为主、成词降权）。",
 		"#",
 		"# 拼音数据：phrase-pinyin-data large_pinyin.txt（MIT）+ pinyin-data pinyin.txt（MIT）",
 		"#   + 通用规范汉字表（国家标准）+ HanLP 拼音词典（Apache-2.0，仅补缺用）",
@@ -1929,8 +1929,8 @@ func writeTSV(path string, entries []entry, o options) error {
 	header = append(header,
 		"#",
 		"# 单字字频源：本项目自建字频表（方案 A data/char_freq.csv；方案 B",
-		"#   data/char_freq_hanlp.csv；以 Unihan kHanyuPinlu 为锚点、对应词频源回归补齐）；",
-		"#   生成方法、拟合参数与许可见 data/char_freq.md。",
+		"#   data/char_freq_hanlp.csv；按「单字单独使用频率」排序，成词频率降权，",
+		"#   Unihan 仅作无数据兜底）；生成方法、参数与许可见 data/char_freq.md。",
 	)
 	if o.reweight {
 		header = append(header,

@@ -2,8 +2,9 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## v0.7.6（2026-12-09）
+## v0.7.6（2026-12-10）
 
+- **优化(词库/单字候选)：区分「单字单独使用」与「成词」频率**：此前字频表以 Unihan 总字频为锚点，`社/然/工/脑/经/民/党/科/技/政/军/银/司` 这类在「社会/自然/工作/电脑/经济/人民/党/科学/技术/政府/军队/银行/公司」里高频的字会被顶到单字候选前面。新表以 wordfreq（方案 A）或 HanLP（方案 B）的**单字 token 频率**为主信号，按 `boundness = log10(inword) - standalone` 对成词倾向降权（`2.0 * max(0, boundness + 7.0)`），并对 16 个强成词字再减 1.2；Unihan 仅作无单字数据兜底。`she` 由「社」改首「设」，`gong` 由「工」改首「共」，`nao` 由「脑」改首「闹」，`jing` 由「经」降到第 6，`zi` 由「子」改首「自」，`ke` 的「科」退出首页；`一/国/生/大` 及组合/纠错回归用 override 保留。固定口径扫描与改前完全一致（full 100%/79.06%，tail1 91.07%/36.52%，tail2 92.53%/32.18%，initials 31.89%/13.34%，mixed 91.87%/31.80%）；`tamennlaile` 仍首「他们」，`chagn` 首「常」，`hau` 首「化」。生成方法、参数与许可见 `data/char_freq.md`。
 - **修复(合规/打包)：三端发行包补齐数据许可链与 NOTICE**：审查 P1-10 指出此前只有 Windows 便携包带 MIT `LICENSE`，Linux tar/deb 只带 `LICENSE`、Arch 连 LICENSE 都没有，macOS app 只放词库；`data/NOTICE.md` 要求的 CC BY-SA 4.0 署名链在发行物里断开。新增 `data/licenses/CC-BY-SA-4.0.txt`、`UNICODE.txt`、`APACHE-2.0.txt`，并让 Windows 安装目录、Linux tar/install.sh/deb、Arch `/usr/share/licenses/chaoset-ime/`、macOS `ChaosetIME.app/Contents/Resources/` 同时携带 `NOTICE.md` 与三份许可正文；`make check-uiparity`「打包安装」组增加机器断言，防止后续漏拷。
 - **修复(词库/合规)：内置词库移除 Jun Da 单字字频依赖，改用自建字频表**：审查 P1-9 指出 Jun Da 字频仅允许研究/教学、商业分发需书面许可；此前 `data/dict_common.tsv` 的 8,121 个单字词频均由它折算。新增 `data/char_freq.csv`（方案 A：Unicode 18.0.0 `kHanyuPinlu` 2,831 字锚点 + wordfreq 聚合/单字 zipf 回归补齐 5,290 字）与 `data/char_freq_hanlp.csv`（方案 B：同锚点 + HanLP 词频回归，保持 Apache-2.0/Unicode 许可），生成脚本 `scripts/gen_char_freq.py`；`chaoset-dictgen -reweight` 以字频表为唯一单字来源，保留基线多字词与单字读音占比，字表缺字直接报错。质量扫描 full 100%/79.06%、tail1 91.07%/36.52%、tail2 92.53%/32.18%、initials 31.89%/13.34%、mixed 91.87%/31.80% 与改前一致；单字排序抽查国>过、生>省、毫>薅。`data/NOTICE.md`/`docs/dict.md`/README 同步移除 Jun Da 风险说明与打包前待办。
 - **修复(macOS)：候选窗/联想面板的 AppKit 回调不再向 IMK 要 client**：点击选词、翻页、右键删除这些回调不是 IMK 回调，原实现 `self.client()` 会向 IMK 重新取客户端；会话结束后可能拿到悬空对象并 `EXC_BAD_ACCESS`，最坏导致输入法进程崩溃、当前组词丢失。现在展示面板时记录 `lastClient`，回调只读它，取不到就安全返回；`checkuiparity`「候选窗无特权（失焦即收）」组加静态断言防回退。

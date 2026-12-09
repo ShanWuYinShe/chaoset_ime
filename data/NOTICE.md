@@ -19,9 +19,9 @@
 | HSK 3.0 词表 <https://github.com/elkmovie/hsk30> | 常用词门槛 | MIT | Pleco Inc. |
 | 《现代汉语常用词表》 | 常用词门槛 | 正式发布前需确认授权来源 | 本仓库不内置原始数据文件 |
 | HanLP <https://github.com/hankcs/HanLP> | 方案 B 词频 / 高频词校验 / 补拼音 | Apache-2.0 | 产品说明保留 HanLP 链接与协议 |
-| Unihan `kHanyuPinlu`（Unicode 18.0.0）<https://www.unicode.org/reports/tr38/> | 单字频率锚点 | Unicode License | © 2026 Unicode®, Inc.；见 <https://www.unicode.org/license.txt> |
-| 本项目自建字频表 `data/char_freq.csv` | 方案 A 单字词频 | **CC BY-SA 4.0**（wordfreq 衍生）+ Unicode License | 生成方法、回归参数与再生成命令见 `data/char_freq.md` |
-| 本项目自建字频表 `data/char_freq_hanlp.csv` | 方案 B 单字词频 | Apache-2.0（HanLP 衍生）+ Unicode License | 生成方法、回归参数与再生成命令见 `data/char_freq.md` |
+| Unihan `kHanyuPinlu`（Unicode 18.0.0）<https://www.unicode.org/reports/tr38/> | 无单字词频数据时的兜底 | Unicode License | © 2026 Unicode®, Inc.；见 <https://www.unicode.org/license.txt> |
+| 本项目自建字频表 `data/char_freq.csv` | 方案 A 单字单独使用频率（成词降权） | **CC BY-SA 4.0**（wordfreq 衍生）+ Unicode License | 生成方法、成词降权参数与再生成命令见 `data/char_freq.md` |
+| 本项目自建字频表 `data/char_freq_hanlp.csv` | 方案 B 单字单独使用频率（成词降权） | Apache-2.0（HanLP 衍生）+ Unicode License | 生成方法、成词降权参数与再生成命令见 `data/char_freq.md` |
 
 ## 方案 B（`-freq hanlp`）
 
