@@ -3115,7 +3115,7 @@ mod tests {
         let mut sess = Session::new(common_dict(), None);
         let comp = sess.input("nihao", false).unwrap();
         let texts: Vec<&str> = comp.candidates.iter().map(|c| c.text.as_str()).collect();
-        assert_eq!(texts, vec!["你好", "拟好", "你", "尼", "呢", "泥"]);
+        assert_eq!(texts, vec!["你好", "拟好", "你", "尼", "呢", "拟"]);
 
         // 单段输入全是单字，无交织
         let mut sess = Session::new(common_dict(), None);
@@ -4452,7 +4452,7 @@ mod tests {
         let dict = common_dict();
         let mut sess = Session::new(Arc::clone(&dict), None);
         let comp = sess.input("womenyiqichifanba", false).unwrap();
-        assert_eq!(comp.candidates[0].text, "我们一起吃饭把", "{:?}", comp.candidates);
+        assert_eq!(comp.candidates[0].text, "我们一起吃饭吧", "{:?}", comp.candidates);
         assert!(
             !comp.candidates.iter().take(2).any(|c| c.text.contains("启齿") || c.text.contains("反霸")),
             "自然分段必须压住单字堆: {:?}",

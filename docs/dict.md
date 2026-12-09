@@ -72,9 +72,9 @@
   详见 `data/NOTICE.md`。修改词库再分发时须继续以 CC BY-SA 4.0 提供数据部分。
 - 单字字频源为**本项目自建字频表**：方案 A 用 `data/char_freq.csv`（wordfreq
   衍生，CC BY-SA 4.0；Unicode License），方案 B 用 `data/char_freq_hanlp.csv`
-  （HanLP 衍生，Apache-2.0；Unicode License）。以 Unihan `kHanyuPinlu` 为锚点，
-  缺失字用对应词频源回归补齐；生成方法与许可见 `data/char_freq.md`。不再使用
-  Jun Da 字频。
+  （HanLP 衍生，Apache-2.0；Unicode License）。表以「单字单独使用频率」为主，
+  按成词频率降权；Unihan 只作无数据兜底。生成方法与许可见 `data/char_freq.md`。
+  不再使用 Jun Da 字频。
 - phrase-pinyin-data 的 large_pinyin 由汉典 zdic + CC-CEDICT（CC BY-SA 4.0）等
   来源合并，再分发需保留来源说明。
 

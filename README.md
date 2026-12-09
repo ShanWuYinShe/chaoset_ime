@@ -595,8 +595,9 @@ TSV，每行三列（`#` 开头为注释）：
 - 三端发行包随包携带 `NOTICE.md` 与 `data/licenses/` 下的 CC BY-SA 4.0 / Unicode /
   Apache-2.0 许可正文；打包脚本由 `make check-uiparity` 的「打包安装」组校验。
 - 单字字频已改为**本项目自建字频表**（`data/char_freq.csv` / `char_freq_hanlp.csv`）：
-  以 Unihan `kHanyuPinlu`（Unicode License）为客观锚点，缺失字用 wordfreq（方案 A）
-  或 HanLP（方案 B）词频回归补齐；生成方法、许可与再生成命令见 `data/char_freq.md`。
+  用 wordfreq（方案 A）或 HanLP（方案 B）的**单字单独使用频率**作主信号，按成词
+  频率降权，避免「社会/工作/电脑」里的字被当成单字首选；Unihan（Unicode License）
+  仅作无数据兜底。生成方法、许可与再生成命令见 `data/char_freq.md`。
   不再依赖 Jun Da 字频。
 - phrase-pinyin-data 的 large_pinyin 由汉典 zdic + CC-CEDICT（CC BY-SA 4.0）等
   来源合并，再分发需保留来源说明。
