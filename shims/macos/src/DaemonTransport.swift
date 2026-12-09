@@ -213,28 +213,18 @@ final class DaemonTransport {
         return true
     }
 
-    // 懒启动 daemon：macOS 壳此前只依赖 LaunchAgent（ime.chaoset.daemon），
-    // plist 缺失、被 launchctl bootout 或没被 launchd 加载时，输入法会永久
-    // 降级成英文透传。Windows TSF 壳（win32.cpp 的 ensureDaemonStarted）与
-    // Linux 引擎（daemon.cpp 的 Daemon::spawnDaemon）都会在发现 daemon 不可达
-    // 时自行拉起；这里补上同一语义，做到三端行为对齐。
-    //
-    // 参数与 install.sh 写入 LaunchAgent 的 ProgramArguments 完全一致（同一份
-    // 词库/用户词典/日志/套接字），不额外加旗标，保证两种启动方式读写同一份
-    // 状态。启动后立即返回、绝不 waitUntilExit：输入法主线程不能为等 daemon
-    // 加载词库而阻塞，本次按键继续英文透传，下次按键由 connectIfNeeded 重连；
-    // daemon 之后若崩溃，也会由下一次按键的懒启动重新拉起。
-    //
-    // 与 LaunchAgent 共存时可能多起一个 daemon：若 launchd 已拉起实例，我们
-    // 拉起的第二个实例会因 <socket>.lock 的 flock 单实例检测失败而立刻退出
-    // （cmd/chaosetd/singleton_unix.go）。不会出现两个常驻 daemon，属正常且
-    // 无害，不要当 bug 修。
+    // 懒启动 daemon：优先交给 LaunchAgent。直接 fork 的实例会先拿到
+    // `<socket>.lock`，launchd 的 KeepAlive 实例抢锁失败后每 ~10s 重试一次，
+    // 形成永久重启循环（现网实测 runs>35000、日志>8MB）。job 已加载时只用
+    // `launchctl kickstart` 让 launchd 成为唯一 owner；只有 LaunchAgent 不存在
+    // （开发态/绿色包）才回退直接启动。启动后立即返回，不等待 daemon 就绪。
     private func spawnDaemonIfNeeded() {
         let now = Date().timeIntervalSince1970
         guard now - lastSpawnAt >= spawnCooldown else { return }
         // 先记账再启动：即使 run() 抛错（chaosetd 缺失/无执行权限）也照样节流，
         // 避免 daemon 没部署时每个按键都尝试 fork 一次。
         lastSpawnAt = now
+        if kickstartLaunchAgentIfLoaded() { return }
         guard let resourcePath = Bundle.main.resourcePath else {
             logFailure("懒启动 daemon 失败：Bundle.main.resourcePath 不可用")
             return
@@ -258,10 +248,50 @@ final class DaemonTransport {
             try process.run()
             // OSLog 的 \(值, privacy: .public) 是 autoclosure，闭包内引用实例属性
             // 必须显式写 self.，否则 swiftc 报「requires explicit use of 'self'」。
-            logger.info("chaosetd 懒启动已发起 path=\(daemon, privacy: .public) socket=\(self.socketPath, privacy: .public)")
+            logger.info("chaosetd 懒启动已发起（无 LaunchAgent，直接 spawn）path=\(daemon, privacy: .public) socket=\(self.socketPath, privacy: .public)")
         } catch {
             logFailure("懒启动 daemon 失败 path=\(daemon) error=\(error.localizedDescription)")
         }
+    }
+
+    /// 若 LaunchAgent 已加载，用 `launchctl kickstart` 让 launchd 拉起 daemon。
+    ///
+    /// 返回 true 表示「已交给 launchd」，调用方不能再直接 spawn；返回 false
+    /// 表示 job 不存在（开发态/绿色包），调用方走直接启动回退。
+    private func kickstartLaunchAgentIfLoaded() -> Bool {
+        let domain = "gui/\(getuid())"
+        let label = "ime.chaoset.daemon"
+        let probe = Process()
+        probe.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        probe.arguments = ["print", "\(domain)/\(label)"]
+        probe.standardOutput = FileHandle.nullDevice
+        probe.standardError = FileHandle.nullDevice
+        do {
+            try probe.run()
+            probe.waitUntilExit()
+        } catch {
+            return false
+        }
+        guard probe.terminationStatus == 0 else { return false }
+        let kick = Process()
+        kick.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        // 不用 -k：daemon 可能只是暂时连不上，-k 会额外杀掉仍在写学习数据的实例。
+        kick.arguments = ["kickstart", "\(domain)/\(label)"]
+        kick.standardOutput = FileHandle.nullDevice
+        kick.standardError = FileHandle.nullDevice
+        do {
+            try kick.run()
+            kick.waitUntilExit()
+        } catch {
+            logFailure("launchctl kickstart 失败: \(error.localizedDescription)")
+            return true
+        }
+        if kick.terminationStatus == 0 {
+            logger.info("已通过 launchd kickstart 拉起 chaosetd")
+        } else {
+            logFailure("launchctl kickstart 退出码 \(kick.terminationStatus)，等待下次重试")
+        }
+        return true
     }
 
     private func writeAll(_ bytes: [UInt8]) -> Bool {

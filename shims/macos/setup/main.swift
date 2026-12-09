@@ -250,7 +250,10 @@ func installDaemonLaunchAgent(support: String) -> String {
     <string>-log</string><string>\(log)</string>
   </array>
   <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key><false/>
+  </dict>
   <key>ProcessType</key><string>Interactive</string>
 </dict>
 </plist>
@@ -262,6 +265,13 @@ func installDaemonLaunchAgent(support: String) -> String {
         try plist.write(toFile: path, atomically: true, encoding: .utf8)
         let lint = runTool("/usr/bin/plutil", ["-lint", path])
         if lint.status != 0 { return "[注意] LaunchAgent 校验失败：\(lint.output)\n" }
+        // 与 install.sh 同一不变量：重复实例以 0 退出时 launchd 不得再拉起，
+        // 否则会与壳懒启动抢锁形成 10s 重启循环。
+        let keepAlive = runTool("/usr/bin/plutil", ["-extract", "KeepAlive.SuccessfulExit", "raw", "-o", "-", path])
+        if keepAlive.status != 0 ||
+            keepAlive.output.trimmingCharacters(in: .whitespacesAndNewlines) != "false" {
+            return "[注意] LaunchAgent KeepAlive.SuccessfulExit 校验失败：\(keepAlive.output)\n"
+        }
         return ""
     } catch {
         return "[注意] 写入 LaunchAgent 失败：\(error)\n"

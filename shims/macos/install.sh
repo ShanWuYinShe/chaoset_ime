@@ -234,9 +234,10 @@ if [ -x "$DAEMON" ]; then
       echo "⚠ 找不到随包 chaoset-import，无法安全合并旧词库；保留现用词库" >&2
     fi
   fi
-  # 安装（或修正）daemon 的 LaunchAgent：KeepAlive 保证 daemon 被 kill /
-  # 崩溃 / 重启电脑后自动拉起；ProcessType=Interactive 保证系统高负载时
-  # daemon 不被后台 QoS 节流。
+  # 安装（或修正）daemon 的 LaunchAgent：RunAtLoad 负责登录启动；
+  # KeepAlive 只在异常退出（非 0）后拉起——正常退出（包括与壳懒启动抢锁
+  # 失败）不再重启，避免 launchd 每 10s 重试一次形成永久重启循环。
+  # ProcessType=Interactive 保证系统高负载时 daemon 不被后台 QoS 节流。
   #
   # 2026-11-02 实测（M1，8 核 yes 满载）：LaunchAgent 不写 ProcessType 时
   # 默认按 Background 调度，按键 IPC 往返 p99 从空闲 ~7ms 恶化到 452ms、
@@ -269,7 +270,10 @@ if [ -x "$DAEMON" ]; then
 		<string>$SUPPORT/chaosetd.log</string>
 	</array>
 	<key>RunAtLoad</key><true/>
-	<key>KeepAlive</key><true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key><false/>
+	</dict>
 	<key>ProcessType</key><string>Interactive</string>
 </dict>
 </plist>
@@ -279,6 +283,12 @@ PLIST
   # 按键 IPC p99 452ms，补上后 17ms）；缺失直接报错，防止回归。
   grep -q '<key>ProcessType</key><string>Interactive</string>' "$DAEMON_LA" || {
     echo "✗ LaunchAgent 缺少 ProcessType=Interactive（高负载下 daemon 会被节流）" >&2
+    exit 1
+  }
+  # KeepAlive 必须是 SuccessfulExit=false：重复实例以 0 退出时不能再拉起，
+  # 否则会在「壳懒启动已持锁」时每 10s 重启一次（现网实测 runs>35000）。
+  [ "$(plutil -extract KeepAlive.SuccessfulExit raw -o - "$DAEMON_LA" 2>/dev/null)" = "false" ] || {
+    echo "✗ LaunchAgent KeepAlive 必须是 SuccessfulExit=false" >&2
     exit 1
   }
 
@@ -291,7 +301,7 @@ PLIST
   # 套接字消失」。表现正是本脚本自检报的「daemon 已部署但 IPC 未就绪」。
   #
   # 现在：bootout 后等它真正从域里消失，bootstrap 失败要报错，且不再额外
-  # kickstart——bootstrap 本身就会按 RunAtLoad 启动，KeepAlive 负责后续。
+  # kickstart——bootstrap 本身就会按 RunAtLoad 启动；KeepAlive 只在异常退出后拉起。
   LA_LABEL="ime.chaoset.daemon"
   LA_DOMAIN="gui/$(id -u)"
   launchctl bootout "$LA_DOMAIN/$LA_LABEL" 2>/dev/null || true
