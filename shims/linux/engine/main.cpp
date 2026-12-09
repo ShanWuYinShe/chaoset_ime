@@ -123,7 +123,7 @@ IbusEngineState::IbusEngineState(EngineOptions options, IBusEngine* engine)
           assocFlagSet_(gOptions.associateFlagSet),
           dpScheme_(knownDpScheme(gOptions.shuangpin) ? gOptions.shuangpin : std::string()) {
         wake_->state.store(this);
-        gEngineState = this;
+        registerEngineForReload(this);
         UserConfig cfg;
         if (readUserConfig(configPath_, &cfg)) {
             if (!assocFlagSet_) assocOn_ = cfg.associate;
@@ -131,7 +131,7 @@ IbusEngineState::IbusEngineState(EngineOptions options, IBusEngine* engine)
     }
 
 IbusEngineState::~IbusEngineState() {
-        if (gEngineState == this) gEngineState = nullptr;
+        unregisterEngineForReload(this);
         stopLostTimer();
         if (toastId_ != 0) {
             g_source_remove(toastId_);
