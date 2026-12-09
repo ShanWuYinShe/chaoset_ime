@@ -278,20 +278,24 @@ final class ChaosetController: IMKInputController {
         // （2026-11-30 体验审查；Windows 一直显示）。
         let items = slice.map { CandidatePanelView.Item(text: $0.text, fromUser: $0.fromUser) }
         let screen = Self.screenForCursor(client) ?? NSScreen.main
+        // 面板回调是 AppKit 回调，不是 IMK 回调：会话结束后向 IMK 要 client
+        // 可能拿到悬空对象并 EXC_BAD_ACCESS（KeyRouter 的 lastClient 注释是
+        // 同一约束）。这里用展示时传入的 client 刷新 lastClient，回调只读它。
+        if let client { lastClient = client }
         CandidatePanelController.onSelect = { [weak self] index in
             // index 是**当前页切片**内的序号（视图按页渲染），查全局列表
             // 会错选其它页的同位词
-            guard let self, index < slice.count, let client = self.client() else { return }
+            guard let self, index < slice.count, let client = self.lastClient else { return }
             // 异步管线：联想选词只入队，结果回来时上屏并继续联想。
             self.submitAssociateSelect(slice[index])
             self.refresh(client)
         }
         // 折叠区点击翻页（与翻页键同一逻辑）
         CandidatePanelController.onPageDown = { [weak self] in
-            self?.associateFlip(next: true, client: self?.client())
+            self?.associateFlip(next: true, client: self?.lastClient)
         }
         CandidatePanelController.onPageUp = { [weak self] in
-            self?.associateFlip(next: false, client: self?.client())
+            self?.associateFlip(next: false, client: self?.lastClient)
         }
         CandidatePanelController.onSettings = { [weak self] in
             self?.showSettingsMenu()
@@ -300,7 +304,7 @@ final class ChaosetController: IMKInputController {
         // （只改学习数据，不上屏、不动文档、不结束联想；见 deleteAssociateCandidate）。
         CandidatePanelController.onDelete = { [weak self] index in
             guard let self, index < slice.count else { return }
-            self.deleteAssociateCandidate(slice[index], client: self.client())
+            self.deleteAssociateCandidate(slice[index], client: self.lastClient)
         }
         return CandidatePanelController.show(
             candidates: items,
@@ -431,22 +435,25 @@ final class ChaosetController: IMKInputController {
         }
         let items = cur.candidates.map { CandidatePanelView.Item(text: $0.text, fromUser: $0.fromUser) }
         let screen = Self.screenForCursor(client) ?? NSScreen.main
+        // 面板回调是 AppKit 回调，不是 IMK 回调：只读 lastClient，绝不再向
+        // IMK 要 client（会话结束后会 EXC_BAD_ACCESS）。
+        if let client { lastClient = client }
         // 点击候选 → 选词上屏。weak self：IMK 每个输入上下文建/销 Controller，
         // 不得让静态面板的闭包延长已结束会话的实例生命周期。
         CandidatePanelController.onSelect = { [weak self] index in
-            guard let self, let client = self.client() else { return }
+            guard let self, let client = self.lastClient else { return }
             self.commit(index: index, client: client)
         }
         // 点击折叠区 → 翻下一页（与 = / ] 键等效；daemon 对边界页钳制）
         CandidatePanelController.onPageDown = { [weak self] in
-            guard let self, let client = self.client() else { return }
+            guard let self, let client = self.lastClient else { return }
             // 异步管线：翻页只入队（daemon 对边界页钳制），失败保持当前页不动。
             self.submitPage(next: true)
             self.refresh(client)
         }
         // 末页折叠区箭头变 ⌃：点击翻上一页（与 - / [ 键等效）
         CandidatePanelController.onPageUp = { [weak self] in
-            guard let self, let client = self.client() else { return }
+            guard let self, let client = self.lastClient else { return }
             self.submitPage(next: false)
             self.refresh(client)
         }
@@ -457,7 +464,7 @@ final class ChaosetController: IMKInputController {
         // 右键「删除该词」：按候选「词 + 音节」删学习记录后重新组词
         // （只改学习数据，不上屏、不动文档、不结束组词；见 deleteCandidate）。
         CandidatePanelController.onDelete = { [weak self] index in
-            guard let self, let client = self.client() else { return }
+            guard let self, let client = self.lastClient else { return }
             self.deleteCandidate(index: index, client: client)
         }
         return CandidatePanelController.show(
