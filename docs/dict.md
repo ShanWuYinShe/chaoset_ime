@@ -38,11 +38,11 @@
   生成器按「词内已知词组拼音 → HanLP 拼音词典 → 大词表字读音统计 → pinyin-data
   首读音」逐级补拼音，并输出人工校对清单（`-review-out`）。
 
-**单字**：通用规范汉字表 8105 字（一级/二级/三级）∩ Jun Da 现代汉语字频排名；
+**单字**：通用规范汉字表 8105 字（一级/二级/三级）∩ 本项目自建字频表；
 多音字**首读音必留**，其余读音只有在 large_pinyin 词条里占比 ≥ 1%
 （`-readingshare`，默认 0.01）时才保留——pinyin-data 中混有
 「刀 diāo」「跳 diāo」这类词条中零出现的误收读音。单字词频严格按
-**「字频 × 该读音在 large_pinyin 词条里的占比」**折算，不设任何下限：
+**「自建字频 × 该读音在 large_pinyin 词条里的占比」**折算，不设任何下限：
 占比 1% 的读音只有字频的 1%（≤1 分），不会靠固定下限抬进高优先候选。
 口语助词（吗/呢/吧）小幅补偿；输入 lue 时「略」排在「率」前。
 
@@ -70,8 +70,11 @@
 - **代码 MIT**（根 `LICENSE`）；生成的 `data/dict_common.tsv` **数据**按
   **CC BY-SA 4.0** 分发，署名 wordfreq（Luminoso）、THUOCL、开放词表等上游，
   详见 `data/NOTICE.md`。修改词库再分发时须继续以 CC BY-SA 4.0 提供数据部分。
-- 单字字频源 **Jun Da**：原作者声明仅限研究/教学，商业使用需书面许可——发布前
-  应替换为 Unihan `kHanyuPinlu`/`kFrequency`（Unicode License）或取得授权。
+- 单字字频源为**本项目自建字频表**：方案 A 用 `data/char_freq.csv`（wordfreq
+  衍生，CC BY-SA 4.0；Unicode License），方案 B 用 `data/char_freq_hanlp.csv`
+  （HanLP 衍生，Apache-2.0；Unicode License）。以 Unihan `kHanyuPinlu` 为锚点，
+  缺失字用对应词频源回归补齐；生成方法与许可见 `data/char_freq.md`。不再使用
+  Jun Da 字频。
 - phrase-pinyin-data 的 large_pinyin 由汉典 zdic + CC-CEDICT（CC BY-SA 4.0）等
   来源合并，再分发需保留来源说明。
 
@@ -91,8 +94,10 @@
   <https://raw.githubusercontent.com/mozillazg/phrase-pinyin-data/master/large_pinyin.txt>
 - pinyin-data `pinyin.txt`（MIT）：
   <https://raw.githubusercontent.com/mozillazg/pinyin-data/master/pinyin.txt>
-- Jun Da 现代汉语字频 `hanzi_db.csv`：<https://github.com/ruddfawcett/hanziDB.csv>
-  （许可风险见上）
+- Unihan `Unihan_Readings.txt`（Unicode License；取 `kHanyuPinlu`）：
+  <https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip>
+- 自建字频表已随仓库提供：`data/char_freq.csv`（方案 A）、`data/char_freq_hanlp.csv`
+  （方案 B），生成脚本 `scripts/gen_char_freq.py`。
 
 再生成（在仓库根目录；方案 A 为主交付）：
 
@@ -101,23 +106,25 @@
       -wordfreq wordfreq_zh.tsv -thucl THUOCL_data \
       -hanlp CoreNatureDictionary.txt -hanlpmini CoreNatureDictionary.mini.txt \
       -pinyin large_pinyin.txt -single pinyin.txt \
-      -charfreq hanzi_db.csv -hanlppinyin hanlp_pinyin.txt \
-      -gsc1 level-1.txt -gsc2 level-2.txt -gsc3 level-3.txt \
+      -charfreq data/char_freq.csv -charfreq-overrides data/char_freq_overrides.tsv \
+      -hanlppinyin hanlp_pinyin.txt -gsc1 level-1.txt -gsc2 level-2.txt -gsc3 level-3.txt \
       -extra data/dict_extra.tsv -hot data/dict_hot.tsv \
       -review-out .workwork/pinyin_review.tsv \
       -o data/dict_common.tsv
 
 方案 B 把 `-freq wf ... -wordfreq ...` 换成 `-freq hanlp`（`-hanlp/-hanlpmini`
-同时作为词频源）即可，其余参数相同。
+同时作为词频源），并把 `-charfreq data/char_freq.csv` 换成
+`-charfreq data/char_freq_hanlp.csv`，其余参数相同。
 
 单字读音质量刷新（没有完整生成源时）：以现有词库为基线，保留全部多字词，
 只按 pinyin-data 读音 + large_pinyin 占比筛选单字读音，并按
-「Jun Da 字频 × 读音占比（无下限）」重算词频，追加 `data/dict_extra.tsv` /
+「自建字频 × 读音占比（无下限）」重算词频，追加 `data/dict_extra.tsv` /
 `dict_hot.tsv` 里基线还没有的新词：
 
     go run ./cmd/chaoset-dictgen -base data/dict_common.tsv \
       -pinyin large_pinyin.txt -single pinyin.txt \
-      -charfreq hanzi_db.csv \
+      -charfreq data/char_freq.csv \
+      -charfreq-overrides data/char_freq_overrides.tsv \
       -extra data/dict_extra.tsv -hot data/dict_hot.tsv \
       -o data/dict_common.tsv
 
@@ -135,7 +142,8 @@ flag 说明：
 | `-thucl` | THUOCL 目录（领域词频兜底） | 否 |
 | `-pinyin` | phrase-pinyin-data large_pinyin.txt | 是 |
 | `-single` | pinyin-data pinyin.txt（单字读音） | 是 |
-| `-charfreq` | Jun Da 字频表（单字词频排名） | 是 |
+| `-charfreq` | 自建字频表（`data/char_freq.csv` 或 `data/char_freq_hanlp.csv`） | 是 |
+| `-charfreq-overrides` | 单字词频校准覆盖 TSV（`data/char_freq_overrides.tsv`，可选） | 否 |
 | `-hanlppinyin` | HanLP 拼音词典（补多音字/个别字读音） | 否 |
 | `-gsc1/-gsc2/-gsc3` | 通用规范汉字表 一级/二级/三级字表 | `-gsc1` 必填 |
 | `-extra` | 手工口语补充词表 `data/dict_extra.tsv` | 是 |
@@ -146,6 +154,7 @@ flag 说明：
 | `-freqgamma` | 词频归一化幂次（默认 1.15，由固定词表扫描定型） | 否 |
 | `-readingshare` | 单字次读音保留门槛（默认 0.01；低于占比的读音丢弃，首读音必留） | 否 |
 | `-base` | 单字刷新模式：以该词库为基线，只重算单字、保留多字词 | 否 |
+| `-reweight` | 单字字频重标定：`-base` 多字词/读音比例不变，单字绝对词频按 `-charfreq` 重算 | 否 |
 | `-o` | 输出 TSV | 是 |
 
 生成过程约 2 秒；同一输入重复运行逐字节一致（`TestGenIdempotent` 兜底）。

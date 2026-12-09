@@ -19,15 +19,19 @@
 | HSK 3.0 词表 <https://github.com/elkmovie/hsk30> | 常用词门槛 | MIT | Pleco Inc. |
 | 《现代汉语常用词表》 | 常用词门槛 | 正式发布前需确认授权来源 | 本仓库不内置原始数据文件 |
 | HanLP <https://github.com/hankcs/HanLP> | 方案 B 词频 / 高频词校验 / 补拼音 | Apache-2.0 | 产品说明保留 HanLP 链接与协议 |
-| Jun Da 现代汉语字频 <https://github.com/ruddfawcett/hanziDB.csv> | 单字词频排名 | **原作者声明仅限研究/教学；商业使用需书面许可** | 已知风险：发布前应替换为 Unihan kHanyuPinlu/kFrequency 或取得授权 |
+| Unihan `kHanyuPinlu`（Unicode 18.0.0）<https://www.unicode.org/reports/tr38/> | 单字频率锚点 | Unicode License | © 2026 Unicode®, Inc.；见 <https://www.unicode.org/license.txt> |
+| 本项目自建字频表 `data/char_freq.csv` | 方案 A 单字词频 | **CC BY-SA 4.0**（wordfreq 衍生）+ Unicode License | 生成方法、回归参数与再生成命令见 `data/char_freq.md` |
+| 本项目自建字频表 `data/char_freq_hanlp.csv` | 方案 B 单字词频 | Apache-2.0（HanLP 衍生）+ Unicode License | 生成方法、回归参数与再生成命令见 `data/char_freq.md` |
 
 ## 方案 B（`-freq hanlp`）
 
-词库数据来源为 HanLP CoreNatureDictionary（Apache-2.0）+ THUOCL（MIT），
-不包含 wordfreq 数据；Jun Da 单字字频风险与方案 A 相同。
+词库数据来源为 HanLP CoreNatureDictionary（Apache-2.0）+ THUOCL（MIT）+ Unihan
+（Unicode License）+ 自建字频表 `data/char_freq_hanlp.csv`；不包含 wordfreq 数据，
+也不包含 Jun Da 字频。
 
 ## 说明
 
 - 上游原始数据文件不随仓库分发，生成时按 README「内置词库与再生成」自行下载；
+- 自建字频表的来源、拟合参数、许可与再生成命令见 `data/char_freq.md`；
 - 词库文件头注释同步记录了来源、许可与再生成命令，以生成产物为准。
 

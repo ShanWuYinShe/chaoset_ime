@@ -248,10 +248,45 @@ func TestGenHanLPMode(t *testing.T) {
 func TestGenWFHeaderLicense(t *testing.T) {
 	o := newTestOptions(t)
 	d := parseDict(t, runGen(t, o))
-	for _, want := range []string{"wordfreq", "CC BY-SA 4.0", "代码仍为 MIT", "Jun Da"} {
+	for _, want := range []string{"wordfreq", "CC BY-SA 4.0", "代码仍为 MIT", "char_freq.csv", "自建字频"} {
 		if !strings.Contains(d.body, want) {
 			t.Errorf("方案 A 文件头应包含 %q", want)
 		}
+	}
+}
+
+func TestReweightSinglesKeepsReadingsAndRejectsMissing(t *testing.T) {
+	base := "行\txing\t40\n行\thang\t20\n你\tni\t50\n你好\tni hao\t70\n"
+	charfreq := "frequency_rank,character\n1,行\n2,你\n3,好\n"
+	dir := t.TempDir()
+	o := options{
+		reweight:     true,
+		basePath:     writeTemp(t, "base.tsv", base),
+		charfreqPath: writeTemp(t, "charfreq.csv", charfreq),
+		outPath:      filepath.Join(dir, "out.tsv"),
+	}
+	if err := runReweightSingles(o); err != nil {
+		t.Fatalf("runReweightSingles 失败: %v", err)
+	}
+	d := parseDict(t, o.outPath)
+	if got := d.entries["你好"]["ni hao"]; got != 70 {
+		t.Errorf("多字词必须原样保留，实际 %d", got)
+	}
+	if got := d.entries["行"]["xing"]; got != 99 {
+		t.Errorf("行 rank1 应为 99，实际 %d", got)
+	}
+	if got := d.entries["行"]["hang"]; got != 50 {
+		t.Errorf("行次读音应保持 2:1 占比（99→50），实际 %d", got)
+	}
+	if got := d.entries["你"]["ni"]; got != 37 {
+		t.Errorf("你 rank2/3 应为 37，实际 %d", got)
+	}
+	// 字频表缺字必须报错，不能静默保留旧字频。
+	o2 := o
+	o2.outPath = filepath.Join(dir, "out2.tsv")
+	o2.charfreqPath = writeTemp(t, "charfreq-missing.csv", "frequency_rank,character\n1,行\n")
+	if err := runReweightSingles(o2); err == nil || !strings.Contains(err.Error(), "未覆盖") {
+		t.Fatalf("缺字应报错并包含「未覆盖」，实际 %v", err)
 	}
 }
 
