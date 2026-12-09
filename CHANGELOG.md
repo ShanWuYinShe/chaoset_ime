@@ -5,6 +5,7 @@
 ## 未发布
 
 - **修复(macOS)：候选窗/联想面板的 AppKit 回调不再向 IMK 要 client**：点击选词、翻页、右键删除这些回调不是 IMK 回调，原实现 `self.client()` 会向 IMK 重新取客户端；会话结束后可能拿到悬空对象并 `EXC_BAD_ACCESS`，最坏导致输入法进程崩溃、当前组词丢失。现在展示面板时记录 `lastClient`，回调只读它，取不到就安全返回；`checkuiparity`「候选窗无特权（失焦即收）」组加静态断言防回退。
+- **修复(Linux)：SIGHUP 配置热重载覆盖全部存活 engine 实例**：ibus 每个 InputContext 一个 `IbusEngineState`，原实现用单个 `gEngineState` 指针，构造时互相覆盖、析构时置空，SIGHUP 只重载「最后创建」的实例；多窗口并存时已存在窗口继续用旧双拼/模糊音配置。改为进程级存活实例注册表（主循环线程独占），SIGHUP 遍历调用 `reloadConfig`；Linux E2E 新增「两个实例都重载/都恢复」断言。
 - **修复(macOS)：GUI 安装器补齐 TIS 收尾，与 CLI 安装器等价**：Setup.app 此前只调 `TISEnableInputSource`/`TISSelectInputSource`，不写 `com.apple.HIToolbox`，沙盒宿主（开始菜单/搜索）查询可能拿到 NULL 崩溃（863e600 根因），且不会合并重复输入源条目。现在安装/升级后与 `install.sh` 同序调用随包 `tis`：只禁用历史 `.Hans` → 父容器 + Pinyin 模式都 `enable` → `dedupe` → `select ...Pinyin` → `sync`；`findSource` 从 `hasPrefix` 改为精确 `== modeID`，避免误选父容器。`checkuiparity`「macOS 输入源登记幂等」组新增机器断言。
 - **修复(Windows)：输入法管道客户端加 SQOS，UI 模式查询超时不再写已释放栈内存**：所有 daemon/UI 命令管道 `CreateFileW` 增加 `SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION`，防止低权限 TSF 宿主冒充输入法进程；`uiQueryMode` 的写/读 OVERLAPPED 在 200ms 超时后先 `CancelIoEx` 并 `GetOverlappedResult(..., TRUE)` 等内核真正完成，再让栈上结构失效（恰在超时瞬间完成仍按正常完成处理），消除宿主崩溃风险。
 - **修复(引擎)：整句学习记录不再从续接/回退层泄漏为部分输入候选**：学完「今天星期一」后输入 `jintianxin`，整句不再顶到首选（此前命中续接层 tier 0，违反「部分输入不得出现整词候选」）；新增 `is_sentence_continuation_entry` 只过滤显式 `segs>=2` 整句与旧数据 >4 音节记录，避免误伤「你好呀」这类正常续接词组。补 `jintianxin`/`jintianxi`、完整输入、纠错位次、普通续接五组双向回归。

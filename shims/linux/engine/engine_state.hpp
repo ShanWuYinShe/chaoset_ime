@@ -187,8 +187,12 @@ private:
     guint lostTimerId_ = 0;
 };
 
-// 当前输入法引擎实例（主循环线程独占，settings_reload.cpp 定义）。
-extern IbusEngineState* gEngineState;
+// 存活引擎实例注册表（主循环线程独占，settings_reload.cpp 定义）。
+// ibus 每个 InputContext 一个实例；SIGHUP 必须遍历全部实例，不能只重载
+// 「最后创建」的那一个，否则多窗口并存时其它窗口继续用旧双拼/模糊音配置。
+void registerEngineForReload(IbusEngineState* state);
+void unregisterEngineForReload(IbusEngineState* state);
+void reloadAllEnginesForConfig(const UserConfig& cfg);
 // 接管 SIGHUP：设置中心改完输入行为配置后让常驻引擎重载（见 settings_reload.cpp）。
 void installSettingsReload();
 

@@ -5,11 +5,39 @@
 // 会被旧配置拉起来（用户改了设置却不生效）。设置中心先发 SIGHUP 再杀 daemon。
 #include <glib-unix.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "engine_state.hpp"
 
 namespace ibus_shell {
 
-IbusEngineState* gEngineState = nullptr;
+// 存活引擎实例（主循环线程独占：构造/析构与 SIGHUP 回调都在 GLib 主循环）。
+// 用 vector 而不是 set：实例数通常个位数，遍历顺序稳定、无额外哈希开销。
+namespace {
+std::vector<IbusEngineState*> gEngineStates;
+}  // namespace
+
+void registerEngineForReload(IbusEngineState* state) {
+    if (state == nullptr) return;
+    if (std::find(gEngineStates.begin(), gEngineStates.end(), state) == gEngineStates.end()) {
+        gEngineStates.push_back(state);
+    }
+}
+
+void unregisterEngineForReload(IbusEngineState* state) {
+    gEngineStates.erase(std::remove(gEngineStates.begin(), gEngineStates.end(), state),
+                        gEngineStates.end());
+}
+
+void reloadAllEnginesForConfig(const UserConfig& cfg) {
+    // 拷贝一份再遍历：reloadConfig 只改自身状态，不增删注册表；拷贝让未来
+    // 若加入重入逻辑（例如重载时关闭实例）也不会迭代被修改的容器。
+    const std::vector<IbusEngineState*> states = gEngineStates;
+    for (IbusEngineState* state : states) {
+        if (state != nullptr) state->reloadConfig(cfg);
+    }
+}
 
 void IbusEngineState::reloadConfig(const UserConfig& cfg) {
     const std::string nextScheme =
@@ -46,7 +74,7 @@ static gboolean onReloadConfig(gpointer) {
     gOptions.shuangpin = cfg.shuangpin;
     gOptions.associate = cfg.associate;
     gOptions.associateFlagSet = false;
-    if (gEngineState != nullptr) gEngineState->reloadConfig(cfg);
+    reloadAllEnginesForConfig(cfg);
     return G_SOURCE_CONTINUE;
 }
 

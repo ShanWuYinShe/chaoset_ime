@@ -475,16 +475,27 @@ press "$P1" 65307 0  # Esc 清空
 printf '{"fuzzy":false,"shuangpin":"zrm","associate":true}\n' > "$WORK/config.json"
 kill -HUP "$ENGINE_PID"
 sleep 0.6
-if grep -q '配置已重载：双拼="zrm"' "$WORK/engine.log"; then
-  echo "PASS: SIGHUP 后常驻引擎重载双拼配置"
+# 每个 InputContext 一个 engine 实例；SIGHUP 必须遍历全部存活实例。
+# 只重载最后创建的一个时这里只会有一条日志（审查 P1-6）。
+RELOAD_COUNT=$(grep -c '配置已重载：双拼="zrm"' "$WORK/engine.log" || true)
+if [ "$RELOAD_COUNT" -ge 2 ]; then
+  echo "PASS: SIGHUP 后 ${RELOAD_COUNT} 个常驻实例都重载了双拼配置（${P1} / ${P2}）"
 else
-  echo "FAIL: SIGHUP 后引擎未重载配置（engine.log：）" >&2
+  echo "FAIL: SIGHUP 只重载了 ${RELOAD_COUNT:-0} 个实例（期望 ≥2：${P1} / ${P2}）" >&2
   tail -20 "$WORK/engine.log" >&2
   exit 1
 fi
 printf '{"fuzzy":false,"shuangpin":"","associate":true}\n' > "$WORK/config.json"
 kill -HUP "$ENGINE_PID"
-sleep 0.3
+sleep 0.6
+RESET_COUNT=$(grep -c '配置已重载：双拼=""' "$WORK/engine.log" || true)
+if [ "$RESET_COUNT" -ge 2 ]; then
+  echo "PASS: SIGHUP 后 ${RESET_COUNT} 个常驻实例都恢复为无双拼（${P1} / ${P2}）"
+else
+  echo "FAIL: SIGHUP 只恢复了 ${RESET_COUNT:-0} 个实例（期望 ≥2）" >&2
+  tail -20 "$WORK/engine.log" >&2
+  exit 1
+fi
 
 # ---- daemon 单实例（引擎首键拉起；不应因多次 auto-spawn 留下两个进程）----
 DAEMON_COUNT=$(pgrep -x chaosetd | wc -l | tr -d ' ')
