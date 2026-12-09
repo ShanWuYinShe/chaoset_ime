@@ -286,6 +286,18 @@ func checkDaemonSingleton(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, groupDaemonSingleton, "crates/chaosetd/src/singleton.rs",
 		"CreateMutexW", `Local\\ChaosetDaemon`)
 	checkContains(fsys, problems, groupDaemonSingleton, linuxE2E, "chaosetd 单实例")
+	// 壳懒启动先持锁时，launchd 的 KeepAlive 必须只在异常退出后拉起：
+	// 重复实例以 0 退出，plist 若还是 KeepAlive=true，launchd 会每 ~10s
+	// 重启一次并刷爆日志（现网实测 runs>35000、chaosetd.log>8MB）。
+	checkContains(fsys, problems, groupDaemonSingleton, macInstall,
+		"<key>SuccessfulExit</key><false/>")
+	checkContains(fsys, problems, groupDaemonSingleton, macSetup,
+		"<key>SuccessfulExit</key><false/>")
+	checkExcludes(fsys, problems, groupDaemonSingleton, macInstall,
+		"<key>KeepAlive</key><true/>")
+	checkExcludes(fsys, problems, groupDaemonSingleton, macSetup,
+		"<key>KeepAlive</key><true/>")
+	checkContains(fsys, problems, groupDaemonSingleton, macTransport, "kickstart")
 }
 
 // checkMacTisRegisterIdempotent 锁住「安装/升级不得重复登记输入源」的 macOS 契约。
