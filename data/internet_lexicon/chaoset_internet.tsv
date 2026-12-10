@@ -1760,6 +1760,7 @@ word	pinyin	weight	type	sources
 确诊式文学	que zhen shi wen xue	600	词组	model
 社畜	she chu	600	词组	categories/3_workplace.tsv
 神经渲染	shen jing xuan ran	600	词组	categories/6_tech_ai.tsv
+神预言	shen yu yan	600	词组	tieba_access
 票根经济	piao gen jing ji	600	词组	model
 秀儿	xiu er	600	词组	categories/1_internet_slang.tsv
 秋天的第一杯	qiu tian de di yi bei	600	词组	model
@@ -1774,6 +1775,7 @@ word	pinyin	weight	type	sources
 网络文学	wang luo wen xue	600	词组	categories/2_social_danmaku.tsv
 网络游戏	wang luo you xi	600	词组	categories/4_gaming_acg.tsv
 耗子尾汁	hao zi wei zhi	600	词组	categories/1_internet_slang.tsv
+聚划算	ju hua suan	600	词组	dataset_access
 腊月二十九	la yue er shi jiu	600	词组	tieba_questions
 自我感动	zi wo gan dong	600	词组	model
 自我接纳	zi wo jie na	600	词组	model
@@ -1802,6 +1804,7 @@ word	pinyin	weight	type	sources
 雨女无瓜	yu nv wu gua	600	词组	categories/1_internet_slang.tsv
 零糖社交	ling tang she jiao	600	词组	categories/9_2026_platform.tsv,xhs2025
 顶帖	ding tie	600	词组	categories/2_social_danmaku.tsv
+预制热搜	yu zhi re sou	600	词组	weibo_access
 预制菜	yu zhi cai	600	词组	categories/5_emotions_personas.tsv
 风止意难平	feng zhi yi nan ping	600	词组	categories/1_internet_slang.tsv
 饭圈	fan quan	600	词组	categories/2_social_danmaku.tsv
@@ -1825,6 +1828,7 @@ word	pinyin	weight	type	sources
 电子闺蜜	dian zi gui mi	550	词组	model
 种草姬	zhong cao ji	550	词组	categories/9_2026_platform.tsv,xhs2025
 羊绒羊毛	yang rong yang mao	550	词组	weibo_questions
+老资历	lao zi li	550	词组	tieba_access
 耐心资本	nai xin zi ben	550	词组	model
 耐造	nai zao	550	词组	model
 获奖感言	huo jiang gan yan	550	词组	weibo_questions
@@ -1857,6 +1861,7 @@ word	pinyin	weight	type	sources
 求指教	qiu zhi jiao	500	词组	tieba_questions
 番茄键盘	fan qie jian pan	500	词组	categories/9_2026_platform.tsv,tieba2026
 真心求教	zhen xin qiu jiao	500	词组	tieba_questions
+眼尾	yan wei	500	词组	xhs_access
 腰旗橄榄球	yao qi gan lan qiu	500	词组	categories/9_2026_platform.tsv,xhs2025
 自黑式	zi hei shi	500	词组	categories/9_2026_platform.tsv,xhs2025
 蔚来	wei lai	500	词组	categories/6_tech_ai.tsv
