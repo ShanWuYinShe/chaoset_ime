@@ -472,6 +472,7 @@
 年假清零	nian jia qing ling	800
 年度汇算	nian du hui suan	800
 年龄焦虑	nian ling jiao lv	800
+幸福者退让	xing fu zhe tui rang	800
 幻灭	huan mie	800
 广智	guang zhi	800
 底层逻辑	di ceng luo ji	800
@@ -887,6 +888,7 @@
 老六	lao liu	800
 老司机	lao si ji	800
 老实人	lao shi ren	800
+老己	lao ji	800
 老铁没毛病	lao tie mei mao bing	800
 考古	kao gu	800
 耶加雪菲	ye jia xue fei	800
@@ -1080,6 +1082,7 @@
 麻了	ma le	800
 黄风怪	huang feng guai	800
 黑粉	hei fen	800
+不吃压力	bu chi ya li	750
 乐子人	le zi ren	750
 已读乱回	yi du luan hui	750
 整活	zheng huo	750
@@ -1230,6 +1233,7 @@
 夺笋	duo sun	700
 奔走相告	ben zou xiang gao	700
 奥利给	ao li gei	700
+奥德赛时期	ao de sai shi qi	700
 奶酪包	nai lao bao	700
 好哒	hao da	700
 好哒好哒	hao da hao da	700
@@ -1285,6 +1289,8 @@
 慌了	huang le	700
 戏瘾大发	xi yin da fa	700
 我太难了	wo tai nan le	700
+我画地为牢	wo hua di wei lao	700
+我画地为牢了	wo hua di wei lao le	700
 我酸了	wo suan le	700
 战术后仰	zhan shu hou yang	700
 房管	fang guan	700
@@ -1404,6 +1410,7 @@
 炸鱼	zha yu	700
 烂梗	lan geng	700
 烤棉花糖	kao mian hua tang	700
+烧心	shao xin	700
 煮红酒	zhu hong jiu	700
 熬夜伤身	ao ye shang shen	700
 爆更	bao geng	700
@@ -1430,6 +1437,7 @@
 电子木鱼	dian zi mu yu	700
 电子榨菜	dian zi zha cai	700
 电子竞技	dian zi jing ji	700
+画地为牢文学	hua di wei lao wen xue	700
 疯批美人	feng pi mei ren	700
 疯狂心动	feng kuang xin dong	700
 疯狂星期四	feng kuang xing qi si	700
@@ -1495,6 +1503,7 @@
 纯爱战士	chun ai zhan shi	700
 纯纯搞子	chun chun gao zi	700
 纯视觉	chun shi jue	700
+纯过日子	chun guo ri zi	700
 线上	xian shang	700
 线下	xian xia	700
 细思恐极	xi si kong ji	700
@@ -1623,11 +1632,17 @@
 鼠鼠	shu shu	700
 鼠鼠我啊	shu shu wo a	700
 中国购物开箱	zhong guo gou wu kai xiang	650
+人机共生	ren ji gong sheng	650
+代入感	dai ru gan	650
 儿童友好型	er tong you hao xing	650
+厉娜体	li na ti	650
 反向消费	fan xiang xiao fei	650
+反精致	fan jing zhi	650
 吃谷	chi gu	650
 吉伊卡哇	ji yi ka wa	650
 吸猫	xi mao	650
+我有魔芋爽	wo you mo yu shuang	650
+抽象力	chou xiang li	650
 拔草	ba cao	650
 提桶跑路	ti tong pao lu	650
 撸猫	lu mao	650
@@ -1639,11 +1654,14 @@
 测评	ce ping	650
 漫剧	man ju	650
 电子宠物	dian zi chong wu	650
+痛文化	tong wen hua	650
 社交降级	she jiao jiang ji	650
 精致露营	jing zhi lu ying	650
 肯门	ken men	650
 自洽	zi qia	650
+谁家好人	shui jia hao ren	650
 豚门	tun men	650
+赛博嘴替	sai bo zui ti	650
 赛博许愿	sai bo xu yuan	650
 轻社交	qing she jiao	650
 配得感	pei de gan	650
@@ -1652,8 +1670,10 @@
 银发经济	yin fa jing ji	650
 首发经济	shou fa jing ji	650
 高敏感	gao min gan	650
+魔芋爽	mo yu shuang	650
 黄油小熊	huang you xiao xiong	650
 丁达尔效应	ding da er xiao ying	600
+万能句式	wan neng ju shi	600
 上大号	shang da hao	600
 不按套路	bu an tao lu	600
 专精特新	zhuan jing te xin	600
@@ -1698,11 +1718,14 @@
 搞子	gao zi	600
 搞钱女孩	gao qian nv hai	600
 数字藏品	shu zi cang pin	600
+文化力	wen hua li	600
 文笔封神	wen bi feng shen	600
+新晋烂梗	xin jin lan geng	600
 无条件服从	wu tiao jian fu cong	600
 智能客服	zhi neng ke fu	600
 智能音箱	zhi neng yin xiang	600
 月更	yue geng	600
+柔软力	rou ruan li	600
 柠檬树	ning meng shu	600
 栓扣	shuan kou	600
 栓扣了	shuan kou le	600
@@ -1715,6 +1738,7 @@
 灵活就业	ling huo jiu ye	600
 炸链	zha lian	600
 炸麦	zha mai	600
+烂梗之王	lan geng zhi wang	600
 爱意随风起	ai yi sui feng qi	600
 猫门	mao men	600
 现充	xian chong	600
@@ -1780,6 +1804,7 @@
 匆匆忙忙	cong cong mang mang	550
 塔门	ta men	550
 女性友好型	nv xing you hao xing	550
+孙吧老哥	sun ba lao ge	550
 宠门	chong men	550
 小巨人	xiao ju ren	550
 数字分身	shu zi fen shen	550
@@ -1792,10 +1817,14 @@
 耐造	nai zao	550
 贵替	gui ti	550
 连滚带爬	lian gun dai pa	550
+造句潮	zao ju chao	550
 人工智能伴侣	ren gong zhi neng ban lv	500
 即时零售	ji shi ling shou	500
 只为这一刻	zhi wei zhe yi ke	500
 应援	ying yuan	500
+情绪错位	qing xu cuo wei	500
+我作茧自缚	wo zuo jian zi fu	500
+我刻舟求剑	wo ke zhou qiu jian	500
 打榜	da bang	500
 拼单	pin dan	500
 攻略	gong lve	500
@@ -1804,10 +1833,12 @@
 无障碍	wu zhang ai	500
 有声书	you sheng shu	500
 歹物级	dai wu ji	500
+番茄键盘	fan qie jian pan	500
 腰旗橄榄球	yao qi gan lan qiu	500
 自黑式	zi hei shi	500
 蔚来	wei lai	500
 车路云	che lu yun	500
 适我化	shi wo hua	500
+钝感干饭	dun gan gan fan	500
 青年友好型	qing nian you hao xing	500
 瞪羚企业	deng ling qi ye	450
