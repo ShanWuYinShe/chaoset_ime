@@ -80,7 +80,7 @@ cd shims/macos && xcrun swiftc -typecheck -target $(uname -m)-apple-macos15.0 \
 真机走查（CI 无 GUI 会话，覆盖不到）：打 `nihao` 不选词 → Cmd+Tab 到别的应用，候选窗必须
 立即消失；回到原应用时下划线拼音已清、已确认段（渐进上屏选过的词）保留；联想候选窗同样消失。
 
-崩溃排查：`~/Library/Logs/DiagnosticReports/key_routing*.ips`（第一行是 JSON 头，第二行起才是
+崩溃排查：`~/Library/Logs/DiagnosticReports/` 下的 `key_routing-*.ips`（第一行是 JSON 头，第二行起才是
 正文，`json.loads` 要跳过首行）；解析故障线程栈定位是否落在 `IMKInputController`。
 
 ## 五、写 checker 断言的坑
