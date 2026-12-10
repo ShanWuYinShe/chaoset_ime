@@ -22,7 +22,7 @@ word	pinyin	weight	type	sources
 区块链	qu kuai lian	1000	词组	categories/6_tech_ai.tsv,model
 复盘	fu pan	1000	词组	categories/3_workplace.tsv
 大佬	da lao	1000	词组	categories/4_gaming_acg.tsv
-夯爆了	hang bao le	1000	词组	official2026
+夯爆了	hang bao le	1000	词组	categories/9_2026_platform.tsv,official2026
 对齐	dui qi	1000	词组	categories/3_workplace.tsv
 开放平台	kai fang ping tai	1000	词组	categories/6_tech_ai.tsv
 手机支付	shou ji zhi fu	1000	词组	categories/6_tech_ai.tsv
@@ -55,7 +55,7 @@ word	pinyin	weight	type	sources
 前方高能	qian fang gao neng	900	词组	categories/1_internet_slang.tsv
 剧本杀	ju ben sha	900	词组	categories/8_lifestyle_consumption.tsv
 动作游戏	dong zuo you xi	900	词组	categories/4_gaming_acg.tsv
-助我破鼎	zhu wo po ding	900	词组	official2025
+助我破鼎	zhu wo po ding	900	词组	categories/9_2026_platform.tsv,official2025
 劳动仲裁	lao dong zhong cai	900	词组	categories/3_workplace.tsv
 单曲循环	dan qu xun huan	900	词组	categories/2_social_danmaku.tsv
 单身狗	dan shen gou	900	词组	categories/5_emotions_personas.tsv
@@ -101,7 +101,7 @@ word	pinyin	weight	type	sources
 搞钱	gao qian	900	词组	categories/3_workplace.tsv
 摆烂	bai lan	900	词组	categories/1_internet_slang.tsv
 播放量	bo fang liang	900	词组	categories/2_social_danmaku.tsv
-敬自己一杯	jing zi ji yi bei	900	词组	official2025
+敬自己一杯	jing zi ji yi bei	900	词组	categories/9_2026_platform.tsv,official2025
 数字经济	shu zi jing ji	900	词组	categories/6_tech_ai.tsv
 文生图	wen sheng tu	900	词组	categories/6_tech_ai.tsv
 文生视频	wen sheng shi pin	900	词组	categories/6_tech_ai.tsv
@@ -161,7 +161,7 @@ word	pinyin	weight	type	sources
 裁员	cai yuan	900	词组	categories/3_workplace.tsv
 视频通话	shi pin tong hua	900	词组	categories/6_tech_ai.tsv
 角色扮演	jue se ban yan	900	词组	categories/4_gaming_acg.tsv
-词元	ci yuan	900	词组	official2026
+词元	ci yuan	900	词组	categories/9_2026_platform.tsv,official2026
 赛道	sai dao	900	词组	categories/3_workplace.tsv
 超神	chao shen	900	词组	categories/4_gaming_acg.tsv
 跳槽	tiao cao	900	词组	categories/3_workplace.tsv
@@ -176,10 +176,10 @@ word	pinyin	weight	type	sources
 颗粒度	ke li du	900	词组	categories/3_workplace.tsv
 骚操作	sao cao zuo	900	词组	categories/1_internet_slang.tsv
 黑神话	hei shen hua	900	词组	categories/4_gaming_acg.tsv
-何意味	he yi wei	850	词组	tieba2025
-如何呢又能怎	ru he ne you neng zen	850	词组	official2025
-浪浪山小妖怪	lang lang shan xiao yao guai	850	词组	official2025
-深度求索	shen du qiu suo	850	词组	official2025
+何意味	he yi wei	850	词组	categories/9_2026_platform.tsv,tieba2025
+如何呢又能怎	ru he ne you neng zen	850	词组	categories/9_2026_platform.tsv,official2025
+浪浪山小妖怪	lang lang shan xiao yao guai	850	词组	categories/9_2026_platform.tsv,official2025
+深度求索	shen du qiu suo	850	词组	categories/9_2026_platform.tsv,official2025
 一周目	yi zhou mu	800	词组	categories/4_gaming_acg.tsv
 一整个	yi zheng ge	800	词组	categories/1_internet_slang.tsv
 一无所有	yi wu suo you	800	词组	categories/5_emotions_personas.tsv
@@ -342,7 +342,7 @@ word	pinyin	weight	type	sources
 同调召唤	tong tiao zhao huan	800	词组	categories/4_gaming_acg.tsv
 同辈压力	tong bei ya li	800	词组	categories/5_emotions_personas.tsv
 向量数据库	xiang liang shu ju ku	800	词组	categories/6_tech_ai.tsv,model
-吗喽	ma lou	800	词组	xhs2025
+吗喽	ma lou	800	词组	categories/9_2026_platform.tsv,xhs2025
 吞吐量	tun tu liang	800	词组	categories/6_tech_ai.tsv
 吧唧	ba ji	800	词组	categories/8_lifestyle_consumption.tsv,xhs2025
 吸血	xi xue	800	词组	categories/4_gaming_acg.tsv
@@ -388,7 +388,7 @@ word	pinyin	weight	type	sources
 城市漫步	cheng shi man bu	800	词组	categories/8_lifestyle_consumption.tsv,model
 基因编辑	ji yin bian ji	800	词组	categories/6_tech_ai.tsv
 基座模型	ji zuo mo xing	800	词组	categories/6_tech_ai.tsv
-基础不基础	ji chu bu ji chu	800	词组	official2025
+基础不基础	ji chu bu ji chu	800	词组	categories/9_2026_platform.tsv,official2025
 塌房	ta fang	800	词组	categories/4_gaming_acg.tsv
 塌房现场	ta fang xian chang	800	词组	categories/2_social_danmaku.tsv
 填坑	tian keng	800	词组	categories/4_gaming_acg.tsv
@@ -411,7 +411,7 @@ word	pinyin	weight	type	sources
 大型社死	da xing she si	800	词组	categories/1_internet_slang.tsv
 大无语	da wu yu	800	词组	categories/1_internet_slang.tsv
 大礼包	da li bao	800	词组	categories/3_workplace.tsv
-大结果	da jie guo	800	词组	official2026
+大结果	da jie guo	800	词组	categories/9_2026_platform.tsv,official2026
 天使轮	tian shi lun	800	词组	categories/3_workplace.tsv
 天命人	tian ming ren	800	词组	categories/4_gaming_acg.tsv
 天幕	tian mu	800	词组	categories/8_lifestyle_consumption.tsv
@@ -473,7 +473,7 @@ word	pinyin	weight	type	sources
 年假清零	nian jia qing ling	800	词组	categories/3_workplace.tsv
 年度汇算	nian du hui suan	800	词组	categories/3_workplace.tsv
 年龄焦虑	nian ling jiao lv	800	词组	categories/5_emotions_personas.tsv
-幸福者退让	xing fu zhe tui rang	800	词组	languageweekly2026
+幸福者退让	xing fu zhe tui rang	800	词组	categories/9_2026_platform.tsv,languageweekly2026
 幻灭	huan mie	800	词组	categories/5_emotions_personas.tsv
 广智	guang zhi	800	词组	categories/4_gaming_acg.tsv
 底层逻辑	di ceng luo ji	800	词组	categories/3_workplace.tsv
@@ -591,7 +591,7 @@ word	pinyin	weight	type	sources
 搞事情	gao shi qing	800	词组	categories/1_internet_slang.tsv
 搞心态	gao xin tai	800	词组	categories/1_internet_slang.tsv
 搞钱要紧	gao qian yao jin	800	词组	categories/1_internet_slang.tsv
-搭子	da zi	800	词组	xhs2025
+搭子	da zi	800	词组	categories/9_2026_platform.tsv,xhs2025
 摩卡	mo ka	800	词组	categories/8_lifestyle_consumption.tsv
 播放过亿	bo fang guo yi	800	词组	categories/2_social_danmaku.tsv
 操作系统	cao zuo xi tong	800	词组	categories/6_tech_ai.tsv
@@ -639,11 +639,11 @@ word	pinyin	weight	type	sources
 机械臂	ji xie bi	800	词组	categories/6_tech_ai.tsv
 机械键盘	ji xie jian pan	800	词组	categories/6_tech_ai.tsv
 杀疯了	sha feng le	800	词组	categories/1_internet_slang.tsv
-村咖	cun ka	800	词组	official2025
+村咖	cun ka	800	词组	categories/9_2026_platform.tsv,official2025
 杠杆	gang gan	800	词组	categories/3_workplace.tsv
 杠精	gang jing	800	词组	categories/2_social_danmaku.tsv
 来日方长	lai ri fang chang	800	词组	categories/1_internet_slang.tsv
-来财	lai cai	800	词组	official2025
+来财	lai cai	800	词组	categories/9_2026_platform.tsv,official2025
 杨枝甘露	yang zhi gan lu	800	词组	categories/8_lifestyle_consumption.tsv
 果茶	guo cha	800	词组	categories/8_lifestyle_consumption.tsv
 根器	gen qi	800	词组	categories/4_gaming_acg.tsv
@@ -679,7 +679,7 @@ word	pinyin	weight	type	sources
 泼天富贵	po tian fu gui	800	词组	categories/1_internet_slang.tsv
 洗白	xi bai	800	词组	categories/2_social_danmaku.tsv
 活久见	huo jiu jian	800	词组	categories/1_internet_slang.tsv
-活人感	huo ren gan	800	词组	weibo2025
+活人感	huo ren gan	800	词组	categories/9_2026_platform.tsv,weibo2025
 流量池	liu liang chi	800	词组	categories/3_workplace.tsv
 流量爆炸	liu liang bao zha	800	词组	categories/2_social_danmaku.tsv
 海王	hai wang	800	词组	categories/5_emotions_personas.tsv
@@ -734,7 +734,7 @@ word	pinyin	weight	type	sources
 爷青回	ye qing hui	800	词组	categories/1_internet_slang.tsv
 版本之子	ban ben zhi zi	800	词组	categories/4_gaming_acg.tsv
 牌佬	pai lao	800	词组	categories/4_gaming_acg.tsv
-牛马	niu ma	800	词组	xhs2025
+牛马	niu ma	800	词组	categories/9_2026_platform.tsv,xhs2025
 物理伤害	wu li shang hai	800	词组	categories/4_gaming_acg.tsv
 物理引擎	wu li yin qing	800	词组	categories/4_gaming_acg.tsv
 特殊召唤	te shu zhao huan	800	词组	categories/4_gaming_acg.tsv
@@ -749,7 +749,7 @@ word	pinyin	weight	type	sources
 玛奇朵	ma qi duo	800	词组	categories/8_lifestyle_consumption.tsv
 玩法	wan fa	800	词组	categories/3_workplace.tsv
 现象级	xian xiang ji	800	词组	categories/1_internet_slang.tsv
-班味	ban wei	800	词组	xhs2025
+班味	ban wei	800	词组	categories/9_2026_platform.tsv,xhs2025
 理中客	li zhong ke	800	词组	categories/1_internet_slang.tsv
 瑞士卷	rui shi juan	800	词组	categories/8_lifestyle_consumption.tsv
 瑰夏	gui xia	800	词组	categories/8_lifestyle_consumption.tsv
@@ -886,10 +886,10 @@ word	pinyin	weight	type	sources
 美拉德	mei la de	800	词组	categories/1_internet_slang.tsv,xhs2025
 翻牌	fan pai	800	词组	categories/2_social_danmaku.tsv
 翻盘	fan pan	800	词组	categories/4_gaming_acg.tsv
-老六	lao liu	800	词组	tieba2025
+老六	lao liu	800	词组	categories/9_2026_platform.tsv,tieba2025
 老司机	lao si ji	800	词组	categories/1_internet_slang.tsv
 老实人	lao shi ren	800	词组	categories/1_internet_slang.tsv
-老己	lao ji	800	词组	languageweekly2026
+老己	lao ji	800	词组	categories/9_2026_platform.tsv,languageweekly2026
 老铁没毛病	lao tie mei mao bing	800	词组	categories/1_internet_slang.tsv
 考古	kao gu	800	词组	categories/2_social_danmaku.tsv
 耶加雪菲	ye jia xue fei	800	词组	categories/8_lifestyle_consumption.tsv
@@ -958,7 +958,7 @@ word	pinyin	weight	type	sources
 词条	ci tiao	800	词组	categories/4_gaming_acg.tsv
 试用期	shi yong qi	800	词组	categories/3_workplace.tsv
 请假申请	qing jia shen qing	800	词组	categories/3_workplace.tsv
-谁懂	shui dong	800	词组	weibo2025
+谁懂	shui dong	800	词组	categories/9_2026_platform.tsv,weibo2025
 调休	tiao xiu	800	词组	categories/3_workplace.tsv
 调休申请	tiao xiu shen qing	800	词组	categories/3_workplace.tsv
 谐音梗	xie yin geng	800	词组	categories/1_internet_slang.tsv,tieba2026
@@ -1083,16 +1083,16 @@ word	pinyin	weight	type	sources
 麻了	ma le	800	词组	categories/7_characters_particles.tsv
 黄风怪	huang feng guai	800	词组	categories/4_gaming_acg.tsv
 黑粉	hei fen	800	词组	categories/2_social_danmaku.tsv
-不吃压力	bu chi ya li	750	词组	languageweekly2026
+不吃压力	bu chi ya li	750	词组	categories/9_2026_platform.tsv,languageweekly2026
 乐子人	le zi ren	750	词组	model
 已读乱回	yi du luan hui	750	词组	model
 整活	zheng huo	750	词组	model
 村超	cun chao	750	词组	model
-歹物	dai wu	750	词组	xhs2025
+歹物	dai wu	750	词组	categories/9_2026_platform.tsv,xhs2025
 淄博烧烤	zi bo shao kao	750	词组	model
-边界感	bian jie gan	750	词组	xhs2025
+边界感	bian jie gan	750	词组	categories/9_2026_platform.tsv,xhs2025
 适老化	shi lao hua	750	词组	model
-钝感力	dun gan li	750	词组	xhs2025
+钝感力	dun gan li	750	词组	categories/9_2026_platform.tsv,xhs2025
 一代版本	yi dai ban ben	700	词组	categories/4_gaming_acg.tsv
 一代神	yi dai shen	700	词组	categories/4_gaming_acg.tsv
 一代补丁	yi dai bu ding	700	词组	categories/4_gaming_acg.tsv
@@ -1105,7 +1105,7 @@ word	pinyin	weight	type	sources
 三连支持	san lian zhi chi	700	词组	categories/2_social_danmaku.tsv
 上强度	shang qiang du	700	词组	model
 不明觉厉	bu ming jue li	700	词组	categories/1_internet_slang.tsv
-不烧心	bu shao xin	700	词组	official2026
+不烧心	bu shao xin	700	词组	categories/9_2026_platform.tsv,official2026
 不讲武德	bu jiang wu de	700	词组	categories/1_internet_slang.tsv
 丝绒拿铁	si rong na tie	700	词组	categories/8_lifestyle_consumption.tsv
 中烘	zhong hong	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1126,7 +1126,7 @@ word	pinyin	weight	type	sources
 优惠券	you hui quan	700	词组	categories/2_social_danmaku.tsv
 伤不起	shang bu qi	700	词组	categories/5_emotions_personas.tsv
 低空经济	di kong jing ji	700	词组	model
-你个老六	ni ge lao liu	700	词组	tieba2025
+你个老六	ni ge lao liu	700	词组	categories/9_2026_platform.tsv,tieba2025
 例会	li hui	700	词组	categories/3_workplace.tsv
 便利店调酒	bian li dian tiao jiu	700	词组	categories/8_lifestyle_consumption.tsv
 便携屏	bian xie ping	700	词组	categories/6_tech_ai.tsv
@@ -1136,7 +1136,7 @@ word	pinyin	weight	type	sources
 停机维护	ting ji wei hu	700	词组	categories/4_gaming_acg.tsv
 健身博主	jian shen bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 偷塔	tou ta	700	词组	categories/4_gaming_acg.tsv
-偷感	tou gan	700	词组	xhs2025
+偷感	tou gan	700	词组	categories/9_2026_platform.tsv,xhs2025
 偷着乐	tou zhe le	700	词组	categories/1_internet_slang.tsv
 催更狂魔	cui geng kuang mo	700	词组	categories/2_social_danmaku.tsv
 催泪神作	cui lei shen zuo	700	词组	categories/4_gaming_acg.tsv
@@ -1156,7 +1156,7 @@ word	pinyin	weight	type	sources
 冻薪	dong xin	700	词组	categories/3_workplace.tsv
 凑单神器	cou dan shen qi	700	词组	categories/2_social_danmaku.tsv
 出圈爆款	chu quan bao kuan	700	词组	categories/1_internet_slang.tsv
-出片	chu pian	700	词组	xhs2025
+出片	chu pian	700	词组	categories/9_2026_platform.tsv,xhs2025
 击穿	ji chuan	700	词组	categories/3_workplace.tsv
 刀子	dao zi	700	词组	categories/4_gaming_acg.tsv
 切大号	qie da hao	700	词组	categories/2_social_danmaku.tsv
@@ -1173,7 +1173,7 @@ word	pinyin	weight	type	sources
 南方小土豆	nan fang xiao tu dou	700	词组	model
 占楼	zhan lou	700	词组	categories/2_social_danmaku.tsv
 卡式炉	ka shi lu	700	词组	categories/8_lifestyle_consumption.tsv
-卡皮巴拉	ka pi ba la	700	词组	xhs2025
+卡皮巴拉	ka pi ba la	700	词组	categories/9_2026_platform.tsv,xhs2025
 卷积	juan ji	700	词组	categories/6_tech_ai.tsv
 压热度	ya re du	700	词组	categories/2_social_danmaku.tsv
 厌氧发酵	yan yang fa jiao	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1181,8 +1181,8 @@ word	pinyin	weight	type	sources
 原地封神	yuan di feng shen	700	词组	categories/1_internet_slang.tsv
 原地炸裂	yuan di zha lie	700	词组	categories/7_characters_particles.tsv
 原地起飞	yuan di qi fei	700	词组	categories/7_characters_particles.tsv
-原生家庭	yuan sheng jia ting	700	词组	xhs2025
-去班味	qu ban wei	700	词组	xhs2025
+原生家庭	yuan sheng jia ting	700	词组	categories/9_2026_platform.tsv,xhs2025
+去班味	qu ban wei	700	词组	categories/9_2026_platform.tsv,xhs2025
 双标现场	shuang biao xian chang	700	词组	categories/1_internet_slang.tsv
 双黄蛋	shuang huang dan	700	词组	categories/4_gaming_acg.tsv
 反向充电	fan xiang chong dian	700	词组	categories/6_tech_ai.tsv
@@ -1234,7 +1234,7 @@ word	pinyin	weight	type	sources
 夺笋	duo sun	700	词组	categories/1_internet_slang.tsv
 奔走相告	ben zou xiang gao	700	词组	categories/1_internet_slang.tsv
 奥利给	ao li gei	700	词组	categories/1_internet_slang.tsv
-奥德赛时期	ao de sai shi qi	700	词组	languageweekly2026
+奥德赛时期	ao de sai shi qi	700	词组	categories/9_2026_platform.tsv,languageweekly2026
 奶酪包	nai lao bao	700	词组	categories/8_lifestyle_consumption.tsv
 好哒	hao da	700	词组	categories/7_characters_particles.tsv
 好哒好哒	hao da hao da	700	词组	categories/7_characters_particles.tsv
@@ -1260,7 +1260,7 @@ word	pinyin	weight	type	sources
 小砂糖橘	xiao sha tang ju	700	词组	model
 小鲜肉	xiao xian rou	700	词组	categories/1_internet_slang.tsv
 尔滨	er bin	700	词组	model
-就业友好型	jiu ye you hao xing	700	词组	official2026
+就业友好型	jiu ye you hao xing	700	词组	categories/9_2026_platform.tsv,official2026
 尴尬癌	gan ga ai	700	词组	categories/1_internet_slang.tsv
 尴尬癌犯了	gan ga ai fan le	700	词组	categories/1_internet_slang.tsv
 层主	ceng zhu	700	词组	categories/2_social_danmaku.tsv
@@ -1269,7 +1269,7 @@ word	pinyin	weight	type	sources
 工伤认定	gong shang ren ding	700	词组	categories/3_workplace.tsv
 巨佬	ju lao	700	词组	categories/4_gaming_acg.tsv
 差旅	cha lv	700	词组	categories/3_workplace.tsv
-平替	ping ti	700	词组	xhs2025
+平替	ping ti	700	词组	categories/9_2026_platform.tsv,xhs2025
 平板电脑	ping ban dian nao	700	词组	categories/6_tech_ai.tsv
 开放式耳机	kai fang shi er ji	700	词组	categories/6_tech_ai.tsv
 开盒	kai he	700	词组	categories/2_social_danmaku.tsv
@@ -1290,8 +1290,8 @@ word	pinyin	weight	type	sources
 慌了	huang le	700	词组	categories/7_characters_particles.tsv
 戏瘾大发	xi yin da fa	700	词组	categories/1_internet_slang.tsv
 我太难了	wo tai nan le	700	词组	categories/1_internet_slang.tsv
-我画地为牢	wo hua di wei lao	700	词组	weibo2026
-我画地为牢了	wo hua di wei lao le	700	词组	weibo2026
+我画地为牢	wo hua di wei lao	700	词组	categories/9_2026_platform.tsv,weibo2026
+我画地为牢了	wo hua di wei lao le	700	词组	categories/9_2026_platform.tsv,weibo2026
 我酸了	wo suan le	700	词组	categories/5_emotions_personas.tsv
 战术后仰	zhan shu hou yang	700	词组	categories/1_internet_slang.tsv
 房管	fang guan	700	词组	categories/2_social_danmaku.tsv
@@ -1310,7 +1310,7 @@ word	pinyin	weight	type	sources
 抢沙发	qiang sha fa	700	词组	categories/2_social_danmaku.tsv
 披马甲	pi ma jia	700	词组	categories/2_social_danmaku.tsv
 抽歪了	chou wai le	700	词组	categories/4_gaming_acg.tsv
-拉布布	la bu bu	700	词组	xhs2025
+拉布布	la bu bu	700	词组	categories/9_2026_platform.tsv,xhs2025
 拉通	la tong	700	词组	categories/3_workplace.tsv
 拜拜了	bai bai le	700	词组	categories/7_characters_particles.tsv
 拿来吧你	na lai ba ni	700	词组	categories/7_characters_particles.tsv
@@ -1328,7 +1328,7 @@ word	pinyin	weight	type	sources
 搞快点	gao kuai dian	700	词组	categories/7_characters_particles.tsv
 搞破防	gao po fang	700	词组	categories/1_internet_slang.tsv
 搞起	gao qi	700	词组	categories/7_characters_particles.tsv
-搭子社交	da zi she jiao	700	词组	xhs2025
+搭子社交	da zi she jiao	700	词组	categories/9_2026_platform.tsv,xhs2025
 摆烂人	bai lan ren	700	词组	categories/5_emotions_personas.tsv
 摆烂大师	bai lan da shi	700	词组	categories/5_emotions_personas.tsv
 摇摆舞	yao bai wu	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1343,7 +1343,7 @@ word	pinyin	weight	type	sources
 散了散了	san le san le	700	词组	categories/7_characters_particles.tsv
 数字化转型	shu zi hua zhuan xing	700	词组	categories/6_tech_ai.tsv
 文创雪糕	wen chuang xue gao	700	词组	categories/8_lifestyle_consumption.tsv
-新大众文艺	xin da zhong wen yi	700	词组	official2026
+新大众文艺	xin da zhong wen yi	700	词组	categories/9_2026_platform.tsv,official2026
 新零售	xin ling shou	700	词组	categories/2_social_danmaku.tsv
 无人机	wu ren ji	700	词组	categories/6_tech_ai.tsv
 无懈可击	wu xie ke ji	700	词组	categories/1_internet_slang.tsv
@@ -1393,10 +1393,10 @@ word	pinyin	weight	type	sources
 洗脑神曲	xi nao shen qu	700	词组	categories/1_internet_slang.tsv
 浅烘	qian hong	700	词组	categories/8_lifestyle_consumption.tsv
 浏览器	liu lan qi	700	词组	categories/6_tech_ai.tsv
-浓人	nong ren	700	词组	xhs2025
-消费降级	xiao fei jiang ji	700	词组	xhs2025
+浓人	nong ren	700	词组	categories/9_2026_platform.tsv,xhs2025
+消费降级	xiao fei jiang ji	700	词组	categories/9_2026_platform.tsv,xhs2025
 涨姿势	zhang zi shi	700	词组	categories/1_internet_slang.tsv
-淡人	dan ren	700	词组	xhs2025
+淡人	dan ren	700	词组	categories/9_2026_platform.tsv,xhs2025
 深度模型	shen du mo xing	700	词组	categories/6_tech_ai.tsv
 深情男二	shen qing nan er	700	词组	categories/5_emotions_personas.tsv
 深烘	shen hong	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1411,7 +1411,7 @@ word	pinyin	weight	type	sources
 炸鱼	zha yu	700	词组	categories/4_gaming_acg.tsv
 烂梗	lan geng	700	词组	categories/1_internet_slang.tsv
 烤棉花糖	kao mian hua tang	700	词组	categories/8_lifestyle_consumption.tsv
-烧心	shao xin	700	词组	languageweekly2026
+烧心	shao xin	700	词组	categories/9_2026_platform.tsv,languageweekly2026
 煮红酒	zhu hong jiu	700	词组	categories/8_lifestyle_consumption.tsv
 熬夜伤身	ao ye shang shen	700	词组	categories/5_emotions_personas.tsv
 爆更	bao geng	700	词组	categories/2_social_danmaku.tsv
@@ -1438,7 +1438,7 @@ word	pinyin	weight	type	sources
 电子木鱼	dian zi mu yu	700	词组	categories/1_internet_slang.tsv,model
 电子榨菜	dian zi zha cai	700	词组	categories/1_internet_slang.tsv
 电子竞技	dian zi jing ji	700	词组	categories/4_gaming_acg.tsv
-画地为牢文学	hua di wei lao wen xue	700	词组	weibo2026
+画地为牢文学	hua di wei lao wen xue	700	词组	categories/9_2026_platform.tsv,weibo2026
 疯批美人	feng pi mei ren	700	词组	categories/5_emotions_personas.tsv
 疯狂心动	feng kuang xin dong	700	词组	categories/1_internet_slang.tsv
 疯狂星期四	feng kuang xing qi si	700	词组	categories/1_internet_slang.tsv
@@ -1482,7 +1482,7 @@ word	pinyin	weight	type	sources
 种草清单	zhong cao qing dan	700	词组	categories/2_social_danmaku.tsv
 稀有款	xi you kuan	700	词组	categories/8_lifestyle_consumption.tsv
 稳如老狗	wen ru lao gou	700	词组	categories/2_social_danmaku.tsv
-穷鬼套餐	qiong gui tao can	700	词组	xhs2025
+穷鬼套餐	qiong gui tao can	700	词组	categories/9_2026_platform.tsv,xhs2025
 穿搭博主	chuan da bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 穿模	chuan mo	700	词组	categories/4_gaming_acg.tsv
 穿透	chuan tou	700	词组	categories/3_workplace.tsv
@@ -1504,7 +1504,7 @@ word	pinyin	weight	type	sources
 纯爱战士	chun ai zhan shi	700	词组	categories/1_internet_slang.tsv
 纯纯搞子	chun chun gao zi	700	词组	categories/1_internet_slang.tsv
 纯视觉	chun shi jue	700	词组	categories/6_tech_ai.tsv
-纯过日子	chun guo ri zi	700	词组	languageweekly2026
+纯过日子	chun guo ri zi	700	词组	categories/9_2026_platform.tsv,languageweekly2026
 线上	xian shang	700	词组	categories/2_social_danmaku.tsv
 线下	xian xia	700	词组	categories/2_social_danmaku.tsv
 细思恐极	xi si kong ji	700	词组	categories/1_internet_slang.tsv
@@ -1557,7 +1557,7 @@ word	pinyin	weight	type	sources
 语音识别	yu yin shi bie	700	词组	categories/6_tech_ai.tsv
 调薪	tiao xin	700	词组	categories/3_workplace.tsv
 谐音梗扣钱	xie yin geng kou qian	700	词组	categories/1_internet_slang.tsv
-谷子经济	gu zi jing ji	700	词组	xhs2025
+谷子经济	gu zi jing ji	700	词组	categories/9_2026_platform.tsv,xhs2025
 资源分享	zi yuan fen xiang	700	词组	categories/2_social_danmaku.tsv
 赞赏	zan shang	700	词组	categories/2_social_danmaku.tsv
 赞赞赞	zan zan zan	700	词组	categories/7_characters_particles.tsv
@@ -1610,7 +1610,7 @@ word	pinyin	weight	type	sources
 集美	ji mei	700	词组	categories/1_internet_slang.tsv
 集美们	ji mei men	700	词组	categories/1_internet_slang.tsv
 雪王	xue wang	700	词组	model
-雪糕刺客	xue gao ci ke	700	词组	xhs2025
+雪糕刺客	xue gao ci ke	700	词组	categories/9_2026_platform.tsv,xhs2025
 露营装备	lu ying zhuang bei	700	词组	categories/8_lifestyle_consumption.tsv
 霸气橙子	ba qi cheng zi	700	词组	categories/8_lifestyle_consumption.tsv
 青藏线	qing zang xian	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1630,63 +1630,65 @@ word	pinyin	weight	type	sources
 麦门	mai men	700	词组	model
 麻将音	ma jiang yin	700	词组	categories/6_tech_ai.tsv
 黑切白	hei qie bai	700	词组	categories/5_emotions_personas.tsv
-鼠鼠	shu shu	700	词组	tieba2025
-鼠鼠我啊	shu shu wo a	700	词组	tieba2025
-中国购物开箱	zhong guo gou wu kai xiang	650	词组	official2026
-人机共生	ren ji gong sheng	650	词组	xhs2026
-代入感	dai ru gan	650	词组	xhs2026
-儿童友好型	er tong you hao xing	650	词组	official2026
-厉娜体	li na ti	650	词组	weibo2026
-反向消费	fan xiang xiao fei	650	词组	xhs2025
-反精致	fan jing zhi	650	词组	xhs2026
-吃谷	chi gu	650	词组	xhs2025
-吉伊卡哇	ji yi ka wa	650	词组	xhs2025
-吸猫	xi mao	650	词组	xhs2025
-我有魔芋爽	wo you mo yu shuang	650	词组	tieba2026
-抽象力	chou xiang li	650	词组	xhs2026
+鼠鼠	shu shu	700	词组	categories/9_2026_platform.tsv,tieba2025
+鼠鼠我啊	shu shu wo a	700	词组	categories/9_2026_platform.tsv,tieba2025
+中国购物开箱	zhong guo gou wu kai xiang	650	词组	categories/9_2026_platform.tsv,official2026
+人机共生	ren ji gong sheng	650	词组	categories/9_2026_platform.tsv,xhs2026
+代入感	dai ru gan	650	词组	categories/9_2026_platform.tsv,xhs2026
+儿童友好型	er tong you hao xing	650	词组	categories/9_2026_platform.tsv,official2026
+厉娜体	li na ti	650	词组	categories/9_2026_platform.tsv,weibo2026
+反向消费	fan xiang xiao fei	650	词组	categories/9_2026_platform.tsv,xhs2025
+反精致	fan jing zhi	650	词组	categories/9_2026_platform.tsv,xhs2026
+吃谷	chi gu	650	词组	categories/9_2026_platform.tsv,xhs2025
+吉伊卡哇	ji yi ka wa	650	词组	categories/9_2026_platform.tsv,xhs2025
+吸猫	xi mao	650	词组	categories/9_2026_platform.tsv,xhs2025
+我有魔芋爽	wo you mo yu shuang	650	词组	categories/9_2026_platform.tsv,tieba2026
+抽象力	chou xiang li	650	词组	categories/9_2026_platform.tsv,xhs2026
 拔草	ba cao	650	词组	categories/2_social_danmaku.tsv,xhs2025
 提桶跑路	ti tong pao lu	650	词组	model
-撸猫	lu mao	650	词组	xhs2025
+插电混动	cha dian hun dong	650	词组	weibo_questions
+撸猫	lu mao	650	词组	categories/9_2026_platform.tsv,xhs2025
 数字人	shu zi ren	650	词组	model
 正式确诊为	zheng shi que zhen wei	650	词组	model
-毛孩子	mao hai zi	650	词组	xhs2025
-水果刺客	shui guo ci ke	650	词组	xhs2025
-水豚	shui tun	650	词组	xhs2025
+毛孩子	mao hai zi	650	词组	categories/9_2026_platform.tsv,xhs2025
+水果刺客	shui guo ci ke	650	词组	categories/9_2026_platform.tsv,xhs2025
+水豚	shui tun	650	词组	categories/9_2026_platform.tsv,xhs2025
 测评	ce ping	650	词组	categories/2_social_danmaku.tsv,xhs2025
-漫剧	man ju	650	词组	official2026
+漫剧	man ju	650	词组	categories/9_2026_platform.tsv,official2026
 电子宠物	dian zi chong wu	650	词组	model
-痛文化	tong wen hua	650	词组	xhs2026
-社交降级	she jiao jiang ji	650	词组	xhs2025
-精致露营	jing zhi lu ying	650	词组	xhs2025
+痛文化	tong wen hua	650	词组	categories/9_2026_platform.tsv,xhs2026
+社交降级	she jiao jiang ji	650	词组	categories/9_2026_platform.tsv,xhs2025
+精致露营	jing zhi lu ying	650	词组	categories/9_2026_platform.tsv,xhs2025
+纯电续航	chun dian xu hang	650	词组	tieba_questions
 肯门	ken men	650	词组	model
 自洽	zi qia	650	词组	model
-谁家好人	shui jia hao ren	650	词组	tieba2026
+谁家好人	shui jia hao ren	650	词组	categories/9_2026_platform.tsv,tieba2026
 豚门	tun men	650	词组	model
-赛博嘴替	sai bo zui ti	650	词组	xhs2026
+赛博嘴替	sai bo zui ti	650	词组	categories/9_2026_platform.tsv,xhs2026
 赛博许愿	sai bo xu yuan	650	词组	model
-轻社交	qing she jiao	650	词组	xhs2025
-配得感	pei de gan	650	词组	xhs2025
+轻社交	qing she jiao	650	词组	categories/9_2026_platform.tsv,xhs2025
+配得感	pei de gan	650	词组	categories/9_2026_platform.tsv,xhs2025
 酱香拿铁	jiang xiang na tie	650	词组	model
-铲屎官	chan shi guan	650	词组	xhs2025
+铲屎官	chan shi guan	650	词组	categories/9_2026_platform.tsv,xhs2025
 银发经济	yin fa jing ji	650	词组	model
 首发经济	shou fa jing ji	650	词组	model
-高敏感	gao min gan	650	词组	xhs2025
-魔芋爽	mo yu shuang	650	词组	tieba2026
-黄油小熊	huang you xiao xiong	650	词组	xhs2025
-丁达尔效应	ding da er xiao ying	600	词组	xhs2025
-万能句式	wan neng ju shi	600	词组	weibo2026
+高敏感	gao min gan	650	词组	categories/9_2026_platform.tsv,xhs2025
+魔芋爽	mo yu shuang	650	词组	categories/9_2026_platform.tsv,tieba2026
+黄油小熊	huang you xiao xiong	650	词组	categories/9_2026_platform.tsv,xhs2025
+丁达尔效应	ding da er xiao ying	600	词组	categories/9_2026_platform.tsv,xhs2025
+万能句式	wan neng ju shi	600	词组	categories/9_2026_platform.tsv,weibo2026
 上大号	shang da hao	600	词组	categories/1_internet_slang.tsv
 不按套路	bu an tao lu	600	词组	categories/1_internet_slang.tsv
 专精特新	zhuan jing te xin	600	词组	model
 中式觉醒	zhong shi jue xing	600	词组	model
-主体性	zhu ti xing	600	词组	xhs2025
+主体性	zhu ti xing	600	词组	categories/9_2026_platform.tsv,xhs2025
 也是拼了	ye shi pin le	600	词组	categories/1_internet_slang.tsv
 云盘	yun pan	600	词组	categories/6_tech_ai.tsv
 互联网医院	hu lian wang yi yuan	600	词组	categories/6_tech_ai.tsv
 产粮	chan liang	600	词组	categories/4_gaming_acg.tsv
 传感器	chuan gan qi	600	词组	categories/6_tech_ai.tsv
 倒班	dao ban	600	词组	categories/3_workplace.tsv
-偏科战神	pian ke zhan shen	600	词组	xhs2025
+偏科战神	pian ke zhan shen	600	词组	categories/9_2026_platform.tsv,xhs2025
 充电桩	chong dian zhuang	600	词组	categories/6_tech_ai.tsv
 入冬四件套	ru dong si jian tao	600	词组	model
 关小黑屋	guan xiao hei wu	600	词组	categories/2_social_danmaku.tsv
@@ -1696,21 +1698,23 @@ word	pinyin	weight	type	sources
 刷脸支付	shua lian zhi fu	600	词组	categories/6_tech_ai.tsv
 副业	fu ye	600	词组	categories/3_workplace.tsv
 十动然拒	shi dong ran ju	600	词组	categories/1_internet_slang.tsv
-千百次练习	qian bai ci lian xi	600	词组	official2025
+千百次练习	qian bai ci lian xi	600	词组	categories/9_2026_platform.tsv,official2025
 原地抠脚	yuan di kou jiao	600	词组	categories/1_internet_slang.tsv
 厨力	chu li	600	词组	categories/4_gaming_acg.tsv
 县域经济	xian yu jing ji	600	词组	model
 反黑站	fan hei zhan	600	词组	categories/2_social_danmaku.tsv
 吗喽文学	ma lou wen xue	600	词组	model
-围炉冰茶	wei lu bing cha	600	词组	xhs2025
+围炉冰茶	wei lu bing cha	600	词组	categories/9_2026_platform.tsv,xhs2025
 塑料姐妹花	su liao jie mei hua	600	词组	categories/1_internet_slang.tsv
 妥妥哒	tuo tuo da	600	词组	categories/7_characters_particles.tsv
 安静离职	an jing li zhi	600	词组	model
 宠物友好	chong wu you hao	600	词组	model
 封帖	feng tie	600	词组	categories/2_social_danmaku.tsv
 年更	nian geng	600	词组	categories/2_social_danmaku.tsv
+微波炉加热	wei bo lu jia re	600	词组	weibo_questions
+户外亮度	hu wai liang du	600	词组	weibo_questions
 扣一送	kou yi song	600	词组	categories/1_internet_slang.tsv
-抠门经济	kou men jing ji	600	词组	xhs2025
+抠门经济	kou men jing ji	600	词组	categories/9_2026_platform.tsv,xhs2025
 拔草日记	ba cao ri ji	600	词组	categories/2_social_danmaku.tsv
 拴扣了	shuan kou le	600	词组	categories/1_internet_slang.tsv
 挖呀挖	wa ya wa	600	词组	categories/1_internet_slang.tsv
@@ -1719,14 +1723,15 @@ word	pinyin	weight	type	sources
 搞子	gao zi	600	词组	categories/1_internet_slang.tsv
 搞钱女孩	gao qian nv hai	600	词组	categories/5_emotions_personas.tsv
 数字藏品	shu zi cang pin	600	词组	model
-文化力	wen hua li	600	词组	xhs2026
+文化力	wen hua li	600	词组	categories/9_2026_platform.tsv,xhs2026
 文笔封神	wen bi feng shen	600	词组	categories/1_internet_slang.tsv
-新晋烂梗	xin jin lan geng	600	词组	tieba2026
+新晋烂梗	xin jin lan geng	600	词组	categories/9_2026_platform.tsv,tieba2026
 无条件服从	wu tiao jian fu cong	600	词组	categories/3_workplace.tsv
 智能客服	zhi neng ke fu	600	词组	categories/6_tech_ai.tsv
 智能音箱	zhi neng yin xiang	600	词组	categories/6_tech_ai.tsv
 月更	yue geng	600	词组	categories/2_social_danmaku.tsv
-柔软力	rou ruan li	600	词组	xhs2026
+有没有推荐	you mei you tui jian	600	词组	weibo_questions
+柔软力	rou ruan li	600	词组	categories/9_2026_platform.tsv,xhs2026
 柠檬树	ning meng shu	600	词组	categories/5_emotions_personas.tsv
 栓扣	shuan kou	600	词组	categories/1_internet_slang.tsv
 栓扣了	shuan kou le	600	词组	categories/1_internet_slang.tsv
@@ -1739,7 +1744,7 @@ word	pinyin	weight	type	sources
 灵活就业	ling huo jiu ye	600	词组	categories/3_workplace.tsv
 炸链	zha lian	600	词组	categories/2_social_danmaku.tsv
 炸麦	zha mai	600	词组	categories/2_social_danmaku.tsv
-烂梗之王	lan geng zhi wang	600	词组	tieba2026
+烂梗之王	lan geng zhi wang	600	词组	categories/9_2026_platform.tsv,tieba2026
 爱意随风起	ai yi sui feng qi	600	词组	categories/1_internet_slang.tsv
 猫门	mao men	600	词组	model
 现充	xian chong	600	词组	categories/4_gaming_acg.tsv
@@ -1751,7 +1756,7 @@ word	pinyin	weight	type	sources
 盘他	pan ta	600	词组	categories/1_internet_slang.tsv
 盲盒	mang he	600	词组	categories/2_social_danmaku.tsv
 破防	po fang	600	词组	categories/5_emotions_personas.tsv
-破鼎	po ding	600	词组	official2025
+破鼎	po ding	600	词组	categories/9_2026_platform.tsv,official2025
 确诊式文学	que zhen shi wen xue	600	词组	model
 社畜	she chu	600	词组	categories/3_workplace.tsv
 神经渲染	shen jing xuan ran	600	词组	categories/6_tech_ai.tsv
@@ -1765,10 +1770,11 @@ word	pinyin	weight	type	sources
 累觉不爱	lei jue bu ai	600	词组	categories/1_internet_slang.tsv
 给个姬会	gei ge ji hui	600	词组	categories/2_social_danmaku.tsv
 绝绝子本绝	jue jue zi ben jue	600	词组	categories/1_internet_slang.tsv
-罐罐茶	guan guan cha	600	词组	xhs2025
+罐罐茶	guan guan cha	600	词组	categories/9_2026_platform.tsv,xhs2025
 网络文学	wang luo wen xue	600	词组	categories/2_social_danmaku.tsv
 网络游戏	wang luo you xi	600	词组	categories/4_gaming_acg.tsv
 耗子尾汁	hao zi wei zhi	600	词组	categories/1_internet_slang.tsv
+腊月二十九	la yue er shi jiu	600	词组	tieba_questions
 自我感动	zi wo gan dong	600	词组	model
 自我接纳	zi wo jie na	600	词组	model
 致郁	zhi yu	600	词组	categories/4_gaming_acg.tsv
@@ -1776,16 +1782,16 @@ word	pinyin	weight	type	sources
 芭比球了	ba bi qiu le	600	词组	categories/1_internet_slang.tsv
 萝卜快跑	luo bo kuai pao	600	词组	model
 蓝瘦香菇	lan shou xiang gu	600	词组	categories/1_internet_slang.tsv
-薄荷曼波	bo he man bo	600	词组	xhs2025
+薄荷曼波	bo he man bo	600	词组	categories/9_2026_platform.tsv,xhs2025
 薪水小偷	xin shui xiao tou	600	词组	categories/3_workplace.tsv
 虚拟人	xu ni ren	600	词组	model
 虚拟女友	xu ni nv you	600	词组	model
 虚拟男友	xu ni nan you	600	词组	model
 虾仁猪心	xia ren zhu xin	600	词组	categories/1_internet_slang.tsv
 补链	bu lian	600	词组	categories/2_social_danmaku.tsv
-课题分离	ke ti fen li	600	词组	xhs2025
-谷子店	gu zi dian	600	词组	xhs2025
-谷美	gu mei	600	词组	xhs2025
+课题分离	ke ti fen li	600	词组	categories/9_2026_platform.tsv,xhs2025
+谷子店	gu zi dian	600	词组	categories/9_2026_platform.tsv,xhs2025
+谷美	gu mei	600	词组	categories/9_2026_platform.tsv,xhs2025
 赛博孤儿	sai bo gu er	600	词组	categories/5_emotions_personas.tsv
 赛博算命	sai bo suan ming	600	词组	model
 走花路	zou hua lu	600	词组	categories/1_internet_slang.tsv
@@ -1794,54 +1800,74 @@ word	pinyin	weight	type	sources
 镇楼	zhen lou	600	词组	categories/2_social_danmaku.tsv
 长期主义	chang qi zhu yi	600	词组	model
 雨女无瓜	yu nv wu gua	600	词组	categories/1_internet_slang.tsv
-零糖社交	ling tang she jiao	600	词组	xhs2025
+零糖社交	ling tang she jiao	600	词组	categories/9_2026_platform.tsv,xhs2025
 顶帖	ding tie	600	词组	categories/2_social_danmaku.tsv
 预制菜	yu zhi cai	600	词组	categories/5_emotions_personas.tsv
 风止意难平	feng zhi yi nan ping	600	词组	categories/1_internet_slang.tsv
 饭圈	fan quan	600	词组	categories/2_social_danmaku.tsv
-魔丸	mo wan	600	词组	official2025
+魔丸	mo wan	600	词组	categories/9_2026_platform.tsv,official2025
 鸭梨山大	ya li shan da	600	词组	categories/1_internet_slang.tsv
-从从容容	cong cong rong rong	550	词组	media2025
-匆匆忙忙	cong cong mang mang	550	词组	media2025
+从从容容	cong cong rong rong	550	词组	categories/9_2026_platform.tsv,media2025
+优点和缺点	you dian he que dian	550	词组	tieba_questions
+匆匆忙忙	cong cong mang mang	550	词组	categories/9_2026_platform.tsv,media2025
 塔门	ta men	550	词组	model
-女性友好型	nv xing you hao xing	550	词组	official2026
-孙吧老哥	sun ba lao ge	550	词组	tieba2026
+女性友好型	nv xing you hao xing	550	词组	categories/9_2026_platform.tsv,official2026
+孙吧老哥	sun ba lao ge	550	词组	categories/9_2026_platform.tsv,tieba2026
+实体按键	shi ti an jian	550	词组	tieba_questions
 宠门	chong men	550	词组	model
 小巨人	xiao ju ren	550	词组	model
 数字分身	shu zi fen shen	550	词组	model
-游刃有余	you ren you yu	550	词组	media2025
+朔望月	shuo wang yue	550	词组	tieba_questions
+游刃有余	you ren you yu	550	词组	categories/9_2026_platform.tsv,media2025
+燃油混动	ran you hun dong	550	词组	weibo_questions
 狗门	gou men	550	词组	model
-生育友好型	sheng yu you hao xing	550	词组	official2026
+生育友好型	sheng yu you hao xing	550	词组	categories/9_2026_platform.tsv,official2026
 电子闺蜜	dian zi gui mi	550	词组	model
-种草姬	zhong cao ji	550	词组	xhs2025
+种草姬	zhong cao ji	550	词组	categories/9_2026_platform.tsv,xhs2025
+羊绒羊毛	yang rong yang mao	550	词组	weibo_questions
 耐心资本	nai xin zi ben	550	词组	model
 耐造	nai zao	550	词组	model
-贵替	gui ti	550	词组	xhs2025
-连滚带爬	lian gun dai pa	550	词组	media2025
-造句潮	zao ju chao	550	词组	weibo2026
+获奖感言	huo jiang gan yan	550	词组	weibo_questions
+贵替	gui ti	550	词组	categories/9_2026_platform.tsv,xhs2025
+连滚带爬	lian gun dai pa	550	词组	categories/9_2026_platform.tsv,media2025
+造句潮	zao ju chao	550	词组	categories/9_2026_platform.tsv,weibo2026
+重装游戏	zhong zhuang you xi	550	词组	tieba_questions
+需求验证	xu qiu yan zheng	550	词组	weibo_questions
+鼠标消失	shu biao xiao shi	550	词组	tieba_questions
+不想学习	bu xiang xue xi	500	词组	tieba_questions
 人工智能伴侣	ren gong zhi neng ban lv	500	词组	model
+农历历法	nong li li fa	500	词组	tieba_questions
 即时零售	ji shi ling shou	500	词组	categories/2_social_danmaku.tsv
-只为这一刻	zhi wei zhe yi ke	500	词组	official2025
+只为这一刻	zhi wei zhe yi ke	500	词组	categories/9_2026_platform.tsv,official2025
+大小月	da xiao yue	500	词组	tieba_questions
+平铺晾干	ping pu liang gan	500	词组	weibo_questions
 应援	ying yuan	500	词组	categories/2_social_danmaku.tsv
-情绪错位	qing xu cuo wei	500	词组	weibo2026
-我作茧自缚	wo zuo jian zi fu	500	词组	weibo2026
-我刻舟求剑	wo ke zhou qiu jian	500	词组	weibo2026
+情绪错位	qing xu cuo wei	500	词组	categories/9_2026_platform.tsv,weibo2026
+我作茧自缚	wo zuo jian zi fu	500	词组	categories/9_2026_platform.tsv,weibo2026
+我刻舟求剑	wo ke zhou qiu jian	500	词组	categories/9_2026_platform.tsv,weibo2026
 打榜	da bang	500	词组	categories/2_social_danmaku.tsv
 拼单	pin dan	500	词组	categories/2_social_danmaku.tsv
 攻略	gong lve	500	词组	categories/2_social_danmaku.tsv
-新大众学术	xin da zhong xue shu	500	词组	official2026
-新大众教育	xin da zhong jiao yu	500	词组	official2026
+文武学校	wen wu xue xiao	500	词组	tieba_questions
+新大众学术	xin da zhong xue shu	500	词组	categories/9_2026_platform.tsv,official2026
+新大众教育	xin da zhong jiao yu	500	词组	categories/9_2026_platform.tsv,official2026
 无障碍	wu zhang ai	500	词组	categories/3_workplace.tsv
 有声书	you sheng shu	500	词组	categories/2_social_danmaku.tsv
-歹物级	dai wu ji	500	词组	xhs2025
-番茄键盘	fan qie jian pan	500	词组	tieba2026
-腰旗橄榄球	yao qi gan lan qiu	500	词组	xhs2025
-自黑式	zi hei shi	500	词组	xhs2025
+歹物级	dai wu ji	500	词组	categories/9_2026_platform.tsv,xhs2025
+求指教	qiu zhi jiao	500	词组	tieba_questions
+番茄键盘	fan qie jian pan	500	词组	categories/9_2026_platform.tsv,tieba2026
+真心求教	zhen xin qiu jiao	500	词组	tieba_questions
+腰旗橄榄球	yao qi gan lan qiu	500	词组	categories/9_2026_platform.tsv,xhs2025
+自黑式	zi hei shi	500	词组	categories/9_2026_platform.tsv,xhs2025
 蔚来	wei lai	500	词组	categories/6_tech_ai.tsv
 车路云	che lu yun	500	词组	model
 适我化	shi wo hua	500	词组	model
-钝感干饭	dun gan gan fan	500	词组	weibo2026
-青年友好型	qing nian you hao xing	500	词组	official2026
+钝感干饭	dun gan gan fan	500	词组	categories/9_2026_platform.tsv,weibo2026
+青年友好型	qing nian you hao xing	500	词组	categories/9_2026_platform.tsv,official2026
+传文件	chuan wen jian	450	词组	weibo_questions
+分配建议	fen pei jian yi	450	词组	tieba_questions
+抽取价值	chou qu jia zhi	450	词组	tieba_questions
+晾衣网	liang yi wang	450	词组	weibo_questions
 瞪羚企业	deng ling qi ye	450	词组	model
 夯	hang	30	单字	languageweekly2026
 卷	juan	25	单字	categories/7_characters_particles.tsv
