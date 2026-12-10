@@ -17,6 +17,10 @@
 | `weibo_questions` | [微博公开详情页 1](https://m.weibo.cn/detail/5311098773574010)、[2](https://m.weibo.cn/status/5374282160933862)、[3](https://m.weibo.cn/status/5106531638971965) 等 8 个页面 | 微博公开问题取样：8 条短问句，19 条候选词 |
 | `tieba_questions` | [贴吧公开帖 1](https://tieba.baidu.com/p/8892001127)、[2](https://tieba.baidu.com/p/9120325326)、[3](https://tieba.baidu.com/p/9453979718) 等 7 个页面 | 贴吧公开问题取样：7 条短问句，25 条候选词 |
 | `xhs_questions` | [小红书 explore](https://www.xiaohongshu.com/explore)（登录墙） | 未登录、未读笔记正文；0 条候选 |
+| `weibo_access` | [m.weibo.cn](https://m.weibo.cn/)、[detail](https://m.weibo.cn/detail/5311098773574010) 等公开路径 | 微博访问方法研究；预制热搜等 1 条新增 |
+| `tieba_access` | [热议榜单](https://tieba.baidu.com/hottopic/browse/topicList?res_type=1)、[百度搜索](https://www.baidu.com/s?wd=site%3Atieba.baidu.com) | 贴吧访问方法研究；老资历/神预言等 2 条新增 |
+| `xhs_access` | [小红书 explore](https://www.xiaohongshu.com/explore)（登录墙/标题层） | 小红书标题层方法研究；眼尾 1 条新增；正文未取 |
+| `dataset_access` | [mOSCAR](https://hf-mirror.com/datasets/oscar-corpus/mOSCAR)、[ChineseWebText2.0](https://hf-mirror.com/datasets/CASIA-LM/ChineseWebText2.0)、[CMRC2018](https://hf-mirror.com/datasets/hfl/cmrc2018)、[LCCC](https://github.com/thu-coai/CDial-GPT) | 合法公开数据集方法；聚划算 1 条新增 |
 | `media2025` | [澎湃：2025 年度流行词探析](https://m.thepaper.cn/newsDetail_forward_32380020) | 从从容容/匆匆忙忙等表达 |
 | `tieba2025` | [「何意味」在中文互联网上的流变与解构](https://www.qingshuige.ink/blog/%E4%BD%95%E6%84%8F%E5%91%B3%E5%9C%A8%E4%B8%AD%E6%96%87%E4%BA%92%E8%81%94%E7%BD%91%E4%B8%8A%E7%9A%84%E6%B5%81%E5%8F%98%E4%B8%8E%E8%A7%A3%E6%9E%84/) | 何意味/贴吧抽象文化词条 |
 | `model` | 模型整理 | 公开页面/报道之外的中文互联网常用词；需人工复核 |
@@ -29,6 +33,10 @@
 | 微博 | 公开详情页可读正文 | 取公开可见短文本做 jieba 统计；原文不提交 |
 | 百度贴吧 | 公开话题/帖子页可读正文；论坛列表触发百度安全验证 | 不绕验证码；只取话题/帖子页 |
 | 小红书 | `explore` 要求登录/扫码 | 不登录；改用千瓜报告 + 微博官方关键词报道，标 `xhs2026` 非笔记原文 |
+
+## 访问方法
+
+微博/贴吧/小红书/公开数据集的实测方法与需授权项见 `platform_access.md`；本轮只把公开可读、且不在基础词库/既有候选中的 5 条收录。
 
 ## 边界
 

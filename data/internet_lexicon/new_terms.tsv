@@ -285,3 +285,8 @@
 分配建议	450	tieba_questions
 抽取价值	450	tieba_questions
 晾衣网	450	weibo_questions
+预制热搜	600	weibo_access
+老资历	550	tieba_access
+神预言	600	tieba_access
+眼尾	500	xhs_access
+聚划算	600	dataset_access
