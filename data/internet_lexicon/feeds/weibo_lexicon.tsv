@@ -1,0 +1,7 @@
+# 微博公开瀑布流取样词库（chaoset IME 候选扩充）
+# 来源：m.weibo.cn 公开热门 feed 首屏取样 15 条（见 weibo.md），jieba 0.42.1 分词后与基础词库/互联网候选去重
+# 格式：term<TAB>pinyin<TAB>weight<TAB>type<TAB>source<TAB>evidence_count（拼音空格分隔、ü→v）
+没教	mei jiao	450	词组	weibo_feed	1
+高鼻梁	gao bi liang	650	词组	weibo_feed	1
+女特工	nv te gong	600	词组	weibo_feed	1
+玉玉症	yu yu zheng	850	词组	weibo_feed	1

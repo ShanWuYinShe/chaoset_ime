@@ -1,0 +1,33 @@
+# rednote（小红书公开站）公开瀑布流取样词库
+# source: xhs_feed；证据为公开标题/正文/可见评论中的 jieba 切分结果，evidence_count 为语料内出现次数
+# 拼音为小写空格分隔、ü→v；逐音节校验 crates/chaoset-engine/src/syllable.rs 的 409 音节表，音节数与汉字数一致
+# 已与 data/dict_common.tsv、data/internet_lexicon/chaoset_internet.tsv 的词列去重；词表内无重复
+# 列：term	pinyin	weight	type	source	evidence_count
+沙屋	sha wu	610	词组	xhs_feed	3
+留子	liu zi	570	词组	xhs_feed	2
+好物	hao wu	500	词组	xhs_feed	1
+小鼻嘎	xiao bi ga	500	词组	xhs_feed	1
+干皮	gan pi	500	词组	xhs_feed	1
+极窄	ji zhai	500	词组	xhs_feed	1
+灌肤	guan fu	500	词组	xhs_feed	1
+相性	xiang xing	500	词组	xhs_feed	1
+码住	ma zhu	500	词组	xhs_feed	1
+硬买	ying mai	500	词组	xhs_feed	1
+续亮	xu liang	500	词组	xhs_feed	1
+越野跑	yue ye pao	500	词组	xhs_feed	1
+锐评	rui ping	500	词组	xhs_feed	1
+偏甜	pian tian	470	词组	xhs_feed	1
+全屋	quan wu	470	词组	xhs_feed	1
+刷酸	shua suan	470	词组	xhs_feed	1
+卤肉饭	lu rou fan	470	词组	xhs_feed	1
+日餐	ri can	470	词组	xhs_feed	1
+气罐	qi guan	470	词组	xhs_feed	1
+水屋	shui wu	470	词组	xhs_feed	1
+清洁费	qing jie fei	470	词组	xhs_feed	1
+烟酰胺	yan xian an	470	词组	xhs_feed	1
+章鱼烧	zhang yu shao	470	词组	xhs_feed	1
+计量器	ji liang qi	470	词组	xhs_feed	1
+转粉	zhuan fen	470	词组	xhs_feed	1
+过甜	guo tian	470	词组	xhs_feed	1
+颗粒感	ke li gan	470	词组	xhs_feed	1
+黄皮	huang pi	470	词组	xhs_feed	1

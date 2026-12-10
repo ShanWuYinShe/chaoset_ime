@@ -1,0 +1,11 @@
+# 贴吧公开取样词库（tieba_feed）
+# 格式：term<TAB>pinyin<TAB>weight<TAB>type<TAB>source<TAB>evidence_count
+# 来源：百度贴吧公开热议榜单（hottopic/browse/topicList?res_type=1）与公开单帖可见样本，2026-12-10；首页安全验证未绕过。仅收有样本证据、2-6字纯汉字、不在基础词库/互联网候选词库中的词；拼音空格分隔、ü→v，音节数等于汉字数。
+吧友	ba you	700	词组	tieba_feed	2
+梗图	geng tu	650	词组	tieba_feed	1
+跨界联动	kua jie lian dong	600	词组	tieba_feed	1
+干员	gan yuan	550	词组	tieba_feed	1
+干翻	gan fan	500	词组	tieba_feed	1
+硬整	ying zheng	450	词组	tieba_feed	1
+互扇	hu shan	420	词组	tieba_feed	1
+老中	lao zhong	400	词组	tieba_feed	1
