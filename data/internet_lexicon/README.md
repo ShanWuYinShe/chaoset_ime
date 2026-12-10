@@ -60,10 +60,9 @@
 `chars.tsv` / `phrases.tsv`（均已限制在 1-6 字）。`long_phrases.tsv` 只用于审阅完整表达，
 不要直接导入。
 
-**本目录目前是独立候选词库，没有自动并入内置 `dict_common.tsv`**。
-要随 IME 内置，需要把确认后的词条追加到 `data/categories/9_*.tsv` 和
-`data/dict_hot.tsv` 对应段，再重跑 `cmd/chaoset-dictgen`；这一步建议先人工审阅，
-避免把过时/低俗/带节奏词直接带进发行版。
+**2025-2026 高置信来源的 120 条已并入内置词库**：`data/categories/9_2026_platform.tsv`
+和 `data/dict_hot.tsv` 的第 9 段，`data/dict_common.tsv` 已重跑。`model` 来源、
+>6 字长句和其余候选仍保持独立，审阅后再决定是否追加。
 
 ## 局限
 
