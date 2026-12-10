@@ -21,12 +21,12 @@
 #   data/char_freq_hanlp.csv；按「单字单独使用频率」排序，成词频率降权，
 #   Unihan 仅作无数据兜底）；生成方法、参数与许可见 data/char_freq.md。
 #
-# 本次为单字字频重标定（-reweight）：多字词与单字读音比例沿用基线；单字
-#   绝对词频按 -charfreq 指定的自建字频表重算（口语助词仍加 oralParticleBoost）。
+# 本次为补充词表增量合并（-base）：基线词库条目原样保留；
+#   data/dict_extra.tsv / dict_hot.tsv 里基线尚未包含的新词按手工词频追加。
 #
-# 重标定命令（在仓库根目录）：
-#   go run ./cmd/chaoset-dictgen -reweight -base data/dict_common.tsv \
-#     -charfreq data/char_freq.csv -charfreq-overrides data/char_freq_overrides.tsv -o data/dict_common.tsv
+# 合并命令（在仓库根目录）：
+#   go run ./cmd/chaoset-dictgen -base data/dict_common.tsv \
+#     -extra data/dict_extra.tsv -hot data/dict_hot.tsv -o data/dict_common.tsv
 # 同一输入重复运行输出逐字节一致（已排序，不含时间戳）。
 的	de	99
 我的	wo de	98
@@ -2962,6 +2962,7 @@
 天然	tian ran	50
 太一	tai yi	50
 太平洋	tai ping yang	50
+夯爆了	hang bao le	50
 女友	nv you	50
 女神	nv shen	50
 好事	hao shi	50
@@ -3277,6 +3278,7 @@
 伦理	lun li	49
 估值	gu zhi	49
 住房	zhu fang	49
+何意味	he yi wei	49
 何时	he shi	49
 佛教	fo jiao	49
 依旧	yi jiu	49
@@ -3319,6 +3321,7 @@
 办事	ban shi	49
 加州	jia zhou	49
 动作游戏	dong zuo you xi	49
+助我破鼎	zhu wo po ding	49
 劳动仲裁	lao dong zhong cai	49
 劳动力	lao dong li	49
 包装	bao zhuang	49
@@ -3406,6 +3409,7 @@
 好友	hao you	49
 好吃	hao chi	49
 好天	hao tian	49
+如何呢又能怎	ru he ne you neng zen	49
 如同	ru tong	49
 如新	ru xin	49
 婚礼	hun li	49
@@ -3515,6 +3519,7 @@
 支撑	zhi cheng	49
 收益	shou yi	49
 故意	gu yi	49
+敬自己一杯	jing zi ji yi bei	49
 数字经济	shu zi jing ji	49
 文生图	wen sheng tu	49
 文生视频	wen sheng shi pin	49
@@ -3594,7 +3599,9 @@
 流通	liu tong	49
 流量	liu liang	49
 流量密码	liu liang mi ma	49
+浪浪山小妖怪	lang lang shan xiao yao guai	49
 海上	hai shang	49
+深度求索	shen du qiu suo	49
 渐渐	jian jian	49
 渣女	zha nv	49
 渣男	zha nan	49
@@ -3705,6 +3712,7 @@
 讲述	jiang shu	49
 设定	she ding	49
 设有	she you	49
+词元	ci yuan	49
 诗歌	shi ge	49
 话里	hua li	49
 请	qing	49
@@ -3798,6 +3806,7 @@
 下本	xia ben	48
 下道	xia dao	48
 不准	bu zhun	48
+不吃压力	bu chi ya li	48
 不处	bu chu	48
 不明	bu ming	48
 不省	bu xing	48
@@ -4086,6 +4095,7 @@
 后者	hou zhe	48
 向前	xiang qian	48
 向量数据库	xiang liang shu ju ku	48
+吗喽	ma lou	48
 吸血	xi xue	48
 告知	gao zhi	48
 呜呜呜	wu wu wu	48
@@ -4142,6 +4152,7 @@
 城市漫步	cheng shi man bu	48
 基因编辑	ji yin bian ji	48
 基座模型	ji zuo mo xing	48
+基础不基础	ji chu bu ji chu	48
 塌房	ta fang	48
 塌房现场	ta fang xian chang	48
 填坑	tian keng	48
@@ -4173,6 +4184,7 @@
 大玩	da wan	48
 大环境	da huan jing	48
 大礼包	da li bao	48
+大结果	da jie guo	48
 大脑	da nao	48
 大街	da jie	48
 大达	da da	48
@@ -4298,6 +4310,7 @@
 年次	nian ci	48
 年龄焦虑	nian ling jiao lv	48
 并网	bing wang	48
+幸福者退让	xing fu zhe tui rang	48
 广智	guang zhi	48
 应付	ying fu	48
 应对	ying dui	48
@@ -4532,8 +4545,10 @@
 机械臂	ji xie bi	48
 机械键盘	ji xie jian pan	48
 杀疯了	sha feng le	48
+村咖	cun ka	48
 杠精	gang jing	48
 来处	lai chu	48
+来财	lai cai	48
 来马	lai ma	48
 杨枝甘露	yang zhi gan lu	48
 极其	ji qi	48
@@ -4555,6 +4570,7 @@
 欲望	yu wang	48
 正式批	zheng shi pi	48
 正时	zheng shi	48
+歹物	dai wu	48
 死刑	si xing	48
 死者	si zhe	48
 殖民	zhi min	48
@@ -4590,6 +4606,7 @@
 泼天富贵	po tian fu gui	48
 洗白	xi bai	48
 活久见	huo jiu jian	48
+活人感	huo ren gan	48
 流传	liu chuan	48
 流量池	liu liang chi	48
 流量爆炸	liu liang bao zha	48
@@ -4681,6 +4698,7 @@
 玩好	wan hao	48
 玩法	wan fa	48
 现象级	xian xiang ji	48
+班味	ban wei	48
 理中客	li zhong ke	48
 瑞士	rui shi	48
 瑞士卷	rui shi juan	48
@@ -4879,6 +4897,7 @@
 老到	lao dao	48
 老司机	lao si ji	48
 老实	lao shi	48
+老己	lao ji	48
 老来	lao lai	48
 老铁没毛病	lao tie mei mao bing	48
 而外	er wai	48
@@ -4977,6 +4996,7 @@
 说经	shuo jing	48
 请假申请	qing jia shen qing	48
 请吃	qing chi	48
+谁懂	shui dong	48
 调休申请	tiao xiu shen qing	48
 调节	tiao jie	48
 谈论	tan lun	48
@@ -5028,6 +5048,7 @@
 辐射	fu she	48
 辛苦	xin ku	48
 辩论	bian lun	48
+边界感	bian jie gan	48
 边缘计算	bian yuan ji suan	48
 达能	da neng	48
 过于	guo yu	48
@@ -5081,6 +5102,7 @@
 量化加速	liang hua jia su	48
 量子通信	liang zi tong xin	48
 钉钉	ding ding	48
+钝感力	dun gan li	48
 钢铁	gang tie	48
 钱	qian	48
 铁粉	tie fen	48
@@ -5215,6 +5237,7 @@
 不愿	bu yuan	47
 不明觉厉	bu ming jue li	47
 不杀	bu sha	47
+不烧心	bu shao xin	47
 不讲武德	bu jiang wu de	47
 不顾	bu gu	47
 业绩	ye ji	47
@@ -5223,6 +5246,7 @@
 两国	liang guo	47
 中书	zhong shu	47
 中军	zhong jun	47
+中国购物开箱	zhong guo gou wu kai xiang	47
 中心点	zhong xin dian	47
 中断	zhong duan	47
 中杀	zhong sha	47
@@ -5250,6 +5274,7 @@
 人傻了呀	ren sha le ya	47
 人大代表	ren da dai biao	47
 人学	ren xue	47
+人机共生	ren ji gong sheng	47
 人脸识别	ren lian shi bie	47
 人艰不拆	ren jian bu chai	47
 人间蒸发	ren jian zheng fa	47
@@ -5280,6 +5305,7 @@
 作大	zuo da	47
 作得	zuo de	47
 作过	zuo guo	47
+你个老六	ni ge lao liu	47
 使命	shi ming	47
 使成	shi cheng	47
 例外	li wai	47
@@ -5299,11 +5325,13 @@
 停机维护	ting ji wei hu	47
 健身博主	jian shen bo zhu	47
 偷塔	tou ta	47
+偷感	tou gan	47
 偷着乐	tou zhe le	47
 催更狂魔	cui geng kuang mo	47
 催泪神作	cui lei shen zuo	47
 傲娇	ao jiao	47
 傲娇怪	ao jiao guai	47
+儿童友好型	er tong you hao xing	47
 充气床垫	chong qi chuang dian	47
 先有	xian you	47
 先来	xian lai	47
@@ -5381,9 +5409,11 @@
 占有	zhan you	47
 占楼	zhan lou	47
 卡式炉	ka shi lu	47
+卡皮巴拉	ka pi ba la	47
 即事	ji shi	47
 卷积	juan ji	47
 厂商	chang shang	47
+厉娜体	li na ti	47
 压热度	ya re du	47
 厌氧发酵	yan yang fa jiao	47
 原创	yuan chuang	47
@@ -5391,6 +5421,8 @@
 原地封神	yuan di feng shen	47
 原地炸裂	yuan di zha lie	47
 原地起飞	yuan di qi fei	47
+原生家庭	yuan sheng jia ting	47
+去班味	qu ban wei	47
 去路	qu lu	47
 县内	xian nei	47
 县里	xian li	47
@@ -5399,7 +5431,9 @@
 双黄蛋	shuang huang dan	47
 反击	fan ji	47
 反向充电	fan xiang chong dian	47
+反向消费	fan xiang xiao fei	47
 反复	fan fu	47
+反精致	fan jing zhi	47
 发号	fa hao	47
 发小	fa xiao	47
 发疯日常	fa feng ri chang	47
@@ -5417,7 +5451,9 @@
 号天	hao tian	47
 司令	si ling	47
 吃	chi	47
+吃谷	chi gu	47
 合约	he yue	47
+吉伊卡哇	ji yi ka wa	47
 同一个	tong yi ge	47
 同人展	tong ren zhan	47
 同月	tong yue	47
@@ -5433,6 +5469,7 @@
 听	ting	47
 听写	ting xie	47
 吸欧气	xi ou qi	47
+吸猫	xi mao	47
 吹爆	chui bao	47
 呆萌	dai meng	47
 周更	zhou geng	47
@@ -5512,6 +5549,7 @@
 头脑	tou nao	47
 夺笋	duo sun	47
 奥利给	ao li gei	47
+奥德赛时期	ao de sai shi qi	47
 奶酪包	nai lao bao	47
 好人	hao ren	47
 好哒	hao da	47
@@ -5569,6 +5607,7 @@
 小真	xiao zhen	47
 小种	xiao zhong	47
 小鲜肉	xiao xian rou	47
+就业友好型	jiu ye you hao xing	47
 尴尬癌	gan ga ai	47
 尴尬癌犯了	gan ga ai fan le	47
 层主	ceng zhu	47
@@ -5643,6 +5682,9 @@
 成事	cheng shi	47
 成年	cheng nian	47
 我太难了	wo tai nan le	47
+我有魔芋爽	wo you mo yu shuang	47
+我画地为牢	wo hua di wei lao	47
+我画地为牢了	wo hua di wei lao le	47
 我酸了	wo suan le	47
 或种	huo zhong	47
 战术	zhan shu	47
@@ -5677,6 +5719,8 @@
 披露	pi lu	47
 披马甲	pi ma jia	47
 抽歪了	chou wai le	47
+抽象力	chou xiang li	47
+拉布布	la bu bu	47
 拉通	la tong	47
 拓展	tuo zhan	47
 招聘	zhao pin	47
@@ -5699,6 +5743,7 @@
 提起	ti qi	47
 搞快点	gao kuai dian	47
 搞破防	gao po fang	47
+搭子社交	da zi she jiao	47
 携带	xie dai	47
 摄影师	she ying shi	47
 摆烂人	bai lan ren	47
@@ -5723,6 +5768,7 @@
 新兴	xin xing	47
 新县	xin xian	47
 新增	xin zeng	47
+新大众文艺	xin da zhong wen yi	47
 新娘	xin niang	47
 新时代	xin shi dai	47
 新浪	xin lang	47
@@ -5823,6 +5869,7 @@
 气体	qi ti	47
 气炉	qi lu	47
 氮化镓	dan hua jia	47
+水果刺客	shui guo ci ke	47
 水洗	shui xi	47
 水经验	shui jing yan	47
 汇率	hui lv	47
@@ -5846,10 +5893,13 @@
 浅烘	qian hong	47
 浏览	liu lan	47
 浏览器	liu lan qi	47
+浓人	nong ren	47
 海岸	hai an	47
 海拔	hai ba	47
 海滩	hai tan	47
+消费降级	xiao fei jiang ji	47
 涨姿势	zhang zi shi	47
+淡人	dan ren	47
 深度模型	shen du mo xing	47
 深情男二	shen qing nan er	47
 深烘	shen hong	47
@@ -5859,6 +5909,7 @@
 溯溪鞋	su xi xie	47
 滇藏线	dian zang xian	47
 滤镜破碎	lv jing po sui	47
+漫剧	man ju	47
 潜在	qian zai	47
 澄清贴	cheng qing tie	47
 激励	ji li	47
@@ -5915,11 +5966,13 @@
 电子榨菜	dian zi zha cai	47
 电子竞技	dian zi jing ji	47
 电影站	dian ying zhan	47
+画地为牢文学	hua di wei lao wen xue	47
 疑问	yi wen	47
 疯批美人	feng pi mei ren	47
 疯狂心动	feng kuang xin dong	47
 疯狂星期四	feng kuang xing qi si	47
 病娇	bing jiao	47
+痛文化	tong wen hua	47
 癌症	ai zheng	47
 白切黑	bai qie hei	47
 白金奖杯	bai jin jiang bei	47
@@ -5962,6 +6015,7 @@
 磕糖	ke tang	47
 磷酸铁锂	lin suan tie li	47
 示范	shi fan	47
+社交降级	she jiao jiang ji	47
 社会存在	she hui cun zai	47
 社区团购	she qu tuan gou	47
 神仙太太	shen xian tai tai	47
@@ -5979,6 +6033,7 @@
 稀有款	xi you kuan	47
 税收	shui shou	47
 稳如老狗	wen ru lao gou	47
+穷鬼套餐	qiong gui tao can	47
 穿搭博主	chuan da bo zhu	47
 穿模	chuan mo	47
 穿越	chuan yue	47
@@ -6000,6 +6055,7 @@
 粉丝经济	fen si jing ji	47
 精神离职	jing shen li zhi	47
 精神美丽	jing shen mei li	47
+精致露营	jing zhi lu ying	47
 紧密	jin mi	47
 红军	hong jun	47
 红黑榜	hong hei bang	47
@@ -6011,6 +6067,7 @@
 纯粹	chun cui	47
 纯纯搞子	chun chun gao zi	47
 纯视觉	chun shi jue	47
+纯过日子	chun guo ri zi	47
 纺织	fang zhi	47
 线下	xian xia	47
 细思恐极	xi si kong ji	47
@@ -6111,15 +6168,18 @@
 请愿	qing yuan	47
 请见	qing jian	47
 课题	ke ti	47
+谁家好人	shui jia hao ren	47
 调薪	tiao xin	47
 谎言	huang yan	47
 谐音梗扣钱	xie yin geng kou qian	47
 谨慎	jin shen	47
+谷子经济	gu zi jing ji	47
 负面	fu mian	47
 财经	cai jing	47
 贫穷	pin qiong	47
 资源分享	zi yuan fen xiang	47
 赌场	du chang	47
+赛博嘴替	sai bo zui ti	47
 赛季	sai ji	47
 赞成	zan cheng	47
 赞赞赞	zan zan zan	47
@@ -6144,6 +6204,7 @@
 身份证	shen fen zheng	47
 躺平任嘲	tang ping ren chao	47
 车门焊死	che men han si	47
+轻社交	qing she jiao	47
 辩护	bian hu	47
 过分	guo fen	47
 过后	guo hou	47
@@ -6182,6 +6243,7 @@
 邮件	you jian	47
 邻近	lin jin	47
 配套	pei tao	47
+配得感	pei de gan	47
 酒精炉	jiu jing lu	47
 酱紫	jiang zi	47
 酸了酸了	suan le suan le	47
@@ -6217,6 +6279,7 @@
 集章册	ji zhang ce	47
 集美	ji mei	47
 集美们	ji mei men	47
+雪糕刺客	xue gao ci ke	47
 露营装备	lu ying zhuang bei	47
 霸气橙子	ba qi cheng zi	47
 青藏线	qing zang xian	47
@@ -6244,13 +6307,17 @@
 高天	gao tian	47
 高家	gao jia	47
 高峰	gao feng	47
+高敏感	gao min gan	47
 高见	gao jian	47
 高道	gao dao	47
 高频调光	gao pin tiao guang	47
+魔芋爽	mo yu shuang	47
 鱼塘管理	yu tang guan li	47
 鸽子精	ge zi jing	47
 麻将音	ma jiang yin	47
+黄油小熊	huang you xiao xiong	47
 黑切白	hei qie bai	47
+鼠鼠我啊	shu shu wo a	47
 一一	yi yi	46
 一分钟	yi fen zhong	46
 一刻	yi ke	46
@@ -6260,9 +6327,11 @@
 一指	yi zhi	46
 一点点	yi dian dian	46
 一版	yi ban	46
+丁达尔效应	ding da er xiao ying	46
 七月	qi yue	46
 万县	wan xian	46
 万吨	wan dun	46
+万能句式	wan neng ju shi	46
 三制	san zhi	46
 三副	san fu	46
 三同	san tong	46
@@ -6360,6 +6429,7 @@
 保护国	bao hu guo	46
 信念	xin nian	46
 信用卡	xin yong ka	46
+偏科战神	pian ke zhan shen	46
 停留	ting liu	46
 停车	ting che	46
 偷偷	tou tou	46
@@ -6419,6 +6489,7 @@
 区	qu	46
 十九	shi jiu	46
 十动然拒	shi dong ran ju	46
+千百次练习	qian bai ci lian xi	46
 半个	ban ge	46
 协同	xie tong	46
 单元	dan yuan	46
@@ -6468,6 +6539,7 @@
 器官	qi guan	46
 困境	kun jing	46
 困扰	kun rao	46
+围炉冰茶	wei lu bing cha	46
 国发	guo fa	46
 国图	guo tu	46
 国土	guo tu	46
@@ -6524,6 +6596,7 @@
 女人爱	nv ren ai	46
 女学生	nv xue sheng	46
 女孩子	nv hai zi	46
+女性友好型	nv xing you hao xing	46
 女高	nv gao	46
 好评	hao ping	46
 妥协	tuo xie	46
@@ -6533,6 +6606,7 @@
 字母	zi mu	46
 存储	cun chu	46
 存款	cun kuan	46
+孙吧老哥	sun ba lao ge	46
 孙子	sun zi	46
 孩子家	hai zi jia	46
 宁愿	ning yuan	46
@@ -6638,6 +6712,7 @@
 找钱	zhao qian	46
 把住	ba zhu	46
 抑制	yi zhi	46
+抠门经济	kou men jing ji	46
 抢劫	qiang jie	46
 抱歉	bao qian	46
 担忧	dan you	46
@@ -6676,6 +6751,7 @@
 数目	shu mu	46
 整天	zheng tian	46
 整顿	zheng dun	46
+文化力	wen hua li	46
 文笔封神	wen bi feng shen	46
 新台	xin tai	46
 新媒体	xin mei ti	46
@@ -6683,6 +6759,7 @@
 新年	xin nian	46
 新建	xin jian	46
 新成员	xin cheng yuan	46
+新晋烂梗	xin jin lan geng	46
 新西兰	xin xi lan	46
 施行	shi xing	46
 无	wu	46
@@ -6733,6 +6810,7 @@
 构建	gou jian	46
 架构	jia gou	46
 柏林	bo lin	46
+柔软力	rou ruan li	46
 柠檬树	ning meng shu	46
 标记	biao ji	46
 标语	biao yu	46
@@ -6789,6 +6867,7 @@
 炸链	zha lian	46
 炸麦	zha mai	46
 点正	dian zheng	46
+烂梗之王	lan geng zhi wang	46
 烦恼	fan nao	46
 热搜	re sou	46
 热点	re dian	46
@@ -6812,6 +6891,7 @@
 生就	sheng jiu	46
 生涯	sheng ya	46
 生理	sheng li	46
+生育友好型	sheng yu you hao xing	46
 由心	you xin	46
 申报	shen bao	46
 电子书	dian zi shu	46
@@ -6836,6 +6916,7 @@
 短暂	duan zan	46
 研究员	yan jiu yuan	46
 破防	po fang	46
+破鼎	po ding	46
 礼拜	li bai	46
 社团	she tuan	46
 社畜	she chu	46
@@ -6844,6 +6925,7 @@
 秀儿	xiu er	46
 私信	si xin	46
 种草	zhong cao	46
+种草姬	zhong cao ji	46
 稍微	shao wei	46
 穷人	qiong ren	46
 空巢青年	kong chao qing nian	46
@@ -6878,6 +6960,7 @@
 绝绝子本绝	jue jue zi ben jue	46
 缓解	huan jie	46
 缺陷	que xian	46
+罐罐茶	guan guan cha	46
 网络文学	wang luo wen xue	46
 网络游戏	wang luo you xi	46
 网络系统	wang luo xi tong	46
@@ -6918,6 +7001,7 @@
 营运	ying yun	46
 营造	ying zao	46
 蓝瘦香菇	lan shou xiang gu	46
+薄荷曼波	bo he man bo	46
 薪水小偷	xin shui xiao tou	46
 虾仁猪心	xia ren zhu xin	46
 蛋糕	dan gao	46
@@ -6953,9 +7037,13 @@
 说明会	shuo ming hui	46
 请便	qing bian	46
 请发	qing fa	46
+课题分离	ke ti fen li	46
 谈到	tan dao	46
 谣言	yao yan	46
+谷子店	gu zi dian	46
+谷美	gu mei	46
 贪污	tan wu	46
+贵替	gui ti	46
 资本家	zi ben jia	46
 赛博孤儿	sai bo gu er	46
 赞同	zan tong	46
@@ -6988,6 +7076,7 @@
 途中	tu zhong	46
 通往	tong wang	46
 逝世	shi shi	46
+造句潮	zao ju chao	46
 遵循	zun xun	46
 那位	na wei	46
 那儿	na er	46
@@ -7007,6 +7096,7 @@
 阿姨	a yi	46
 雨女无瓜	yu nv wu gua	46
 零售	ling shou	46
+零糖社交	ling tang she jiao	46
 非时	fei shi	46
 顶帖	ding tie	46
 顶级	ding ji	46
@@ -7024,6 +7114,7 @@
 高次	gao ci	46
 高考	gao kao	46
 高进	gao jin	46
+魔丸	mo wan	46
 魔法	mo fa	46
 鸡巴	ji ba	46
 鸭梨山大	ya li shan da	46
@@ -7276,6 +7367,7 @@
 变好	bian hao	45
 变迁	bian qian	45
 另见	ling jian	45
+只为这一刻	zhi wei zhe yi ke	45
 叫	jiao	45
 召集	zhao ji	45
 可生	ke sheng	45
@@ -7483,6 +7575,7 @@
 恶意	e yi	45
 恶魔	e mo	45
 情侣	qing lv	45
+情绪错位	qing xu cuo wei	45
 想念	xiang nian	45
 感兴趣	gan xing qu	45
 成	cheng	45
@@ -7492,6 +7585,8 @@
 成市	cheng shi	45
 成效	cheng xiao	45
 成美	cheng mei	45
+我作茧自缚	wo zuo jian zi fu	45
+我刻舟求剑	wo ke zhou qiu jian	45
 手大	shou da	45
 手将	shou jiang	45
 手把	shou ba	45
@@ -7557,6 +7652,8 @@
 料理	liao li	45
 断网	duan wang	45
 斯大林	si da lin	45
+新大众学术	xin da zhong xue shu	45
+新大众教育	xin da zhong jiao yu	45
 新水	xin shui	45
 新派	xin pai	45
 新米	xin mi	45
@@ -7637,6 +7734,7 @@
 正见	zheng jian	45
 此处	ci chu	45
 武士	wu shi	45
+歹物级	dai wu ji	45
 死	si	45
 比利时	bi li shi	45
 比心	bi xin	45
@@ -7716,6 +7814,7 @@
 电报	dian bao	45
 电梯	dian ti	45
 留给	liu gei	45
+番茄键盘	fan qie jian pan	45
 病例	bing li	45
 痕迹	hen ji	45
 登场	deng chang	45
@@ -7794,9 +7893,11 @@
 能级	neng ji	45
 脖子	bo zi	45
 脾气	pi qi	45
+腰旗橄榄球	yao qi gan lan qiu	45
 自处	zi chu	45
 自美	zi mei	45
 自非	zi fei	45
+自黑式	zi hei shi	45
 致使	zhi shi	45
 致力于	zhi li yu	45
 航线	hang xian	45
@@ -7910,6 +8011,7 @@
 重要性	zhong yao xing	45
 重量	zhong liang	45
 金牌	jin pai	45
+钝感干饭	dun gan gan fan	45
 钥匙	yao shi	45
 钱包	qian bao	45
 钻石	zuan shi	45
@@ -7936,6 +8038,7 @@
 隶属	li shu	45
 难得	nan de	45
 雷达	lei da	45
+青年友好型	qing nian you hao xing	45
 非技术	fei ji shu	45
 非经济	fei jing ji	45
 面貌	mian mao	45
@@ -43071,6 +43174,7 @@
 尤	you	22
 尿频	niao pin	22
 层叠	ceng die	22
+屌	diao	22
 屏弃	bing qi	22
 展柜	zhan gui	22
 屡遭	lv zao	22
@@ -44597,6 +44701,7 @@
 详图	xiang tu	21
 详谈	xiang tan	21
 说媒	shuo mei	21
+诶	ei	21
 请假条	qing jia tiao	21
 调遣	diao qian	21
 谎报	huang bao	21
@@ -45517,6 +45622,7 @@
 舍	she	20
 航模	hang mo	20
 船闸	chuan zha	20
+艹	cao	20
 芝麻官	zhi ma guan	20
 芝麻油	zhi ma you	20
 花丛	hua cong	20
@@ -45897,6 +46003,7 @@
 嘉	jia	19
 嚼舌	jiao she	19
 四溅	si jian	19
+囧	jiong	19
 园陵	yuan ling	19
 围歼	wei jian	19
 坊	fang	19
@@ -47026,7 +47133,6 @@
 屈指	qu zhi	18
 屈死	qu si	18
 屋脊	wu ji	18
-屌	diao	18
 屏	ping	18
 屠刀	tu dao	18
 屠城	tu cheng	18
@@ -47519,7 +47625,6 @@
 词锋	ci feng	18
 诚聘	cheng pin	18
 说老实话	shuo lao shi hua	18
-诶	ei	18
 谈何容易	tan he rong yi	18
 谨严	jin yan	18
 谨防	jin fang	18
@@ -49822,7 +49927,6 @@
 舒	shu	16
 良好的	liang hao de	16
 色拉油	se la you	16
-艹	cao	16
 芝	zhi	16
 芥末	jie mo	16
 芥蒂	jie di	16
@@ -50540,7 +50644,6 @@
 回帖	hui tie	15
 因为他	yin wei ta	15
 团徽	tuan hui	15
-囧	jiong	15
 国产软件	guo chan ruan jian	15
 国有企业	guo you qi ye	15
 国有资产	guo you zi chan	15
@@ -60945,6 +61048,7 @@
 确实有	que shi you	12
 硼砂	peng sha	12
 碾	nian	12
+磺	huang	12
 示范区	shi fan qu	12
 社会主义事业	she hui zhu yi shi ye	12
 社会事业	she hui shi ye	12
@@ -109358,7 +109462,6 @@
 磨洋工	mo yang gong	8
 磷矿	lin kuang	8
 磷酸盐	lin suan yan	8
-磺	huang	8
 磺酸	huang suan	8
 示例程序	shi li cheng xu	8
 示性式	shi xing shi	8
