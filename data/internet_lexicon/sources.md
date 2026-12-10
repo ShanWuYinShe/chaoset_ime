@@ -20,6 +20,10 @@
 | `weibo_access` | [m.weibo.cn](https://m.weibo.cn/)、[detail](https://m.weibo.cn/detail/5311098773574010) 等公开路径 | 微博访问方法研究；预制热搜等 1 条新增 |
 | `tieba_access` | [热议榜单](https://tieba.baidu.com/hottopic/browse/topicList?res_type=1)、[百度搜索](https://www.baidu.com/s?wd=site%3Atieba.baidu.com) | 贴吧访问方法研究；老资历/神预言等 2 条新增 |
 | `xhs_access` | [小红书 explore](https://www.xiaohongshu.com/explore)（登录墙/标题层） | 小红书标题层方法研究；眼尾 1 条新增；正文未取 |
+| `rednote_access` | [rednote 公开站](https://www.rednote.com/) | 小红书公开 feed/笔记/部分评论；从卡片点开，正文/评论路径见 `platform_access.md` |
+| `weibo_feed` | [m.weibo.cn 公开 feed](https://m.weibo.cn/) | 微博公开瀑布流：15 条样本、4 条自检词；滚动触发登录即停 |
+| `tieba_feed` | [贴吧热议榜](https://tieba.baidu.com/hottopic/browse/topicList?res_type=1) | 贴吧公开话题/单帖：30 条话题、8 个详情、8 条自检词；首页安全验证未绕过 |
+| `xhs_feed` | [rednote 公开站](https://www.rednote.com/) | rednote 公开 feed：50 标题/9 详情/64 评论、28 条自检词；评论登录提示即停 |
 | `dataset_access` | [mOSCAR](https://hf-mirror.com/datasets/oscar-corpus/mOSCAR)、[ChineseWebText2.0](https://hf-mirror.com/datasets/CASIA-LM/ChineseWebText2.0)、[CMRC2018](https://hf-mirror.com/datasets/hfl/cmrc2018)、[LCCC](https://github.com/thu-coai/CDial-GPT) | 合法公开数据集方法；聚划算 1 条新增 |
 | `media2025` | [澎湃：2025 年度流行词探析](https://m.thepaper.cn/newsDetail_forward_32380020) | 从从容容/匆匆忙忙等表达 |
 | `tieba2025` | [「何意味」在中文互联网上的流变与解构](https://www.qingshuige.ink/blog/%E4%BD%95%E6%84%8F%E5%91%B3%E5%9C%A8%E4%B8%AD%E6%96%87%E4%BA%92%E8%81%94%E7%BD%91%E4%B8%8A%E7%9A%84%E6%B5%81%E5%8F%98%E4%B8%8E%E8%A7%A3%E6%9E%84/) | 何意味/贴吧抽象文化词条 |

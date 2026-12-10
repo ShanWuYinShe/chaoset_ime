@@ -39,6 +39,7 @@
 | 方法 | URL | 结果 | 登录/验证 | 可读内容 |
 |---|---|---|---|---|
 | 探索页 | https://www.xiaohongshu.com/explore | 可读标题层，登录遮罩并存 | 登录墙（未操作） | 推荐流标题、频道 |
+| rednote 公开站 | https://www.rednote.com/ | feed 可滚动；从卡片点开笔记可读标题/标签/正文/部分评论 | 登录提示（全部评论需登录） | 标题/正文/可见评论 |
 | 单篇笔记 | https://www.xiaohongshu.com/explore/<id> | 可读标题层/相关推荐标题；正文未确认 | 登录墙（未操作） | 标题层 |
 | discovery/item | https://www.xiaohongshu.com/discovery/item/<id> | 无 token 落「页面不见了」 | 需官方分享 token | 无 |
 | 站内搜索 | https://www.xiaohongshu.com/search_result?keyword=<词> | 结果区为空 | 需登录 | 仅关键词回显 |
@@ -47,7 +48,9 @@
 | 官方开放平台 | https://open.xiaohongshu.com/ | 文档可读；调用需资质/OAuth | 需用户授权 | 接口文档 |
 | 第三方 API | DataXAPI/Apify 文档 | 需 Key/付费 | 需用户授权 | 文档 |
 
-**结论**：小红书无登录只能拿到标题层；正文/评论/搜索需要用户手动登录或官方/第三方授权，代理不代登录、不伪造 token。
+**结论**：小红书主站无登录只能拿到标题层；但公开站 `rednote.com` 的 feed 可从卡片点开笔记，读到标题/标签/正文/部分评论（全部评论仍提示登录）。直接拼 `discovery/item/<id>` 可能提示「笔记暂时无法浏览」，**必须从首页卡片点击**保留站点自动状态；不要伪造 token。
+
+> 实测（2026-12-10）：用户提示 `https://www.rednote.com/` 可直接访问；代理已验证 feed + 卡片点击 + 部分评论可读，并把该路径补入上表。
 
 ## 公开数据集
 
