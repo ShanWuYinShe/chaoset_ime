@@ -1,0 +1,15 @@
+# weibo_feed3 lexicon: term	pinyin	weight	type	source	evidence_count
+# source=weibo_feed3 desktop guest sampling 2026-12-11; dedup vs dict_common+chaoset_internet; pinyin checked vs 409 syllable table
+摩友	mo you	700	词组	weibo_feed3	6
+路透	lu tou	600	词组	weibo_feed3	3
+世一上	shi yi shang	500	词组	weibo_feed3	2
+内娱	nei yu	500	词组	weibo_feed3	2
+出图	chu tu	500	词组	weibo_feed3	2
+固粉	gu fen	500	词组	weibo_feed3	2
+宣发	xuan fa	500	词组	weibo_feed3	2
+剧粉	ju fen	400	词组	weibo_feed3	1
+官图	guan tu	400	词组	weibo_feed3	1
+求图	qiu tu	400	词组	weibo_feed3	1
+神图	shen tu	400	词组	weibo_feed3	1
+给力	gei li	400	词组	weibo_feed3	1
+长红	chang hong	400	词组	weibo_feed3	1
