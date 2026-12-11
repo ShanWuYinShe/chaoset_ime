@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- **优化(词库/分站取样)：指定桌面入口验收词并入内置**：新增 `data/categories/10_feed_2026.tsv`（32 条：超话/夯拉榜/从夯到拉/发色/妆教/辣评/避坑等），追加到 `data/dict_hot.tsv` 第 10 段并重跑 dictgen；`data/dict_common.tsv` 新增 32 条，不改变已有 1-9 类权重/排序。
 - **优化(词库/平台访问)：3 条公开方法新增词并入内置**：把 `预制热搜`/`老资历`/`神预言` 追加到 `data/categories/9_2026_platform.tsv` 与 `data/dict_hot.tsv` 第 9 段，重跑 dictgen；`data/dict_common.tsv` 新增 3 条，仍不改变已有 1-8 类词频与排序。
 - **优化(词库/互联网词)：2025-2026 高置信词条并入内置词库**：新增 `data/categories/9_2026_platform.tsv`（120 条：微博/贴吧公开页面、2025-2026 官方榜单、千瓜小红书报告），追加到 `data/dict_hot.tsv` 第 9 段并重跑 `cmd/chaoset-dictgen`，`data/dict_common.tsv` 实际新增 103 条；全量 1,922 条候选的拼音/可达性与 `dictgen` 已验证。`data/internet_lexicon/` 中 `model` 来源、长句和未入选候选仍独立。
 
