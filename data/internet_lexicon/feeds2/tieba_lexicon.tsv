@@ -1,0 +1,10 @@
+# 贴吧公开取样词库（tieba_feed2）
+# 格式：term	pinyin	weight	type	source	evidence_count
+# 来源：百度贴吧桌面端热议榜单与话题详情公开页面有界取样，2026-12-11；首页安全验证未绕过。仅收有样本证据、2-6字纯汉字、不在基础词库/互联网候选词库中的词；拼音空格分隔、ü→v，音节数等于汉字数。
+夯拉榜	hang la bang	900	词组	tieba_feed2	11
+从夯到拉	cong hang dao la	800	词组	tieba_feed2	6
+角色厨	jue se chu	550	词组	tieba_feed2	2
+世一游	shi yi you	450	词组	tieba_feed2	1
+原著党	yuan zhu dang	450	词组	tieba_feed2	1
+大瓜	da gua	450	词组	tieba_feed2	1
+群嘲	qun chao	450	词组	tieba_feed2	1
