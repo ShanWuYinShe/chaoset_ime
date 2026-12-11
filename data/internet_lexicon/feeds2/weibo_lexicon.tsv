@@ -1,0 +1,22 @@
+# weibo_feed2 lexicon: term	pinyin	weight	type	source	evidence_count
+# source=weibo_feed2 desktop guest sampling 2026-12-11; dedup vs dict_common+chaoset_internet; pinyin checked vs 409 syllable table
+超话	chao hua	900	词组	weibo_feed2	47
+纳指	na zhi	700	词组	weibo_feed2	7
+互扇	hu shan	700	词组	weibo_feed2	6
+收跌	shou die	700	词组	weibo_feed2	5
+包熟	bao shu	600	词组	weibo_feed2	4
+标普	biao pu	600	词组	weibo_feed2	4
+随堂测验	sui tang ce yan	600	词组	weibo_feed2	4
+柜姐	gui jie	500	词组	weibo_feed2	2
+社媒	she mei	500	词组	weibo_feed2	2
+卡点	ka dian	500	词组	weibo_feed2	2
+除冰	chu bing	500	词组	weibo_feed2	2
+价格调整	jia ge tiao zheng	500	词组	weibo_feed2	2
+政治权利	zheng zhi quan li	500	词组	weibo_feed2	2
+修罗场	xiu luo chang	400	词组	weibo_feed2	1
+具象化	ju xiang hua	400	词组	weibo_feed2	1
+同框	tong kuang	400	词组	weibo_feed2	1
+发癫	fa dian	400	词组	weibo_feed2	1
+养娃	yang wa	400	词组	weibo_feed2	1
+破圈	po quan	400	词组	weibo_feed2	1
+排面	pai mian	400	词组	weibo_feed2	1

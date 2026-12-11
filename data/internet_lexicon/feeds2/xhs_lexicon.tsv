@@ -1,0 +1,18 @@
+# rednote（小红书公开站）桌面入口二次公开取样词库
+# source: xhs_feed2；证据为公开标题/正文/可见评论（评论池截断100条）中的 jieba 切分结果，evidence_count 为语料内出现次数
+# 拼音为小写空格分隔、ü→v；逐音节校验 crates/chaoset-engine/src/syllable.rs 的 409 音节表，音节数与汉字数一致
+# 已与 data/dict_common.tsv、data/internet_lexicon/chaoset_internet.tsv 的词列去重；词表内无重复
+# 列：term	pinyin	weight	type	source	evidence_count
+发色	fa se	850	词组	xhs_feed2	5
+拼豆	pin dou	700	词组	xhs_feed2	3
+无广	wu guang	700	词组	xhs_feed2	3
+变妆	bian zhuang	610	词组	xhs_feed2	2
+妆教	zhuang jiao	610	词组	xhs_feed2	2
+一人食	yi ren shi	520	词组	xhs_feed2	1
+仿妆	fang zhuang	520	词组	xhs_feed2	1
+幼崽	you zai	520	词组	xhs_feed2	1
+甜妹	tian mei	520	词组	xhs_feed2	1
+试色	shi se	520	词组	xhs_feed2	1
+辣评	la ping	520	词组	xhs_feed2	1
+避坑	bi keng	520	词组	xhs_feed2	1
+随舞	sui wu	520	词组	xhs_feed2	1
