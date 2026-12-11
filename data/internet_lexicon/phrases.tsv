@@ -87,6 +87,7 @@
 开放世界	kai fang shi jie	900
 强迫症	qiang po zheng	900
 恋爱脑	lian ai nao	900
+恰饭	qia fan	900
 情绪价值	qing xu jia zhi	900
 情绪稳定	qing xu wen ding	900
 手游	shou you	900
@@ -176,6 +177,7 @@
 露营	lu ying	900
 颗粒度	ke li du	900
 骚操作	sao cao zuo	900
+鸣潮	ming chao	900
 黑神话	hei shen hua	900
 何意味	he yi wei	850
 发色	fa se	850
@@ -340,6 +342,7 @@
 发疯文学	fa feng wen xue	800
 召回	zhao hui	800
 吃大瓜	chi da gua	800
+吃播	chi bo	800
 吃灰	chi hui	800
 吃瓜群众	chi gua qun zhong	800
 吃鸡模式	chi ji mo shi	800
@@ -1097,6 +1100,7 @@
 边界感	bian jie gan	750
 适老化	shi lao hua	750
 钝感力	dun gan li	750
+绷住	beng zhu	720
 一代版本	yi dai ban ben	700
 一代神	yi dai shen	700
 一代补丁	yi dai bu ding	700
@@ -1129,6 +1133,7 @@
 代拍	dai pai	700
 优惠券	you hui quan	700
 伤不起	shang bu qi	700
+伪素颜	wei su yan	700
 低空经济	di kong jing ji	700
 你个老六	ni ge lao liu	700
 例会	li hui	700
@@ -1154,6 +1159,7 @@
 关麦	guan mai	700
 养生朋克	yang sheng peng ke	700
 养生达人	yang sheng da ren	700
+养肤	yang fu	700
 冲了	chong le	700
 冲冲冲	chong chong chong	700
 冲鸭	chong ya	700
@@ -1246,6 +1252,7 @@
 好捏	hao nie	700
 好捏好捏	hao nie hao nie	700
 好评返现	hao ping fan xian	700
+妆造	zhuang zao	700
 妈系女友	ma xi nv you	700
 姬圈	ji quan	700
 娃圈	wa quan	700
@@ -1338,6 +1345,7 @@
 摆烂人	bai lan ren	700
 摆烂大师	bai lan da shi	700
 摇摆舞	yao bai wu	700
+摩友	mo you	700
 摸头杀	mo tou sha	700
 摸鱼技巧	mo yu ji qiao	700
 撤了撤了	che le che le	700
@@ -1824,34 +1832,52 @@
 鸭梨山大	ya li shan da	600
 留子	liu zi	570
 从从容容	cong cong rong rong	550
+仙品	xian pin	550
 优点和缺点	you dian he que dian	550
+低双	di shuang	550
+冷脸	leng lian	550
 匆匆忙忙	cong cong mang mang	550
+反水	fan shui	550
 塔门	ta men	550
+复刻版	fu ke ban	550
+大长肠	da zhang chang	550
 女性友好型	nv xing you hao xing	550
 孙吧老哥	sun ba lao ge	550
 实体按键	shi ti an jian	550
 宠门	chong men	550
 小巨人	xiao ju ren	550
+小火锅	xiao huo guo	550
 干员	gan yuan	550
+底妆	di zhuang	550
 数字分身	shu zi fen shen	550
+旅拍	lv pai	550
 朔望月	shuo wang yue	550
+止逆阀	zhi ni fa	550
+海虹	hai hong	550
 游刃有余	you ren you yu	550
+炖排骨	dun pai gu	550
+熏肠	xun chang	550
 燃油混动	ran you hun dong	550
 狗门	gou men	550
 生育友好型	sheng yu you hao xing	550
 电子闺蜜	dian zi gui mi	550
+电线管	dian xian guan	550
 种草姬	zhong cao ji	550
+粉底液	fen di ye	550
 羊绒羊毛	yang rong yang mao	550
 老资历	lao zi li	550
 耐心资本	nai xin zi ben	550
 耐造	nai zao	550
+致死量	zhi si liang	550
 获奖感言	huo jiang gan yan	550
 角色厨	jue se chu	550
 贵替	gui ti	550
+超显白	chao xian bai	550
 连滚带爬	lian gun dai pa	550
 造句潮	zao ju chao	550
 重装游戏	zhong zhuang you xi	550
 需求验证	xu qiu yan zheng	550
+韩女	han nv	550
 鼠标消失	shu biao xiao shi	550
 一人食	yi ren shi	520
 仿妆	fang zhuang	520
@@ -1862,12 +1888,17 @@
 避坑	bi keng	520
 随舞	sui wu	520
 不想学习	bu xiang xue xi	500
+世一上	shi yi shang	500
 人工智能伴侣	ren gong zhi neng ban lv	500
+内娱	nei yu	500
 农历历法	nong li li fa	500
+出图	chu tu	500
 卡点	ka dian	500
 即时零售	ji shi ling shou	500
 只为这一刻	zhi wei zhe yi ke	500
+固粉	gu fen	500
 大小月	da xiao yue	500
+宣发	xuan fa	500
 干皮	gan pi	500
 平铺晾干	ping pu liang gan	500
 应援	ying yuan	500
@@ -1902,6 +1933,8 @@
 钝感干饭	dun gan gan fan	500
 锐评	rui ping	500
 青年友好型	qing nian you hao xing	500
+二游	er you	480
+战棋	zhan qi	480
 刷酸	shua suan	470
 水屋	shui wu	470
 烟酰胺	yan xian an	470
@@ -1918,11 +1951,117 @@
 瞪羚企业	deng ling qi ye	450
 硬整	ying zheng	450
 群嘲	qun chao	450
+一图流	yi tu liu	400
+一拖二	yi tuo er	400
+串烧	chuan shao	400
+亚音速	ya yin su	400
+享瘦	xiang shou	400
+人走茶凉	ren zou cha liang	400
+介个	jie ge	400
+仰拍	yang pai	400
 修罗场	xiu luo chang	400
+傣味	dai wei	400
+全妆	quan zhuang	400
 具象化	ju xiang hua	400
 养娃	yang wa	400
+养白	yang bai	400
+冷调	leng diao	400
+冻梨	dong li	400
+减脂期	jian zhi qi	400
+减脂餐	jian zhi can	400
+减龄	jian ling	400
+剧粉	ju fen	400
+北鼻	bei bi	400
+华夫饼	hua fu bing	400
+卡粉	ka fen	400
+卧蚕笔	wo can bi	400
+发旋	fa xuan	400
 发癫	fa dian	400
 同框	tong kuang	400
+听播客	ting bo ke	400
+大写意	da xie yi	400
+大酱	da jiang	400
+妆面	zhuang mian	400
+媚粉	mei fen	400
+官图	guan tu	400
+宽肩	kuan jian	400
+小撇步	xiao pie bu	400
+屠版	tu ban	400
+微喇裤	wei la ku	400
+手倒立	shou dao li	400
+手帐	shou zhang	400
+抢票	qiang piao	400
+报菜名	bao cai ming	400
+掉秤	diao cheng	400
 排面	pai mian	400
+提分	ti fen	400
+搓招	cuo zhao	400
+敏肌	min ji	400
+早八	zao ba	400
+明牌	ming pai	400
+显白	xian bai	400
+晕染	yun ran	400
+普女	pu nv	400
+暗区	an qu	400
+最夯	zui hang	400
+欧尼	ou ni	400
+欧巴	ou ba	400
+水光霜	shui guang shuang	400
+求图	qiu tu	400
+汤饭	tang fan	400
+泼彩	po cai	400
+淡颜	dan yan	400
+点歌单	dian ge dan	400
+炼字	lian zi	400
+爆杀	bao sha	400
+片单	pian dan	400
+牛肚	niu du	400
+独游	du you	400
+猴面包树	hou mian bao shu	400
+生僻字	sheng pi zi	400
+男爱豆	nan ai dou	400
+白巧克力	bai qiao ke li	400
+白月光	bai yue guang	400
+百香果	bai xiang guo	400
+石锭	shi ding	400
 破圈	po quan	400
+礼崩乐坏	li beng yue huai	400
+神图	shen tu	400
+秘笈	mi ji	400
+笑麻	xiao ma	400
+米肠	mi chang	400
+粘稠	nian chou	400
+精神药物	jing shen yao wu	400
+素颜霜	su yan shuang	400
+绘圈	hui quan	400
+给力	gei li	400
+缎光	duan guang	400
+美妆控	mei zhuang kong	400
 老中	lao zhong	400
+臀型	tun xing	400
+臭鱼	chou yu	400
+艾条	ai tiao	400
+艾柱	ai zhu	400
+艾灸	ai jiu	400
+菌菇	jun gu	400
+虾堡	xia bao	400
+血源	xue yuan	400
+袪魅	qu mei	400
+败犬	bai quan	400
+超吸睛	chao xi jing	400
+软烂	ruan lan	400
+造梦	zao meng	400
+钩织	gou zhi	400
+长红	zhang hong	400
+阔腿	kuo tui	400
+随拍	sui pai	400
+雪蟹	xue xie	400
+非粉	fei fen	400
+韩妆	han zhuang	400
+韩餐	han can	400
+食记	shi ji	400
+高颜值	gao yan zhi	400
+鬼图	gui tu	400
+鱼酱	yu jiang	400
+鸡腿肉	ji tui rou	400
+麻薯	ma shu	400
