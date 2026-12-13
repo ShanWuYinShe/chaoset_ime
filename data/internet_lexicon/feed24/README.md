@@ -4,7 +4,7 @@
 
 | 文件 | 平台 | 验收条数 | 样本口径 |
 |---|---|---:|---|
-| `weibo_lexicon.tsv` | 微博 newlogin 桌面 | 124 | 24 轮，评论优先，登录弹窗点 X/Escape 刷新 |
+| `weibo_lexicon.tsv` | 微博 newlogin 桌面 | 124 | 23 轮（round1–23），评论优先，登录弹窗点 X/Escape 刷新 |
 | `tieba_lexicon.tsv` | 贴吧首页/公开吧页 | 53 | 33 轮，楼层优先，hottopic 枯竭后轮换吧页+pn |
 | `xhs_lexicon.tsv` | rednote `/zh` | 477 | 65 轮，登录弹窗点关闭/刷新 |
 | `bili_lexicon.tsv` | B 站公开视频评论 | 17 | 累计 4,477 视频/5,917 评论，影子 DOM 评论优先 |
