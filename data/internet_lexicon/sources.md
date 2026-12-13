@@ -30,6 +30,10 @@
 | `weibo_feed3` | [微博桌面入口](https://weibo.com/newlogin?tabtype=weibo&gid=102803&openLoginLayer=0&url=https://weibo.com/) | 第三轮：150 屏/409 feed/21 详情/198 评论，13 词 |
 | `tieba_feed3` | [贴吧桌面首页](https://tieba.baidu.com/)、[热议榜](https://tieba.baidu.com/hottopic/browse/topicList?res_type=1) | 第三轮：198 帖/30 详情/200 评论，45 词；登录框逐帖关闭 |
 | `xhs_feed3` | [rednote /zh](https://www.rednote.com/zh) | 第三轮：501 卡片/30 详情/178 评论，113 词 |
+| `feed24_weibo` | [微博桌面入口](https://weibo.com/newlogin?tabtype=weibo&gid=102803&openLoginLayer=0&url=https://weibo.com/) | 24h 滚动：24 轮、评论优先，124 词；登录弹窗点 X/Escape 刷新 |
+| `feed24_tieba` | [贴吧首页](https://tieba.baidu.com/)、公开吧页 | 24h 滚动：33 轮、楼层优先，53 词；hottopic 枯竭后轮换吧页+pn |
+| `feed24_xhs` | [rednote /zh](https://www.rednote.com/zh) | 24h 滚动：65 轮、评论优先，477 词；登录弹窗点关闭/刷新 |
+| `feed24_bili` | [B 站](https://www.bilibili.com/) 公开视频评论 | 24h 滚动：4,477 视频/5,917 评论、影子 DOM 评论优先，17 词 |
 | `dataset_access` | [mOSCAR](https://hf-mirror.com/datasets/oscar-corpus/mOSCAR)、[ChineseWebText2.0](https://hf-mirror.com/datasets/CASIA-LM/ChineseWebText2.0)、[CMRC2018](https://hf-mirror.com/datasets/hfl/cmrc2018)、[LCCC](https://github.com/thu-coai/CDial-GPT) | 合法公开数据集方法；聚划算 1 条新增 |
 | `media2025` | [澎湃：2025 年度流行词探析](https://m.thepaper.cn/newsDetail_forward_32380020) | 从从容容/匆匆忙忙等表达 |
 | `tieba2025` | [「何意味」在中文互联网上的流变与解构](https://www.qingshuige.ink/blog/%E4%BD%95%E6%84%8F%E5%91%B3%E5%9C%A8%E4%B8%AD%E6%96%87%E4%BA%92%E8%81%94%E7%BD%91%E4%B8%8A%E7%9A%84%E6%B5%81%E5%8F%98%E4%B8%8E%E8%A7%A3%E6%9E%84/) | 何意味/贴吧抽象文化词条 |
