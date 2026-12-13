@@ -1,0 +1,675 @@
+# chaoset 中文互联网分类词库 - 24h 滚动取样新增（2026-12-13）
+# 来源：微博/贴吧/rednote/B 站公开页面取样，主 agent 验收；详见 data/internet_lexicon/feed24/acceptance.md
+# 格式：词	拼音	权重
+#
+一巡	yi xun	800
+一步胶	yi bu jiao	700
+一荤一素	yi hun yi su	700
+七周年	qi zhou nian	700
+三眼灶	san yan zao	550
+三联	san lian	1000
+三观不正	san guan bu zheng	700
+上脑	shang nao	550
+上诉书	shang su shu	500
+下季	xia ji	500
+下巴后缩	xia ba hou suo	550
+下饭菜	xia fan cai	700
+不得劲	bu de jin	700
+不成膜	bu cheng mo	550
+丑卡	chou ka	550
+专票	zhuan piao	600
+中筋	zhong jin	550
+中药包	zhong yao bao	550
+中长款	zhong chang kuan	550
+串子	chuan zi	600
+串珠包	chuan zhu bao	700
+主包	zhu bao	800
+主舞	zhu wu	500
+二专	er zhuan	550
+二审	er shen	700
+二巡	er xun	500
+二开	er kai	700
+二搭	er da	700
+互殴	hu ou	500
+五人组	wu ren zu	500
+亚服	ya fu	700
+交换生	jiao huan sheng	550
+亲签	qin qian	700
+仙曲	xian qu	550
+代餐	dai can	550
+以油养肤	yi you yang fu	550
+优先登机	you xian deng ji	800
+优先购	you xian gou	550
+优先通道	you xian tong dao	800
+传明酸	chuan ming suan	800
+伪厚涂	wei hou tu	700
+伴手礼	ban shou li	550
+低筋	di jin	550
+体制内	ti zhi nei	550
+体服	ti fu	700
+体验感	ti yan gan	550
+你司	ni si	600
+修容刷	xiu rong shua	700
+修容盘	xiu rong pan	700
+修容笔	xiu rong bi	550
+修护精华	xiu hu jing hua	550
+修机	xiu ji	600
+修眉刀	xiu mei dao	700
+假吃	jia chi	550
+假白	jia bai	550
+偏颌	pian he	550
+健康餐	jian kang can	550
+光泽感	guang ze gan	550
+克重	ke zhong	700
+兑换券	dui huan quan	800
+党政办	dang zheng ban	600
+全屋定制	quan wu ding zhi	700
+全景相机	quan jing xiang ji	550
+全盘皆输	quan pan jie shu	500
+全需	quan xu	700
+全麦	quan mai	550
+兴趣班	xing qu ban	550
+兼项	jian xiang	800
+内双	nei shuang	550
+内搭	nei da	800
+冒菜	mao cai	550
+冬令时	dong ling shi	550
+冬奥	dong ao	500
+冬阴功	dong yin gong	700
+冰茶	bing cha	600
+冲分	chong fen	2200
+冷棕	leng zong	550
+冷皮	leng pi	550
+净饮机	jing yin ji	550
+减重	jian zhong	600
+凤梨酥	feng li su	550
+刀锋刷	dao feng shua	550
+划走	hua zou	600
+删博	shan bo	500
+删封	shan feng	1100
+前调	qian diao	550
+前锯肌	qian ju ji	700
+剧场版	ju chang ban	800
+剧版	ju ban	500
+加仓	jia cang	500
+加场	jia chang	500
+加衣	jia yi	500
+助眠	zhu mian	900
+勾线	gou xian	550
+区服	qu fu	700
+南瓜泥	nan gua ni	550
+博饼	bo bing	700
+卡包	ka bao	700
+卡池	ka chi	600
+卡萨塔	ka sa ta	700
+卡面	ka mian	700
+卧蚕	wo can	700
+卷发棒	juan fa bang	550
+卷度	juan du	700
+卸妆膏	xie zhuang gao	800
+厚敷	hou fu	550
+原相机	yuan xiang ji	550
+原研药	yuan yan yao	700
+去屑	qu xie	550
+双切	shuang qie	600
+双头修容	shuang tou xiu rong	700
+双椒	shuang jiao	550
+双皮奶	shuang pi nai	500
+双肩包	shuang jian bao	550
+双麻花辫	shuang ma hua bian	700
+发尾	fa wei	700
+发微博	fa wei bo	500
+发膜	fa mo	550
+发酵水	fa jiao shui	550
+古偶	gu ou	500
+古法酥饼	gu fa su bing	700
+古着	gu zhe	550
+古言	gu yan	550
+可丽饼	ke li bing	550
+可燃冰	ke ran bing	700
+可颂	ke song	550
+吊篮	diao lan	500
+同担	tong dan	500
+吸奶器	xi nai qi	800
+告密者	gao mi zhe	600
+告赢	gao ying	500
+告黑	gao hei	700
+味增汤	wei zeng tang	550
+和牛	he niu	700
+咖位	ka wei	500
+咸蛋黄	xian dan huang	700
+哇塞	wa sai	800
+哑火	ya huo	500
+哥布林	ge bu lin	600
+唇冻	chun dong	700
+唇纹	chun wen	550
+唇蜜	chun mi	550
+唇釉	chun you	550
+唱衰	chang shuai	600
+商务签	shang wu qian	700
+四果汤	si guo tang	550
+回坑	hui keng	600
+回头签	hui tou qian	550
+团服	tuan fu	550
+团本	tuan ben	600
+团综	tuan zong	500
+固态胶	gu tai jiao	700
+固玩	gu wan	600
+国单	guo dan	800
+国家补贴	guo jia bu tie	1300
+国际服	guo ji fu	800
+图形推理	tu xing tui li	800
+圈外人	quan wai ren	500
+圈速	quan su	500
+土味情话	tu wei qing hua	700
+圣印	sheng yin	600
+圣诞集市	sheng dan ji shi	550
+地三鲜	di san xian	550
+塑料脸	su liao lian	700
+增伤	zeng shang	600
+增距镜	zeng ju jing	700
+复热	fu re	550
+多用膏	duo yong gao	700
+夜排	ye pai	600
+夜行衣	ye xing yi	600
+大促	da cu	550
+大地色	da di se	700
+大小脸	da xiao lian	550
+大男主	da nan zhu	500
+大粉	da fen	500
+大菠萝	da bo luo	600
+大血包	da xue bao	600
+天文钟	tian wen zhong	550
+太子少保	tai zi shao bao	700
+央妈	yang ma	600
+奢牌	she pai	500
+奥莱	ao lai	700
+女一	nv yi	800
+女二	nv er	900
+奶冻	nai dong	550
+妆包	zhuang bao	700
+妆效	zhuang xiao	550
+妈生感	ma sheng gan	550
+妈生票	ma sheng piao	500
+姜茶	jiang cha	500
+婴儿票	ying er piao	550
+季后赛	ji hou sai	600
+学生党	xue sheng dang	700
+学生签	xue sheng qian	900
+宅舞	zhai wu	550
+安全座椅	an quan zuo yi	700
+安瓶	an ping	800
+完赛	wan sai	500
+官抖	guan dou	500
+官摄	guan she	600
+定妆	ding zhuang	700
+实体专辑	shi ti zhuan ji	550
+宠粉	chong fen	600
+寿喜烧	shou xi shao	550
+寿喜锅	shou xi guo	550
+封层	feng ceng	800
+小妙招	xiao miao zhao	550
+小孩哥	xiao hai ge	550
+小屁孩	xiao pi hai	600
+小番茄	xiao fan qie	700
+小肉串	xiao rou chuan	550
+小蛋糕	xiao dan gao	550
+小裤衩	xiao ku cha	700
+小道消息	xiao dao xiao xi	500
+少女心	shao nv xin	700
+尿不湿	niao bu shi	550
+居家健身	ju jia jian shen	700
+峡湾	xia wan	550
+川味	chuan wei	550
+已三连	yi san lian	1500
+巴适	ba shi	550
+希腊沙拉	xi la sha la	550
+帖主	tie zhu	600
+帝王蟹	di wang xie	550
+带饭	dai fan	550
+帮打	bang da	600
+干唇	gan chun	800
+干敏皮	gan min pi	550
+干枯毛躁	gan ku mao zao	700
+平涂	ping tu	550
+平行世界	ping xing shi jie	700
+应援棒	ying yuan bang	700
+店铺设计	dian pu she ji	550
+延播	yan bo	600
+开菲尔菌	kai fei er jun	550
+异画	yi hua	900
+影厅	ying ting	500
+微整	wei zheng	550
+德牧	de mu	500
+德鲁伊	de lu yi	900
+必过	bi guo	600
+快闪店	kuai shan dian	550
+性转	xing zhuan	600
+恋综	lian zong	700
+恐高	kong gao	550
+成人礼	cheng ren li	600
+成王败寇	cheng wang bai kou	500
+成膜	cheng mo	700
+战技	zhan ji	800
+战损	zhan sun	550
+扁头	bian tou	550
+扁平足	bian ping zu	700
+手作	shou zuo	550
+手抓饭	shou zhua fan	700
+手残党	shou can dang	550
+打卡牌	da ka pai	700
+打抛饭	da pao fan	550
+打歌	da ge	500
+打歌服	da ge fu	550
+打蛋器	da dan qi	700
+扮丑	ban chou	500
+承伤	cheng shang	600
+技术活	ji shu huo	500
+抗炎饮食	kang yan yin shi	550
+折耳根	zhe er gen	550
+护剧	hu ju	600
+护发精油	hu fa jing you	800
+披萨	pi sa	550
+抽电	chou dian	600
+拆卡	chai ka	550
+拉拉裤	la la ku	700
+拉篮	la lan	550
+拉腿	la tui	600
+拉花	la hua	550
+拉表	la biao	500
+拼团	pin tuan	1200
+持久度	chi jiu du	550
+持妆	chi zhuang	550
+指甲盖	zhi jia gai	550
+换线	huan xian	700
+排片	pai pian	500
+推流	tui liu	700
+搓泥	cuo ni	550
+搜题	sou ti	550
+摆盘	bai pan	550
+摩卡色	mo ka se	550
+收纳包	shou na bao	700
+收纳盒	shou na he	700
+放题	fang ti	550
+放饭	fang fan	500
+敏宝	min bao	550
+敏感肌	min gan ji	700
+敏皮	min pi	550
+救球	jiu qiu	600
+散粉	san fen	500
+数字游民	shu zi you min	700
+新专	xin zhuan	550
+新中式	xin zhong shi	550
+新国标	xin guo biao	800
+新疆菜	xin jiang cai	550
+方圆脸	fang yuan lian	550
+无偿自印	wu chang zi yin	550
+无料	wu liao	550
+日行一善	ri xing yi shan	500
+星闪	xing shan	500
+春敏	chun min	550
+显黑	xian hei	550
+普拉提	pu la ti	550
+暖调	nuan diao	550
+暧昧期	ai mei qi	700
+曲屏	qu ping	600
+曲绘	qu hui	600
+有色面霜	you se mian shuang	550
+木质香水	mu zhi xiang shui	550
+木须肉	mu xu rou	700
+本甲	ben jia	700
+杂志架	za zhi jia	550
+松弛感	song chi gan	550
+板绘	ban hui	800
+果冻胶	guo dong jiao	550
+枫糖浆	feng tang jiang	700
+染发膏	ran fa gao	700
+染唇	ran chun	550
+树屋	shu wu	550
+根正苗红	gen zheng miao hong	500
+格纹	ge wen	550
+桌垫	zhuo dian	700
+梦女	meng nv	600
+检修口	jian xiu kou	700
+椒麻鸡	jiao ma ji	700
+椰子鸡	ye zi ji	550
+椰香	ye xiang	550
+榛果	zhen guo	550
+橡木苔	xiang mu tai	700
+欧冠	ou guan	800
+正缘	zheng yuan	800
+正赛	zheng sai	500
+毛血旺	mao xue wang	700
+气炸锅	qi zha guo	900
+水上森林	shui shang sen lin	700
+水光感	shui guang gan	550
+水波纹卷	shui bo wen juan	550
+水洗棉	shui xi mian	550
+永生花	yong sheng hua	700
+汉堡节	han bao jie	700
+沙茶	sha cha	500
+河粉	he fen	550
+油头	you tou	700
+油焖笋	you men sun	550
+油边	you bian	700
+泄题	xie ti	500
+法棍	fa gun	700
+泡打粉	pao da fen	700
+泡泡袖	pao pao xiu	700
+泡脚桶	pao jiao tong	550
+泡菜饼	pao cai bing	550
+波兰种	bo lan zhong	550
+波点	bo dian	550
+泪沟	lei gou	700
+泰奶	tai nai	550
+泰式鸡饭	tai shi ji fan	550
+洗头盆	xi tou pen	700
+洞洞板	dong dong ban	550
+派克服	pai ke fu	900
+流沙包	liu sha bao	700
+浓颜	nong yan	550
+浮粉	fu fen	550
+海南鸡饭	hai nan ji fan	700
+海蛎饼	hai li bing	550
+海鲜自助	hai xian zi zhu	550
+涉华	she hua	500
+淡奶油	dan nai you	550
+混干	hun gan	550
+混染	hun ran	700
+混池	hun chi	800
+混油	hun you	550
+清北	qing bei	500
+清者自清	qing zhe zi qing	500
+清透	qing tou	550
+渔夫帽	yu fu mao	550
+湿发	shi fa	550
+湿敷棉	shi fu mian	550
+漂亮饭	piao liang fan	700
+潮汕汤粉	chao shan tang fen	550
+火术	huo shu	600
+灯牌	deng pai	600
+灰紫色	hui zi se	700
+炒拨拉	chao bo la	700
+炕锅羊肉	kang guo yang rou	550
+炸串	zha chuan	550
+炸鸡腿	zha ji tui	700
+烂剧	lan ju	600
+烙锅	lao guo	700
+烟火气	yan huo qi	700
+烧椒	shao jiao	550
+烧鸡饭	shao ji fan	550
+焦糖栗子	jiao tang li zi	700
+焦香	jiao xiang	550
+煎包	jian bao	550
+熟练度	shu lian du	500
+爱用物	ai yong wu	550
+版型	ban xing	550
+牛棒骨	niu bang gu	550
+牛筋粉	niu jin fen	700
+牛肉汉堡	niu rou han bao	700
+牛肋条	niu lei tiao	700
+牛肠	niu chang	700
+牛膝骨	niu xi gu	700
+特典	te dian	500
+狗血	gou xue	700
+独狼	du lang	700
+猪脚饭	zhu jiao fan	700
+猫眼甲	mao yan jia	550
+猫眼甲油	mao yan jia you	550
+猫眼美甲	mao yan mei jia	700
+玫瑰纯露	mei gui chun lu	700
+玫瑰香氛	mei gui xiang fen	700
+玫红色	mei hong se	700
+现生	xian sheng	500
+玻璃唇	bo li chun	550
+玻璃烤盘	bo li kao pan	700
+琥珀糖	hu po tang	550
+甘醇酸	gan chun suan	550
+甜口	tian kou	700
+甜皮鸭	tian pi ya	700
+甜虾	tian xia	700
+生命树	sheng ming shu	900
+生图	sheng tu	500
+生巧	sheng qiao	550
+生日会	sheng ri hui	600
+甲油胶	jia you jiao	800
+甲片	jia pian	550
+电影感	dian ying gan	700
+电狗	dian gou	600
+电诈	dian zha	600
+男一	nan yi	700
+男三	nan san	550
+男二	nan er	900
+男五	nan wu	550
+番茄锅	fan qie guo	700
+痘肌	dou ji	550
+白巧淋面	bai qiao lin mian	550
+白番茄	bai fan qie	700
+皇牌	huang pai	800
+皮皮虾	pi pi xia	700
+直屏	zhi ping	500
+直板夹	zhi ban jia	550
+眼影盘	yan ying pan	700
+矜贵	jin gui	500
+短甲	duan jia	700
+破盾	po dun	700
+硅霜	gui shuang	700
+神裤	shen ku	550
+神颜	shen yan	500
+禁语	jin yu	600
+秋葵	qiu kui	550
+科创	ke chuang	500
+稳中求进	wen zhong qiu jin	500
+空心冰	kong xin bing	550
+空气防晒	kong qi fang shai	700
+穿戴甲	chuan dai jia	700
+穿衣自由	chuan yi zi you	700
+窥屏	kui ping	600
+立牌	li pai	500
+端水	duan shui	700
+笔刷	bi shua	550
+笔袋	bi dai	550
+签绘	qian hui	800
+粉圈	fen quan	600
+粉底刷	fen di shua	550
+粉籍	fen ji	500
+粉质	fen zhi	550
+粘土	nian tu	550
+粘钻	zhan zuan	550
+精华油	jing hua you	550
+精梳棉	jing shu mian	550
+精气神	jing qi shen	500
+精酿	jing niang	700
+糖醋鱼	tang cu yu	550
+糖霜	tang shuang	800
+糙米饭	cao mi fan	550
+素人	su ren	500
+紫菜包饭	zi cai bao fan	550
+紫藤花	zi teng hua	500
+紫装	zi zhuang	600
+红温	hong wen	500
+红米肠	hong mi chang	550
+红血丝	hong xue si	550
+纯棉布料	chun mian bu liao	700
+纸包蛋糕	zhi bao dan gao	700
+纸片人	zhi pian ren	550
+纸绘	zhi hui	700
+细软塌	xi ruan ta	700
+细闪	xi shan	700
+绿字	lv zi	700
+缺搭子	que da zi	2000
+网爆	wang bao	600
+羊刀	yang dao	600
+羊肉面	yang rou mian	550
+美哭	mei ku	500
+美甲美睫	mei jia mei jie	550
+美睫	mei jie	550
+老粉	lao fen	500
+考前	kao qian	700
+耐力赛	nai li sai	600
+耳返	er fan	700
+肉桂卷	rou gui juan	700
+肉糜	rou mi	550
+肉蟹煲	rou xie bao	700
+肝吸虫	gan xi chong	500
+肤感	fu gan	550
+胆管癌	dan guan ai	500
+背板	bei ban	500
+胎心	tai xin	600
+胡辣汤	hu la tang	700
+胶笔	jiao bi	550
+胸垫	xiong dian	550
+胸贴	xiong tie	550
+能量棒	neng liang bang	550
+脆片	cui pian	550
+脏衣篓	zang yi lou	550
+脑婆	nao po	600
+脱妆	tuo zhuang	550
+脱毛仪	tuo mao yi	700
+脸模	lian mo	700
+腐皮	fu pi	700
+腰线	yao xian	550
+臀推	tun tui	700
+臀腿	tun tui	550
+自印	zi yin	550
+自拍杆	zi pai gan	700
+自然卷	zi ran juan	700
+自雷	zi lei	800
+至臻	zhi zhen	1000
+舒芙蕾	shu fu lei	700
+航司	hang si	700
+艾特	ai te	500
+芒果慕斯	mang guo mu si	550
+芝士披萨	zhi shi pi sa	700
+花甲粉	hua jia fen	550
+花美男	hua mei nan	700
+苦荞	ku qiao	800
+苹果糖	ping guo tang	700
+荞麦面	qiao mai mian	500
+营销号	ying xiao hao	800
+葡萄果冻	pu tao guo dong	550
+蒜爆鱼	suan bao yu	700
+蓝莓蛋糕	lan mei dan gao	700
+薄涂	bao tu	700
+薄肌	bao ji	550
+虚焊	xu han	600
+蛋包饭	dan bao fan	700
+蛋糕胚	dan gao pei	700
+蛋饺	dan jiao	700
+蜜粉饼	mi fen bing	700
+街拍	jie pai	550
+补光灯	bu guang deng	800
+补涂	bu tu	700
+装绑	zhuang bang	700
+裸色	luo se	700
+西兰花	xi lan hua	550
+视后	shi hou	600
+训练赛	xun lian sai	500
+评论区	ping lun qu	800
+试训	shi xun	500
+调香	diao xiang	550
+谷朊粉	gu ruan fen	550
+豆花	dou hua	700
+豆花米线	dou hua mi xian	550
+象拔蚌	xiang ba bang	550
+贝果	bei guo	700
+贡菜	gong cai	700
+赛训	sai xun	600
+赤脚徒步	chi jiao tu bu	550
+跟唱	gen chang	500
+跟练	gen lian	550
+跟训	gen xun	550
+蹲蹲	dun dun	700
+身体乳	shen ti ru	700
+身体喷雾	shen ti pen wu	550
+车厘子	che li zi	700
+车载香薰	che zai xiang xun	700
+辅助位	fu zhu wei	550
+辣椒面	la jiao mian	550
+辨识度	bian shi du	550
+进山费	jin shan fei	550
+追凶	zhui xiong	600
+追思会	zhui si hui	500
+追责	zhui ze	500
+退出键	tui chu jian	700
+退圈	tui quan	500
+送髋	song kuan	700
+逃班	tao ban	600
+选物店	xuan wu dian	550
+逐字稿	zhu zi gao	700
+遮瑕刷	zhe xia shua	550
+鄙视链	bi shi lian	700
+酸黄瓜	suan huang gua	700
+醒发	xing fa	550
+野榜	ye bang	1100
+金贴	jin tie	600
+钓系	diao xi	550
+铝型材	lv xing cai	700
+锁骨发	suo gu fa	550
+锅包肉	guo bao rou	600
+锅气	guo qi	550
+错题	cuo ti	550
+长剧	zhang ju	600
+长鼻猴	zhang bi hou	700
+闪片	shan pian	700
+阔腿裤	kuo tui ku	550
+阔面	kuo mian	550
+防战	fang zhan	600
+防晒喷雾	fang shai pen wu	550
+防晒帽	fang shai mao	700
+防晒水	fang shai shui	700
+防晒衣	fang shai yi	550
+防沉迷	fang chen mi	500
+阴谋论	yin mou lun	500
+难评	nan ping	550
+集章	ji zhang	550
+集采	ji cai	500
+雏菊灯	chu ju deng	800
+雪靴	xue xue	550
+雷点	lei dian	700
+青提	qing ti	550
+非遗	fei yi	500
+面包脑袋	mian bao nao dai	550
+面数	mian shu	550
+鞭炮笋	bian pao sun	800
+韩料	han liao	700
+题干	ti gan	550
+饭撒	fan sa	800
+饮品店	yin pin dian	550
+首刀	shou dao	500
+香拿铁	xiang na tie	600
+香氛护发	xiang fen hu fa	700
+香茅	xiang mao	550
+香草蛋糕	xiang cao dan gao	550
+香蕉片	xiang jiao pian	700
+马代	ma dai	700
+高位下拉	gao wei xia la	700
+高反	gao fan	550
+高定	gao ding	700
+高端局	gao duan ju	550
+高筋	gao jin	550
+高筋面粉	gao jin mian fen	550
+高良姜	gao liang jiang	700
+魔渊	mo yuan	600
+鱿鱼寿司	you yu shou si	550
+鲜椒牛肉	xian jiao niu rou	700
+鲷鱼烧	diao yu shao	800
+鲸落	jing luo	700
+鸡腿饭	ji tui fan	550
+鸡蛋沙拉	ji dan sha la	550
+鸡蛋液	ji dan ye	550
+鸡饭	ji fan	550
+鹅形架	e xing jia	700
+鹰嘴豆	ying zui dou	550
+麦芬	mai fen	700
+麻花辫	ma hua bian	900
+麻辣香锅	ma la xiang guo	550
+黄一白	huang yi bai	550
+黄变	huang bian	800
+黄桃酸奶	huang tao suan nai	700
+黄黑皮	huang hei pi	550
+黑松露	hei song lu	900
+黑梗	hei geng	500
+黑稿	hei gao	700
+黑评	hei ping	600
+鼻影	bi ying	700

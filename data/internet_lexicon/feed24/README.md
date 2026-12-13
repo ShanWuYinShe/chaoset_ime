@@ -11,6 +11,9 @@
 
 列：`term pinyin weight type source evidence_count`；`#` 开头为说明。
 
-主 agent 验收：从候选 783 条中并入 **671 条**（微博 124、贴吧 53、rednote 477、B 站 17）；拒绝专名/角色/截词/低质/敏感词，明细见 `acceptance.md`。
+主 agent 验收：从候选 783 条中并入 **671 条**（微博 124、贴吧 53、rednote 477、B 站 17）；拒绝专名/角色/截词/碎片/低质词，不因敏感单独过滤，明细见 `acceptance.md`。
+
+这 671 条已并入内置词库：新增 `data/categories/11_feed24_2026.tsv`，追加到 `data/dict_hot.tsv` 第 11 段，
+`data/dict_common.tsv` 由 200,160 增至 200,831 条；候选目录保留作来源与验收记录。
 
 边界：未登录、不绕验证；只取公开可见短文本；不提交原文/用户名；样本有界，不是全量。
