@@ -297,14 +297,14 @@ cd shims/macos
 提交前本地只需 `gofmt -l $(git ls-files '*.go')`（应无输出；剩余 Go = `cmd/chaoset-dictgen` 与
 `tools/check*`）、`go build ./...` 与 `make vet`（静态契约检查，均秒级）；
 `make build` 是 Go-free 的 Rust 构建（CLI + daemon + dictc），词库生成器另用 `make build-tools`。
-本地跑测试会占用 CPU 影响正常使用电脑。其余由 CI 的并行 job 覆盖（单次提交约 3-5 分钟出全部结论；
+本地跑测试会占用 CPU 影响正常使用电脑。其余由 CI 的并行 job 覆盖（各 job 结论与耗时以 `gh run view` 现取；
 本地/CI 分工见项目 AGENTS.md「CI 门禁与本地验证分工」）：
 
 | CI job | 覆盖内容 | 为什么不在本地跑 |
 |---|---|---|
 | lint | gofmt / go vet / workflow 结构 / 版本检查 / Windows GDI 契约 / 三端 UI 一致性（`check-uiparity`，含 Rust CLI 发行面）/ `make build`（Rust CLI+daemon+dictc） | 快，但统一在 CI 跑保证一致 |
-| test | `go test ./...`（剩余 Go = dictgen + checker）+ `cargo test`（crates 与 Slint 设置中心）+ core_test（真实 Rust daemon） | 约 30s |
-| race | `go test -race ./...`（剩余 Go 单测） | 最重的一项，本机 45s+ |
+| test | `go test ./...`（剩余 Go = dictgen + checker）+ `cargo test`（crates 与 Slint 设置中心）+ core_test（真实 Rust daemon） | 以 CI 实测为准 |
+| race | `go test -race ./...`（剩余 Go 单测） | 最重的一项，本机耗时以 `time` 现测为准 |
 | linux-e2e | 真实 ibus-daemon 下的组词/上屏/多实例隔离/中英切换/翻页；Linux 安装包自检（tar.gz/deb 必含设置窗模块与 `chaosetctl`） | 需要 dbus + ibus，占资源 |
 | macos-build | Rust universal 构建（chaosetd/chaosetctl/chaoset-import）+ macOS 壳 + ZIP 安装包 + 等价性 + 双端视觉一致性 + Rust 设置存储单测 | swiftc/cargo 构建 2-3 分钟 |
 | windows-build | `package_msvc.sh`（MSVC 编译 DLL/UI 宿主/`chaosetctl.exe` + NSIS 安装包 + ZIP 自检）；Go 无参与 | 需要 Windows runner + MSVC/NSIS，本机不装；每次提交都验证（不只在打 tag 时） |
@@ -343,7 +343,7 @@ GitHub runner 本身就是一次性 VM，再套 docker 要多花时间拉镜像�
 本地要预演 `setup-container.sh` 时先看它的挂载方式——`docker run -v "$ROOT":/src`
 是**本机绝对路径**的 bind mount，容器必须能按同一路径看到源码，所以：
 
-- **本机 OrbStack**：Docker 默认已迁远端 WSL（见 `docker-workflow`），本机 OrbStack
+- **本机 OrbStack**：Docker 默认按 `docker-workflow` 的远端执行口径，本机 OrbStack
   只在远端不可用时兜底，需手动打开、用完退出；它直连本机文件系统，脚本可直接跑。
 - **默认远端 Docker（WSL over SSH）**：`-v` 里的 macOS 路径在远端不存在，容器会挂到
   空目录、构建必然失败——先 `offload sync <仓库目录> <远端子目录>` 同步到

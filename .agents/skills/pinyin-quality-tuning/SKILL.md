@@ -162,7 +162,7 @@ git status --short                            # 确认改动回来了
 扫描器放在 `examples/`，**不要**把它放进被 stash 的 `src/`；跑完记得删除
 `examples/scan.rs`（`git status` 确认），不要提交扫描器。
 
-## 二、七个打分陷阱
+## 二、打分陷阱
 
 ### 陷阱 1：拼合造词的边界
 
