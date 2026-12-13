@@ -1,31 +1,31 @@
 word	pinyin	weight	type	sources
 健康码	jian kang ma	3000	词组	categories/6_tech_ai.tsv
 微信支付	wei xin zhi fu	3000	词组	categories/6_tech_ai.tsv
-冲分	chong fen	2200	词组	feed24_tieba
+冲分	chong fen	2200	词组	categories/11_feed24_2026.tsv,feed24_tieba
 拼多多	pin duo duo	2000	词组	categories/6_tech_ai.tsv
-缺搭子	que da zi	2000	词组	feed24_tieba
+缺搭子	que da zi	2000	词组	categories/11_feed24_2026.tsv,feed24_tieba
 行程码	xing cheng ma	2000	词组	categories/6_tech_ai.tsv
 大模型	da mo xing	1500	词组	categories/6_tech_ai.tsv,model
 小红书	xiao hong shu	1500	词组	categories/6_tech_ai.tsv
-已三连	yi san lian	1500	词组	feed24_bili
+已三连	yi san lian	1500	词组	categories/11_feed24_2026.tsv,feed24_bili
 新能源汽车	xin neng yuan qi che	1500	词组	categories/6_tech_ai.tsv
 滴滴	di di	1500	词组	categories/6_tech_ai.tsv
 移动支付	yi dong zhi fu	1500	词组	categories/6_tech_ai.tsv
 苹果手机	ping guo shou ji	1500	词组	categories/6_tech_ai.tsv
 饿了么	e le me	1500	词组	categories/6_tech_ai.tsv
-国家补贴	guo jia bu tie	1300	词组	feed24_bili
+国家补贴	guo jia bu tie	1300	词组	categories/11_feed24_2026.tsv,feed24_bili
 华为	hua wei	1200	词组	categories/6_tech_ai.tsv
 在线教育	zai xian jiao yu	1200	词组	categories/6_tech_ai.tsv
 小米	xiao mi	1200	词组	categories/6_tech_ai.tsv
 扫一扫	sao yi sao	1200	词组	categories/6_tech_ai.tsv
-拼团	pin tuan	1200	词组	feed24_tieba
+拼团	pin tuan	1200	词组	categories/11_feed24_2026.tsv,feed24_tieba
 智能家居	zhi neng jia ju	1200	词组	categories/6_tech_ai.tsv
 用户体验	yong hu ti yan	1200	词组	categories/6_tech_ai.tsv
 自动驾驶	zi dong jia shi	1200	词组	categories/6_tech_ai.tsv,model
-删封	shan feng	1100	词组	feed24_tieba
-野榜	ye bang	1100	词组	feed24_tieba
+删封	shan feng	1100	词组	categories/11_feed24_2026.tsv,feed24_tieba
+野榜	ye bang	1100	词组	categories/11_feed24_2026.tsv,feed24_tieba
 一键三连	yi jian san lian	1000	词组	categories/2_social_danmaku.tsv
-三联	san lian	1000	词组	feed24_bili
+三联	san lian	1000	词组	categories/11_feed24_2026.tsv,feed24_bili
 共享单车	gong xiang dan che	1000	词组	categories/2_social_danmaku.tsv
 区块链	qu kuai lian	1000	词组	categories/6_tech_ai.tsv,model
 复盘	fu pan	1000	词组	categories/3_workplace.tsv
@@ -38,7 +38,7 @@ word	pinyin	weight	type	sources
 摸鱼	mo yu	1000	词组	categories/3_workplace.tsv
 氪金	ke jin	1000	词组	categories/4_gaming_acg.tsv
 算力	suan li	1000	词组	categories/6_tech_ai.tsv,model
-至臻	zhi zhen	1000	词组	feed24_tieba
+至臻	zhi zhen	1000	词组	categories/11_feed24_2026.tsv,feed24_tieba
 赋能	fu neng	1000	词组	categories/3_workplace.tsv
 闭环	bi huan	1000	词组	categories/3_workplace.tsv
 降本增效	jiang ben zeng xiao	1000	词组	categories/3_workplace.tsv
@@ -65,7 +65,7 @@ word	pinyin	weight	type	sources
 剧本杀	ju ben sha	900	词组	categories/8_lifestyle_consumption.tsv
 动作游戏	dong zuo you xi	900	词组	categories/4_gaming_acg.tsv
 助我破鼎	zhu wo po ding	900	词组	categories/9_2026_platform.tsv,official2025
-助眠	zhu mian	900	词组	feed24_xhs
+助眠	zhu mian	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 劳动仲裁	lao dong zhong cai	900	词组	categories/3_workplace.tsv
 单曲循环	dan qu xun huan	900	词组	categories/2_social_danmaku.tsv
 单身狗	dan shen gou	900	词组	categories/5_emotions_personas.tsv
@@ -87,8 +87,8 @@ word	pinyin	weight	type	sources
 大招	da zhao	900	词组	categories/4_gaming_acg.tsv
 天宫	tian gong	900	词组	categories/6_tech_ai.tsv
 夯拉榜	hang la bang	900	词组	categories/10_feed_2026.tsv,tieba_feed2
-女二	nv er	900	词组	feed24_xhs
-学生签	xue sheng qian	900	词组	feed24_xhs
+女二	nv er	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
+学生签	xue sheng qian	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 完播率	wan bo lv	900	词组	categories/2_social_danmaku.tsv
 实锤	shi chui	900	词组	categories/2_social_danmaku.tsv
 家人们	jia ren men	900	词组	categories/1_internet_slang.tsv
@@ -98,9 +98,9 @@ word	pinyin	weight	type	sources
 带货主播	dai huo zhu bo	900	词组	categories/2_social_danmaku.tsv
 年终奖	nian zhong jiang	900	词组	categories/3_workplace.tsv
 开放世界	kai fang shi jie	900	词组	categories/4_gaming_acg.tsv
-异画	yi hua	900	词组	feed24_tieba
+异画	yi hua	900	词组	categories/11_feed24_2026.tsv,feed24_tieba
 强迫症	qiang po zheng	900	词组	categories/5_emotions_personas.tsv
-德鲁伊	de lu yi	900	词组	feed24_tieba
+德鲁伊	de lu yi	900	词组	categories/11_feed24_2026.tsv,feed24_tieba
 恋爱脑	lian ai nao	900	词组	categories/5_emotions_personas.tsv
 恰饭	qia fan	900	词组	xhs_feed3
 情绪价值	qing xu jia zhi	900	词组	categories/5_emotions_personas.tsv
@@ -133,11 +133,11 @@ word	pinyin	weight	type	sources
 格局	ge ju	900	词组	categories/1_internet_slang.tsv
 欧皇	ou huang	900	词组	categories/4_gaming_acg.tsv
 残血	can xue	900	词组	categories/4_gaming_acg.tsv
-气炸锅	qi zha guo	900	词组	feed24_xhs
+气炸锅	qi zha guo	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 沉浸式	chen jin shi	900	词组	categories/1_internet_slang.tsv
 法宝	fa bao	900	词组	categories/4_gaming_acg.tsv
 法师	fa shi	900	词组	categories/4_gaming_acg.tsv
-派克服	pai ke fu	900	词组	feed24_xhs
+派克服	pai ke fu	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 流量密码	liu liang mi ma	900	词组	categories/2_social_danmaku.tsv
 渣女	zha nv	900	词组	categories/5_emotions_personas.tsv
 渣男	zha nan	900	词组	categories/5_emotions_personas.tsv
@@ -146,9 +146,9 @@ word	pinyin	weight	type	sources
 狂飙	kuang biao	900	词组	categories/1_internet_slang.tsv
 现金流	xian jin liu	900	词组	categories/3_workplace.tsv
 生产力	sheng chan li	900	词组	categories/6_tech_ai.tsv
-生命树	sheng ming shu	900	词组	feed24_xhs
+生命树	sheng ming shu	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 生椰拿铁	sheng ye na tie	900	词组	categories/8_lifestyle_consumption.tsv,model
-男二	nan er	900	词组	feed24_xhs
+男二	nan er	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 画饼	hua bing	900	词组	categories/1_internet_slang.tsv
 痛点	tong dian	900	词组	categories/3_workplace.tsv
 直播带货	zhi bo dai huo	900	词组	categories/2_social_danmaku.tsv
@@ -197,8 +197,8 @@ word	pinyin	weight	type	sources
 颗粒度	ke li du	900	词组	categories/3_workplace.tsv
 骚操作	sao cao zuo	900	词组	categories/1_internet_slang.tsv
 鸣潮	ming chao	900	词组	tieba_feed3
-麻花辫	ma hua bian	900	词组	feed24_xhs
-黑松露	hei song lu	900	词组	feed24_xhs
+麻花辫	ma hua bian	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
+黑松露	hei song lu	900	词组	categories/11_feed24_2026.tsv,feed24_xhs
 黑神话	hei shen hua	900	词组	categories/4_gaming_acg.tsv
 何意味	he yi wei	850	词组	categories/9_2026_platform.tsv,tieba2025
 发色	fa se	850	词组	categories/10_feed_2026.tsv,xhs_feed2
@@ -207,7 +207,7 @@ word	pinyin	weight	type	sources
 深度求索	shen du qiu suo	850	词组	categories/9_2026_platform.tsv,official2025
 玉玉症	yu yu zheng	850	词组	weibo_feed
 一周目	yi zhou mu	800	词组	categories/4_gaming_acg.tsv
-一巡	yi xun	800	词组	feed24_xhs
+一巡	yi xun	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 一整个	yi zheng ge	800	词组	categories/1_internet_slang.tsv
 一无所有	yi wu suo you	800	词组	categories/5_emotions_personas.tsv
 一秒破防	yi miao po fang	800	词组	categories/1_internet_slang.tsv
@@ -227,7 +227,7 @@ word	pinyin	weight	type	sources
 个性化推荐	ge xing hua tui jian	800	词组	categories/3_workplace.tsv
 个税申报	ge shui shen bao	800	词组	categories/3_workplace.tsv
 主动降噪	zhu dong jiang zao	800	词组	categories/6_tech_ai.tsv
-主包	zhu bao	800	词组	feed24_xhs
+主包	zhu bao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 主线任务	zhu xian ren wu	800	词组	categories/4_gaming_acg.tsv
 么么哒	me me da	800	词组	categories/7_characters_particles.tsv
 买买买	mai mai mai	800	词组	categories/7_characters_particles.tsv
@@ -254,10 +254,10 @@ word	pinyin	weight	type	sources
 伏地魔	fu di mo	800	词组	categories/4_gaming_acg.tsv
 伏笔	fu bi	800	词组	categories/4_gaming_acg.tsv
 休闲玩家	xiu xian wan jia	800	词组	categories/4_gaming_acg.tsv
-优先登机	you xian deng ji	800	词组	feed24_xhs
-优先通道	you xian tong dao	800	词组	feed24_xhs
+优先登机	you xian deng ji	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
+优先通道	you xian tong dao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 优化名单	you hua ming dan	800	词组	categories/3_workplace.tsv
-传明酸	chuan ming suan	800	词组	feed24_xhs
+传明酸	chuan ming suan	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 传火点	chuan huo dian	800	词组	categories/4_gaming_acg.tsv
 伤害不高	shang hai bu gao	800	词组	categories/1_internet_slang.tsv
 伺服电机	si fu dian ji	800	词组	categories/6_tech_ai.tsv
@@ -277,7 +277,7 @@ word	pinyin	weight	type	sources
 充电头	chong dian tou	800	词组	categories/6_tech_ai.tsv
 光刻机	guang ke ji	800	词组	categories/6_tech_ai.tsv
 光模块	guang mo kuai	800	词组	categories/6_tech_ai.tsv
-兑换券	dui huan quan	800	词组	feed24_bili
+兑换券	dui huan quan	800	词组	categories/11_feed24_2026.tsv,feed24_bili
 兑换码	dui huan ma	800	词组	categories/4_gaming_acg.tsv
 入坑	ru keng	800	词组	categories/4_gaming_acg.tsv
 入站必刷	ru zhan bi shua	800	词组	categories/2_social_danmaku.tsv
@@ -298,9 +298,9 @@ word	pinyin	weight	type	sources
 关注主播	guan zhu zhu bo	800	词组	categories/2_social_danmaku.tsv
 兵线	bing xian	800	词组	categories/4_gaming_acg.tsv
 养鱼	yang yu	800	词组	categories/5_emotions_personas.tsv
-兼项	jian xiang	800	词组	feed24_weibo
+兼项	jian xiang	800	词组	categories/11_feed24_2026.tsv,feed24_weibo
 内卷	nei juan	800	词组	categories/3_workplace.tsv
-内搭	nei da	800	词组	feed24_xhs
+内搭	nei da	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 冒烟测试	mao yan ce shi	800	词组	categories/3_workplace.tsv
 冲上热搜	chong shang re sou	800	词组	categories/2_social_danmaku.tsv
 冲啊	chong a	800	词组	categories/7_characters_particles.tsv
@@ -332,7 +332,7 @@ word	pinyin	weight	type	sources
 剁手	duo shou	800	词组	categories/2_social_danmaku.tsv
 剁手党	duo shou dang	800	词组	categories/2_social_danmaku.tsv
 前排	qian pai	800	词组	categories/2_social_danmaku.tsv
-剧场版	ju chang ban	800	词组	feed24_tieba
+剧场版	ju chang ban	800	词组	categories/11_feed24_2026.tsv,feed24_tieba
 剧情党	ju qing dang	800	词组	categories/4_gaming_acg.tsv
 剧透	ju tou	800	词组	categories/4_gaming_acg.tsv
 剧透预警	ju tou yu jing	800	词组	categories/4_gaming_acg.tsv
@@ -358,7 +358,7 @@ word	pinyin	weight	type	sources
 卫星通话	wei xing tong hua	800	词组	categories/6_tech_ai.tsv
 危机公关	wei ji gong guan	800	词组	categories/2_social_danmaku.tsv
 卷王	juan wang	800	词组	categories/3_workplace.tsv
-卸妆膏	xie zhuang gao	800	词组	feed24_xhs
+卸妆膏	xie zhuang gao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 压枪	ya qiang	800	词组	categories/4_gaming_acg.tsv
 厚乳拿铁	hou ru na tie	800	词组	categories/8_lifestyle_consumption.tsv
 原叶鲜奶茶	yuan ye xian nai cha	800	词组	categories/8_lifestyle_consumption.tsv
@@ -383,7 +383,7 @@ word	pinyin	weight	type	sources
 吗喽	ma lou	800	词组	categories/9_2026_platform.tsv,xhs2025
 吞吐量	tun tu liang	800	词组	categories/6_tech_ai.tsv
 吧唧	ba ji	800	词组	categories/8_lifestyle_consumption.tsv,xhs2025
-吸奶器	xi nai qi	800	词组	feed24_xhs
+吸奶器	xi nai qi	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 吸血	xi xue	800	词组	categories/4_gaming_acg.tsv
 呜呜呜	wu wu wu	800	词组	categories/7_characters_particles.tsv
 呵呵呵	he he he	800	词组	categories/7_characters_particles.tsv
@@ -391,7 +391,7 @@ word	pinyin	weight	type	sources
 命运的齿轮	ming yun de chi lun	800	词组	categories/1_internet_slang.tsv
 咱就是说	zan jiu shi shuo	800	词组	categories/1_internet_slang.tsv
 咸鱼	xian yu	800	词组	categories/5_emotions_personas.tsv
-哇塞	wa sai	800	词组	feed24_xhs
+哇塞	wa sai	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 哨兵模式	shao bing mo shi	800	词组	categories/6_tech_ai.tsv
 哮天犬	xiao tian quan	800	词组	categories/4_gaming_acg.tsv
 商业变现	shang ye bian xian	800	词组	categories/3_workplace.tsv
@@ -416,10 +416,10 @@ word	pinyin	weight	type	sources
 围观	wei guan	800	词组	categories/2_social_danmaku.tsv
 固件	gu jian	800	词组	categories/6_tech_ai.tsv
 固态电池	gu tai dian chi	800	词组	categories/6_tech_ai.tsv,model
-国单	guo dan	800	词组	feed24_tieba
+国单	guo dan	800	词组	categories/11_feed24_2026.tsv,feed24_tieba
 国潮	guo chao	800	词组	categories/1_internet_slang.tsv
-国际服	guo ji fu	800	词组	feed24_xhs
-图形推理	tu xing tui li	800	词组	feed24_xhs
+国际服	guo ji fu	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
+图形推理	tu xing tui li	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 图生图	tu sheng tu	800	词组	categories/6_tech_ai.tsv
 图鉴全开	tu jian quan kai	800	词组	categories/4_gaming_acg.tsv
 土地庙	tu di miao	800	词组	categories/4_gaming_acg.tsv
@@ -464,13 +464,13 @@ word	pinyin	weight	type	sources
 太抽象了	tai chou xiang le	800	词组	categories/1_internet_slang.tsv
 太绝了	tai jue le	800	词组	categories/1_internet_slang.tsv
 头皮发麻	tou pi fa ma	800	词组	categories/1_internet_slang.tsv
-女一	nv yi	800	词组	feed24_xhs
+女一	nv yi	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 妥了	tuo le	800	词组	categories/7_characters_particles.tsv
 妥妥的	tuo tuo de	800	词组	categories/7_characters_particles.tsv
 孤独患者	gu du huan zhe	800	词组	categories/5_emotions_personas.tsv
 守塔	shou ta	800	词组	categories/4_gaming_acg.tsv
 安排上了	an pai shang le	800	词组	categories/7_characters_particles.tsv
-安瓶	an ping	800	词组	feed24_xhs
+安瓶	an ping	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 完美闪避	wan mei shan bi	800	词组	categories/4_gaming_acg.tsv
 官配	guan pei	800	词组	categories/4_gaming_acg.tsv
 定身法	ding shen fa	800	词组	categories/4_gaming_acg.tsv
@@ -488,7 +488,7 @@ word	pinyin	weight	type	sources
 对话系统	dui hua xi tong	800	词组	categories/6_tech_ai.tsv
 对赌协议	dui du xie yi	800	词组	categories/3_workplace.tsv
 封号	feng hao	800	词组	categories/4_gaming_acg.tsv
-封层	feng ceng	800	词组	feed24_xhs
+封层	feng ceng	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 封烟	feng yan	800	词组	categories/4_gaming_acg.tsv
 封神	feng shen	800	词组	categories/1_internet_slang.tsv
 封神之作	feng shen zhi zuo	800	词组	categories/1_internet_slang.tsv
@@ -516,7 +516,7 @@ word	pinyin	weight	type	sources
 带薪拉屎	dai xin la shi	800	词组	categories/3_workplace.tsv
 带货	dai huo	800	词组	categories/2_social_danmaku.tsv
 带飞	dai fei	800	词组	categories/1_internet_slang.tsv
-干唇	gan chun	800	词组	feed24_xhs
+干唇	gan chun	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 年假清零	nian jia qing ling	800	词组	categories/3_workplace.tsv
 年度汇算	nian du hui suan	800	词组	categories/3_workplace.tsv
 年龄焦虑	nian ling jiao lv	800	词组	categories/5_emotions_personas.tsv
@@ -567,7 +567,7 @@ word	pinyin	weight	type	sources
 我真的会谢	wo zhen de hui xie	800	词组	categories/1_internet_slang.tsv
 戒糖	jie tang	800	词组	categories/5_emotions_personas.tsv
 战力	zhan li	800	词组	categories/4_gaming_acg.tsv
-战技	zhan ji	800	词组	feed24_tieba
+战技	zhan ji	800	词组	categories/11_feed24_2026.tsv,feed24_tieba
 战报	zhan bao	800	词组	categories/3_workplace.tsv
 戳棍	chuo gun	800	词组	categories/4_gaming_acg.tsv
 扁平化	bian ping hua	800	词组	categories/3_workplace.tsv
@@ -597,7 +597,7 @@ word	pinyin	weight	type	sources
 折叠车	zhe die che	800	词组	categories/8_lifestyle_consumption.tsv
 抢先看	qiang xian kan	800	词组	categories/2_social_danmaku.tsv
 抢福袋	qiang fu dai	800	词组	categories/2_social_danmaku.tsv
-护发精油	hu fa jing you	800	词组	feed24_xhs
+护发精油	hu fa jing you	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 护城河	hu cheng he	800	词组	categories/3_workplace.tsv
 护盾	hu dun	800	词组	categories/4_gaming_acg.tsv
 护眼屏	hu yan ping	800	词组	categories/6_tech_ai.tsv
@@ -660,7 +660,7 @@ word	pinyin	weight	type	sources
 教科书式	jiao ke shu shi	800	词组	categories/1_internet_slang.tsv
 散热	san re	800	词组	categories/6_tech_ai.tsv
 文创	wen chuang	800	词组	categories/8_lifestyle_consumption.tsv
-新国标	xin guo biao	800	词组	feed24_xhs
+新国标	xin guo biao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 新质生产力	xin zhi sheng chan li	800	词组	model
 无线充电	wu xian chong dian	800	词组	categories/6_tech_ai.tsv
 日更	ri geng	800	词组	categories/2_social_danmaku.tsv
@@ -695,7 +695,7 @@ word	pinyin	weight	type	sources
 来日方长	lai ri fang chang	800	词组	categories/1_internet_slang.tsv
 来财	lai cai	800	词组	categories/9_2026_platform.tsv,official2025
 杨枝甘露	yang zhi gan lu	800	词组	categories/8_lifestyle_consumption.tsv
-板绘	ban hui	800	词组	feed24_xhs
+板绘	ban hui	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 果茶	guo cha	800	词组	categories/8_lifestyle_consumption.tsv
 根器	gen qi	800	词组	categories/4_gaming_acg.tsv
 格局大了	ge ju da le	800	词组	categories/1_internet_slang.tsv
@@ -706,9 +706,9 @@ word	pinyin	weight	type	sources
 楼主	lou zhu	800	词组	categories/2_social_danmaku.tsv
 榜一	bang yi	800	词组	categories/2_social_danmaku.tsv
 榜一大哥	bang yi da ge	800	词组	categories/2_social_danmaku.tsv
-欧冠	ou guan	800	词组	feed24_bili
+欧冠	ou guan	800	词组	categories/11_feed24_2026.tsv,feed24_bili
 正式批	zheng shi pi	800	词组	categories/3_workplace.tsv
-正缘	zheng yuan	800	词组	feed24_xhs
+正缘	zheng yuan	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 母胎单身	mu tai dan shen	800	词组	categories/5_emotions_personas.tsv
 毕业	bi ye	800	词组	categories/3_workplace.tsv
 毕业装备	bi ye zhuang bei	800	词组	categories/4_gaming_acg.tsv
@@ -745,7 +745,7 @@ word	pinyin	weight	type	sources
 液冷	ye leng	800	词组	categories/6_tech_ai.tsv
 深度学习	shen du xue xi	800	词组	categories/6_tech_ai.tsv
 深空探测	shen kong tan ce	800	词组	categories/6_tech_ai.tsv
-混池	hun chi	800	词组	feed24_xhs
+混池	hun chi	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 清算	qing suan	800	词组	categories/3_workplace.tsv
 溜了溜了	liu le liu le	800	词组	categories/7_characters_particles.tsv
 满减	man jian	800	词组	categories/2_social_danmaku.tsv
@@ -815,7 +815,7 @@ word	pinyin	weight	type	sources
 生酪拿铁	sheng lao na tie	800	词组	categories/8_lifestyle_consumption.tsv
 用户画像	yong hu hua xiang	800	词组	categories/3_workplace.tsv
 甩锅	shuai guo	800	词组	categories/1_internet_slang.tsv
-甲油胶	jia you jiao	800	词组	feed24_xhs
+甲油胶	jia you jiao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 申诉成功	shen su cheng gong	800	词组	categories/2_social_danmaku.tsv
 电动车	dian dong che	800	词组	categories/6_tech_ai.tsv
 电商	dian shang	800	词组	categories/2_social_danmaku.tsv
@@ -834,7 +834,7 @@ word	pinyin	weight	type	sources
 白嫖党	bai piao dang	800	词组	categories/4_gaming_acg.tsv
 白莲花	bai lian hua	800	词组	categories/1_internet_slang.tsv
 白菜价	bai cai jia	800	词组	categories/3_workplace.tsv
-皇牌	huang pai	800	词组	feed24_tieba
+皇牌	huang pai	800	词组	categories/11_feed24_2026.tsv,feed24_tieba
 盐系	yan xi	800	词组	categories/5_emotions_personas.tsv
 盖章打卡	gai zhang da ka	800	词组	categories/8_lifestyle_consumption.tsv
 盲猜	mang cai	800	词组	categories/2_social_danmaku.tsv
@@ -909,7 +909,7 @@ word	pinyin	weight	type	sources
 筋斗云	jin dou yun	800	词组	categories/4_gaming_acg.tsv
 签到	qian dao	800	词组	categories/2_social_danmaku.tsv
 签字费	qian zi fei	800	词组	categories/3_workplace.tsv
-签绘	qian hui	800	词组	feed24_xhs
+签绘	qian hui	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 算力集群	suan li ji qun	800	词组	categories/6_tech_ai.tsv
 粉丝福利	fen si fu li	800	词组	categories/2_social_danmaku.tsv
 精准推送	jing zhun tui song	800	词组	categories/3_workplace.tsv
@@ -917,7 +917,7 @@ word	pinyin	weight	type	sources
 精神状态	jing shen zhuang tai	800	词组	categories/5_emotions_personas.tsv,model
 精神稳定	jing shen wen ding	800	词组	categories/5_emotions_personas.tsv
 精酿啤酒	jing niang pi jiu	800	词组	categories/8_lifestyle_consumption.tsv
-糖霜	tang shuang	800	词组	feed24_xhs
+糖霜	tang shuang	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 紧箍咒	jin gu zhou	800	词组	categories/4_gaming_acg.tsv
 红点	hong dian	800	词组	categories/4_gaming_acg.tsv
 约拍	yue pai	800	词组	categories/8_lifestyle_consumption.tsv
@@ -972,17 +972,17 @@ word	pinyin	weight	type	sources
 自我疗愈	zi wo liao yu	800	词组	categories/5_emotions_personas.tsv
 自然语言	zi ran yu yan	800	词组	categories/6_tech_ai.tsv
 自走棋	zi zou qi	800	词组	categories/4_gaming_acg.tsv
-自雷	zi lei	800	词组	feed24_tieba
+自雷	zi lei	800	词组	categories/11_feed24_2026.tsv,feed24_tieba
 舔到最后	tian dao zui hou	800	词组	categories/5_emotions_personas.tsv
 舔包	tian bao	800	词组	categories/4_gaming_acg.tsv
 良心推荐	liang xin tui jian	800	词组	categories/2_social_danmaku.tsv
 芜湖起飞	wu hu qi fei	800	词组	categories/7_characters_particles.tsv
 芭蕉扇	ba jiao shan	800	词组	categories/4_gaming_acg.tsv
 芯片	xin pian	800	词组	categories/6_tech_ai.tsv
-苦荞	ku qiao	800	词组	feed24_xhs
+苦荞	ku qiao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 获客	huo ke	800	词组	categories/3_workplace.tsv
 获客成本	huo ke cheng ben	800	词组	categories/3_workplace.tsv
-营销号	ying xiao hao	800	词组	feed24_xhs
+营销号	ying xiao hao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 落地成盒	luo di cheng he	800	词组	categories/4_gaming_acg.tsv
 蒸馏模型	zheng liu mo xing	800	词组	categories/6_tech_ai.tsv
 蓝山	lan shan	800	词组	categories/8_lifestyle_consumption.tsv
@@ -995,7 +995,7 @@ word	pinyin	weight	type	sources
 血压飙升	xue ya biao sheng	800	词组	categories/1_internet_slang.tsv
 血条	xue tiao	800	词组	categories/4_gaming_acg.tsv
 行业大模型	hang ye da mo xing	800	词组	categories/6_tech_ai.tsv
-补光灯	bu guang deng	800	词组	feed24_xhs
+补光灯	bu guang deng	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 补兵	bu bing	800	词组	categories/4_gaming_acg.tsv
 补刀	bu dao	800	词组	categories/4_gaming_acg.tsv
 补录	bu lu	800	词组	categories/3_workplace.tsv
@@ -1015,7 +1015,7 @@ word	pinyin	weight	type	sources
 解封	jie feng	800	词组	categories/2_social_danmaku.tsv
 讨好型人格	tao hao xing ren ge	800	词组	categories/5_emotions_personas.tsv,xhs2025
 讨薪	tao xin	800	词组	categories/3_workplace.tsv
-评论区	ping lun qu	800	词组	feed24_xhs
+评论区	ping lun qu	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 评论量	ping lun liang	800	词组	categories/2_social_danmaku.tsv
 识破	shi po	800	词组	categories/4_gaming_acg.tsv
 词条	ci tiao	800	词组	categories/4_gaming_acg.tsv
@@ -1113,7 +1113,7 @@ word	pinyin	weight	type	sources
 隐形加班	yin xing jia ban	800	词组	categories/3_workplace.tsv
 隐藏任务	yin cang ren wu	800	词组	categories/4_gaming_acg.tsv
 隐藏款	yin cang kuan	800	词组	categories/8_lifestyle_consumption.tsv
-雏菊灯	chu ju deng	800	词组	feed24_xhs
+雏菊灯	chu ju deng	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 零氪	ling ke	800	词组	categories/4_gaming_acg.tsv
 零百加速	ling bai jia su	800	词组	categories/6_tech_ai.tsv
 需求变更	xu qiu bian geng	800	词组	categories/3_workplace.tsv
@@ -1123,13 +1123,13 @@ word	pinyin	weight	type	sources
 非侵入式	fei qin ru shi	800	词组	categories/6_tech_ai.tsv
 非酋	fei qiu	800	词组	categories/4_gaming_acg.tsv
 面基	mian ji	800	词组	categories/8_lifestyle_consumption.tsv
-鞭炮笋	bian pao sun	800	词组	feed24_xhs
+鞭炮笋	bian pao sun	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 顶层设计	ding ceng she ji	800	词组	categories/3_workplace.tsv
 预训练	yu xun lian	800	词组	categories/6_tech_ai.tsv
 颜值党	yan zhi dang	800	词组	categories/4_gaming_acg.tsv
 飞书	fei shu	800	词组	categories/6_tech_ai.tsv
 飞盘	fei pan	800	词组	categories/8_lifestyle_consumption.tsv,xhs2025
-饭撒	fan sa	800	词组	feed24_xhs
+饭撒	fan sa	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 首字延迟	shou zi yan chi	800	词组	categories/6_tech_ai.tsv
 馥芮白	fu rui bai	800	词组	categories/8_lifestyle_consumption.tsv
 骑行	qi xing	800	词组	categories/8_lifestyle_consumption.tsv,xhs2025
@@ -1145,10 +1145,10 @@ word	pinyin	weight	type	sources
 魂系	hun xi	800	词组	categories/4_gaming_acg.tsv
 魔法卡	mo fa ka	800	词组	categories/4_gaming_acg.tsv
 鱼塘	yu tang	800	词组	categories/5_emotions_personas.tsv
-鲷鱼烧	diao yu shao	800	词组	feed24_xhs
+鲷鱼烧	diao yu shao	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 鸭屎香	ya shi xiang	800	词组	categories/8_lifestyle_consumption.tsv
 麻了	ma le	800	词组	categories/7_characters_particles.tsv
-黄变	huang bian	800	词组	feed24_xhs
+黄变	huang bian	800	词组	categories/11_feed24_2026.tsv,feed24_xhs
 黄风怪	huang feng guai	800	词组	categories/4_gaming_acg.tsv
 黑粉	hei fen	800	词组	categories/2_social_danmaku.tsv
 不吃压力	bu chi ya li	750	词组	categories/9_2026_platform.tsv,languageweekly2026
@@ -1166,38 +1166,38 @@ word	pinyin	weight	type	sources
 一代神	yi dai shen	700	词组	categories/4_gaming_acg.tsv
 一代补丁	yi dai bu ding	700	词组	categories/4_gaming_acg.tsv
 一整个爱住	yi zheng ge ai zhu	700	词组	categories/1_internet_slang.tsv
-一步胶	yi bu jiao	700	词组	feed24_xhs
+一步胶	yi bu jiao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 一碰传	yi peng chuan	700	词组	categories/6_tech_ai.tsv
 一秒入戏	yi miao ru xi	700	词组	categories/1_internet_slang.tsv
-一荤一素	yi hun yi su	700	词组	feed24_xhs
-七周年	qi zhou nian	700	词组	feed24_weibo
+一荤一素	yi hun yi su	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+七周年	qi zhou nian	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 万年备胎	wan nian bei tai	700	词组	categories/5_emotions_personas.tsv
 万物皆可	wan wu jie ke	700	词组	categories/1_internet_slang.tsv
 三元锂	san yuan li	700	词组	categories/6_tech_ai.tsv
-三观不正	san guan bu zheng	700	词组	feed24_xhs
+三观不正	san guan bu zheng	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 三连支持	san lian zhi chi	700	词组	categories/2_social_danmaku.tsv
 上强度	shang qiang du	700	词组	model
-下饭菜	xia fan cai	700	词组	feed24_xhs
-不得劲	bu de jin	700	词组	feed24_xhs
+下饭菜	xia fan cai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+不得劲	bu de jin	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 不明觉厉	bu ming jue li	700	词组	categories/1_internet_slang.tsv
 不烧心	bu shao xin	700	词组	categories/9_2026_platform.tsv,official2026
 不讲武德	bu jiang wu de	700	词组	categories/1_internet_slang.tsv
 丝绒拿铁	si rong na tie	700	词组	categories/8_lifestyle_consumption.tsv
 中烘	zhong hong	700	词组	categories/8_lifestyle_consumption.tsv
-串珠包	chuan zhu bao	700	词组	feed24_xhs
+串珠包	chuan zhu bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 乙女	yi nv	700	词组	categories/4_gaming_acg.tsv
 买书吃灰	mai shu chi hui	700	词组	categories/2_social_danmaku.tsv
 事业粉	shi ye fen	700	词组	categories/2_social_danmaku.tsv
 事业脑	shi ye nao	700	词组	categories/5_emotions_personas.tsv
-二审	er shen	700	词组	feed24_weibo
-二开	er kai	700	词组	feed24_weibo
-二搭	er da	700	词组	feed24_xhs
+二审	er shen	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
+二开	er kai	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
+二搭	er da	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 二次元	er ci yuan	700	词组	categories/4_gaming_acg.tsv
 互免	hu mian	700	词组	categories/8_lifestyle_consumption.tsv
 互粉	hu fen	700	词组	categories/2_social_danmaku.tsv
-亚服	ya fu	700	词组	feed24_xhs
+亚服	ya fu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 亲妈粉	qin ma fen	700	词组	categories/2_social_danmaku.tsv
-亲签	qin qian	700	词组	feed24_xhs
+亲签	qin qian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 人傻了呀	ren sha le ya	700	词组	categories/7_characters_particles.tsv
 人脸识别	ren lian shi bie	700	词组	categories/6_tech_ai.tsv
 人艰不拆	ren jian bu chai	700	词组	categories/1_internet_slang.tsv
@@ -1206,17 +1206,17 @@ word	pinyin	weight	type	sources
 代拍	dai pai	700	词组	categories/2_social_danmaku.tsv
 优惠券	you hui quan	700	词组	categories/2_social_danmaku.tsv
 伤不起	shang bu qi	700	词组	categories/5_emotions_personas.tsv
-伪厚涂	wei hou tu	700	词组	feed24_xhs
+伪厚涂	wei hou tu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 伪素颜	wei su yan	700	词组	xhs_feed3
 低空经济	di kong jing ji	700	词组	model
-体服	ti fu	700	词组	feed24_xhs
+体服	ti fu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 你个老六	ni ge lao liu	700	词组	categories/9_2026_platform.tsv,tieba2025
 例会	li hui	700	词组	categories/3_workplace.tsv
 便利店调酒	bian li dian tiao jiu	700	词组	categories/8_lifestyle_consumption.tsv
 便携屏	bian xie ping	700	词组	categories/6_tech_ai.tsv
-修容刷	xiu rong shua	700	词组	feed24_xhs
-修容盘	xiu rong pan	700	词组	feed24_xhs
-修眉刀	xiu mei dao	700	词组	feed24_xhs
+修容刷	xiu rong shua	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+修容盘	xiu rong pan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+修眉刀	xiu mei dao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 借一部说话	jie yi bu shuo hua	700	词组	categories/2_social_danmaku.tsv
 假装坚强	jia zhuang jian qiang	700	词组	categories/5_emotions_personas.tsv
 停招	ting zhao	700	词组	categories/3_workplace.tsv
@@ -1231,17 +1231,17 @@ word	pinyin	weight	type	sources
 傲娇怪	ao jiao guai	700	词组	categories/1_internet_slang.tsv
 充气床垫	chong qi chuang dian	700	词组	categories/8_lifestyle_consumption.tsv
 先进封装	xian jin feng zhuang	700	词组	categories/6_tech_ai.tsv
-克重	ke zhong	700	词组	feed24_xhs
-全屋定制	quan wu ding zhi	700	词组	feed24_xhs
+克重	ke zhong	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+全屋定制	quan wu ding zhi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 全曲高能	quan qu gao neng	700	词组	categories/2_social_danmaku.tsv
 全款拿下	quan kuan na xia	700	词组	categories/2_social_danmaku.tsv
-全需	quan xu	700	词组	feed24_tieba
+全需	quan xu	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 关禁闭	guan jin bi	700	词组	categories/2_social_danmaku.tsv
 关麦	guan mai	700	词组	categories/2_social_danmaku.tsv
 养生朋克	yang sheng peng ke	700	词组	categories/5_emotions_personas.tsv
 养生达人	yang sheng da ren	700	词组	categories/5_emotions_personas.tsv
 养肤	yang fu	700	词组	xhs_feed3
-冬阴功	dong yin gong	700	词组	feed24_xhs
+冬阴功	dong yin gong	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 冲了	chong le	700	词组	categories/2_social_danmaku.tsv
 冲冲冲	chong chong chong	700	词组	categories/7_characters_particles.tsv
 冲鸭	chong ya	700	词组	categories/7_characters_particles.tsv
@@ -1257,23 +1257,23 @@ word	pinyin	weight	type	sources
 刷机	shua ji	700	词组	categories/6_tech_ai.tsv
 刷游艇	shua you ting	700	词组	categories/2_social_danmaku.tsv
 刷火箭	shua huo jian	700	词组	categories/2_social_danmaku.tsv
-前锯肌	qian ju ji	700	词组	feed24_xhs
+前锯肌	qian ju ji	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 功率计	gong lv ji	700	词组	categories/8_lifestyle_consumption.tsv
 加班费	jia ban fei	700	词组	categories/3_workplace.tsv
 动能回收	dong neng hui shou	700	词组	categories/6_tech_ai.tsv
-区服	qu fu	700	词组	feed24_tieba
+区服	qu fu	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 单踏板	dan ta ban	700	词组	categories/6_tech_ai.tsv
 单身犬	dan shen quan	700	词组	categories/5_emotions_personas.tsv
 南方小土豆	nan fang xiao tu dou	700	词组	model
-博饼	bo bing	700	词组	feed24_xhs
+博饼	bo bing	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 占楼	zhan lou	700	词组	categories/2_social_danmaku.tsv
-卡包	ka bao	700	词组	feed24_xhs
+卡包	ka bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 卡式炉	ka shi lu	700	词组	categories/8_lifestyle_consumption.tsv
 卡皮巴拉	ka pi ba la	700	词组	categories/9_2026_platform.tsv,xhs2025
-卡萨塔	ka sa ta	700	词组	feed24_xhs
-卡面	ka mian	700	词组	feed24_xhs
-卧蚕	wo can	700	词组	feed24_xhs
-卷度	juan du	700	词组	feed24_xhs
+卡萨塔	ka sa ta	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+卡面	ka mian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+卧蚕	wo can	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+卷度	juan du	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 卷积	juan ji	700	词组	categories/6_tech_ai.tsv
 压热度	ya re du	700	词组	categories/2_social_danmaku.tsv
 厌氧发酵	yan yang fa jiao	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1282,19 +1282,19 @@ word	pinyin	weight	type	sources
 原地炸裂	yuan di zha lie	700	词组	categories/7_characters_particles.tsv
 原地起飞	yuan di qi fei	700	词组	categories/7_characters_particles.tsv
 原生家庭	yuan sheng jia ting	700	词组	categories/9_2026_platform.tsv,xhs2025
-原研药	yuan yan yao	700	词组	feed24_weibo
+原研药	yuan yan yao	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 去班味	qu ban wei	700	词组	categories/9_2026_platform.tsv,xhs2025
-双头修容	shuang tou xiu rong	700	词组	feed24_xhs
+双头修容	shuang tou xiu rong	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 双标现场	shuang biao xian chang	700	词组	categories/1_internet_slang.tsv
-双麻花辫	shuang ma hua bian	700	词组	feed24_xhs
+双麻花辫	shuang ma hua bian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 双黄蛋	shuang huang dan	700	词组	categories/4_gaming_acg.tsv
 反向充电	fan xiang chong dian	700	词组	categories/6_tech_ai.tsv
-发尾	fa wei	700	词组	feed24_xhs
+发尾	fa wei	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 发疯日常	fa feng ri chang	700	词组	categories/5_emotions_personas.tsv
 发糖	fa tang	700	词组	categories/4_gaming_acg.tsv
-古法酥饼	gu fa su bing	700	词组	feed24_xhs
+古法酥饼	gu fa su bing	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 古镇游	gu zhen you	700	词组	categories/8_lifestyle_consumption.tsv
-可燃冰	ke ran bing	700	词组	feed24_tieba
+可燃冰	ke ran bing	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 同人展	tong ren zhan	700	词组	categories/8_lifestyle_consumption.tsv
 后备箱集市	hou bei xiang ji shi	700	词组	categories/8_lifestyle_consumption.tsv
 向阳而生	xiang yang er sheng	700	词组	categories/1_internet_slang.tsv
@@ -1302,14 +1302,14 @@ word	pinyin	weight	type	sources
 吸欧气	xi ou qi	700	词组	categories/1_internet_slang.tsv
 吹爆	chui bao	700	词组	categories/2_social_danmaku.tsv
 呆萌	dai meng	700	词组	categories/4_gaming_acg.tsv
-告黑	gao hei	700	词组	feed24_weibo
+告黑	gao hei	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 周更	zhou geng	700	词组	categories/2_social_danmaku.tsv
-和牛	he niu	700	词组	feed24_xhs
+和牛	he niu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 咕咕咕	gu gu gu	700	词组	categories/2_social_danmaku.tsv
-咸蛋黄	xian dan huang	700	词组	feed24_xhs
-唇冻	chun dong	700	词组	feed24_xhs
+咸蛋黄	xian dan huang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+唇冻	chun dong	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 唯粉	wei fen	700	词组	categories/2_social_danmaku.tsv
-商务签	shang wu qian	700	词组	feed24_xhs
+商务签	shang wu qian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 啤酒泡枸杞	pi jiu pao gou qi	700	词组	categories/5_emotions_personas.tsv
 啧啧啧	ze ze ze	700	词组	categories/7_characters_particles.tsv
 喜大普奔	xi da pu ben	700	词组	categories/1_internet_slang.tsv
@@ -1328,18 +1328,18 @@ word	pinyin	weight	type	sources
 团粉	tuan fen	700	词组	categories/2_social_danmaku.tsv
 团购	tuan gou	700	词组	categories/2_social_danmaku.tsv
 围炉烤红薯	wei lu kao hong shu	700	词组	categories/8_lifestyle_consumption.tsv
-固态胶	gu tai jiao	700	词组	feed24_xhs
-土味情话	tu wei qing hua	700	词组	feed24_xhs
+固态胶	gu tai jiao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+土味情话	tu wei qing hua	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 圣母婊	sheng mu biao	700	词组	categories/1_internet_slang.tsv
 在线学习	zai xian xue xi	700	词组	categories/6_tech_ai.tsv
 堆料	dui liao	700	词组	categories/6_tech_ai.tsv
-塑料脸	su liao lian	700	词组	feed24_xhs
-增距镜	zeng ju jing	700	词组	feed24_xhs
+塑料脸	su liao lian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+增距镜	zeng ju jing	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 多巴胺穿搭	duo ba an chuan da	700	词组	categories/1_internet_slang.tsv,xhs2025
-多用膏	duo yong gao	700	词组	feed24_xhs
+多用膏	duo yong gao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 多笋啊	duo sun a	700	词组	categories/1_internet_slang.tsv
 大写加粗	da xie jia cu	700	词组	categories/1_internet_slang.tsv
-大地色	da di se	700	词组	feed24_xhs
+大地色	da di se	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 大型双标	da xing shuang biao	700	词组	categories/1_internet_slang.tsv
 大型真香	da xing zhen xiang	700	词组	categories/1_internet_slang.tsv
 大型翻车	da xing fan che	700	词组	categories/1_internet_slang.tsv
@@ -1348,20 +1348,20 @@ word	pinyin	weight	type	sources
 天水麻辣烫	tian shui ma la tang	700	词组	model
 天然呆	tian ran dai	700	词组	categories/5_emotions_personas.tsv
 天选打工人	tian xuan da gong ren	700	词组	model
-太子少保	tai zi shao bao	700	词组	feed24_xhs
+太子少保	tai zi shao bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 太抓马了	tai zhua ma le	700	词组	categories/1_internet_slang.tsv
 夺笋	duo sun	700	词组	categories/1_internet_slang.tsv
 奔走相告	ben zou xiang gao	700	词组	categories/1_internet_slang.tsv
 奥利给	ao li gei	700	词组	categories/1_internet_slang.tsv
 奥德赛时期	ao de sai shi qi	700	词组	categories/9_2026_platform.tsv,languageweekly2026
-奥莱	ao lai	700	词组	feed24_xhs
+奥莱	ao lai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 奶酪包	nai lao bao	700	词组	categories/8_lifestyle_consumption.tsv
 好哒	hao da	700	词组	categories/7_characters_particles.tsv
 好哒好哒	hao da hao da	700	词组	categories/7_characters_particles.tsv
 好捏	hao nie	700	词组	categories/7_characters_particles.tsv
 好捏好捏	hao nie hao nie	700	词组	categories/7_characters_particles.tsv
 好评返现	hao ping fan xian	700	词组	categories/2_social_danmaku.tsv
-妆包	zhuang bao	700	词组	feed24_xhs
+妆包	zhuang bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 妆造	zhuang zao	700	词组	xhs_feed3
 妈系女友	ma xi nv you	700	词组	categories/5_emotions_personas.tsv
 姬圈	ji quan	700	词组	categories/5_emotions_personas.tsv
@@ -1369,11 +1369,11 @@ word	pinyin	weight	type	sources
 孤勇者	gu yong zhe	700	词组	categories/5_emotions_personas.tsv
 孤寡老人	gu gua lao ren	700	词组	categories/5_emotions_personas.tsv
 孤独终老	gu du zhong lao	700	词组	categories/5_emotions_personas.tsv
-学生党	xue sheng dang	700	词组	feed24_xhs
-安全座椅	an quan zuo yi	700	词组	feed24_xhs
+学生党	xue sheng dang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+安全座椅	an quan zuo yi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 安利	an li	700	词组	categories/2_social_danmaku.tsv,xhs2025
 安身法	an shen fa	700	词组	categories/4_gaming_acg.tsv
-定妆	ding zhuang	700	词组	feed24_xhs
+定妆	ding zhuang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 宿命感	su ming gan	700	词组	categories/1_internet_slang.tsv
 封号十年	feng hao shi nian	700	词组	categories/2_social_danmaku.tsv
 封心锁爱	feng xin suo ai	700	词组	categories/1_internet_slang.tsv
@@ -1382,27 +1382,27 @@ word	pinyin	weight	type	sources
 小丑竟是我	xiao chou jing shi wo	700	词组	categories/1_internet_slang.tsv,tieba2025
 小布	xiao bu	700	词组	categories/8_lifestyle_consumption.tsv
 小狗系	xiao gou xi	700	词组	categories/5_emotions_personas.tsv
-小番茄	xiao fan qie	700	词组	feed24_xhs
+小番茄	xiao fan qie	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 小砂糖橘	xiao sha tang ju	700	词组	model
-小裤衩	xiao ku cha	700	词组	feed24_xhs
+小裤衩	xiao ku cha	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 小鲜肉	xiao xian rou	700	词组	categories/1_internet_slang.tsv
-少女心	shao nv xin	700	词组	feed24_xhs
+少女心	shao nv xin	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 尔滨	er bin	700	词组	model
 就业友好型	jiu ye you hao xing	700	词组	categories/9_2026_platform.tsv,official2026
 尴尬癌	gan ga ai	700	词组	categories/1_internet_slang.tsv
 尴尬癌犯了	gan ga ai fan le	700	词组	categories/1_internet_slang.tsv
 层主	ceng zhu	700	词组	categories/2_social_danmaku.tsv
-居家健身	ju jia jian shen	700	词组	feed24_xhs
+居家健身	ju jia jian shen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 山水有相逢	shan shui you xiang feng	700	词组	categories/1_internet_slang.tsv
 巡回吃瓜	xun hui chi gua	700	词组	categories/2_social_danmaku.tsv
 工伤认定	gong shang ren ding	700	词组	categories/3_workplace.tsv
 巨佬	ju lao	700	词组	categories/4_gaming_acg.tsv
 差旅	cha lv	700	词组	categories/3_workplace.tsv
-干枯毛躁	gan ku mao zao	700	词组	feed24_xhs
+干枯毛躁	gan ku mao zao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 平替	ping ti	700	词组	categories/9_2026_platform.tsv,xhs2025
 平板电脑	ping ban dian nao	700	词组	categories/6_tech_ai.tsv
-平行世界	ping xing shi jie	700	词组	feed24_xhs
-应援棒	ying yuan bang	700	词组	feed24_xhs
+平行世界	ping xing shi jie	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+应援棒	ying yuan bang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 开放式耳机	kai fang shi er ji	700	词组	categories/6_tech_ai.tsv
 开盒	kai he	700	词组	categories/2_social_danmaku.tsv
 开麦	kai mai	700	词组	categories/2_social_danmaku.tsv
@@ -1417,12 +1417,12 @@ word	pinyin	weight	type	sources
 怨种兄弟	yuan zhong xiong di	700	词组	categories/1_internet_slang.tsv
 怨种朋友	yuan zhong peng you	700	词组	categories/1_internet_slang.tsv
 怨种闺蜜	yuan zhong gui mi	700	词组	categories/1_internet_slang.tsv
-恋综	lian zong	700	词组	feed24_xhs
+恋综	lian zong	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 意难平	yi nan ping	700	词组	categories/1_internet_slang.tsv
 愿者上钩	yuan zhe shang gou	700	词组	categories/2_social_danmaku.tsv
 慌了	huang le	700	词组	categories/7_characters_particles.tsv
 戏瘾大发	xi yin da fa	700	词组	categories/1_internet_slang.tsv
-成膜	cheng mo	700	词组	feed24_xhs
+成膜	cheng mo	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 我太难了	wo tai nan le	700	词组	categories/1_internet_slang.tsv
 我画地为牢	wo hua di wei lao	700	词组	categories/9_2026_platform.tsv,weibo2026
 我画地为牢了	wo hua di wei lao le	700	词组	categories/9_2026_platform.tsv,weibo2026
@@ -1430,13 +1430,13 @@ word	pinyin	weight	type	sources
 战术后仰	zhan shu hou yang	700	词组	categories/1_internet_slang.tsv
 房管	fang guan	700	词组	categories/2_social_danmaku.tsv
 房车游	fang che you	700	词组	categories/8_lifestyle_consumption.tsv
-扁平足	bian ping zu	700	词组	feed24_bili
+扁平足	bian ping zu	700	词组	categories/11_feed24_2026.tsv,feed24_bili
 手势追踪	shou shi zhui zong	700	词组	categories/6_tech_ai.tsv
-手抓饭	shou zhua fan	700	词组	feed24_xhs
-打卡牌	da ka pai	700	词组	feed24_xhs
+手抓饭	shou zhua fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+打卡牌	da ka pai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 打工人	da gong ren	700	词组	categories/3_workplace.tsv
 打工人冲鸭	da gong ren chong ya	700	词组	categories/1_internet_slang.tsv
-打蛋器	da dan qi	700	词组	feed24_xhs
+打蛋器	da dan qi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 扣一	kou yi	700	词组	categories/1_internet_slang.tsv
 抓总	zhua zong	700	词组	categories/3_workplace.tsv
 抓落实	zhua luo shi	700	词组	categories/3_workplace.tsv
@@ -1449,7 +1449,7 @@ word	pinyin	weight	type	sources
 披马甲	pi ma jia	700	词组	categories/2_social_danmaku.tsv
 抽歪了	chou wai le	700	词组	categories/4_gaming_acg.tsv
 拉布布	la bu bu	700	词组	categories/9_2026_platform.tsv,xhs2025
-拉拉裤	la la ku	700	词组	feed24_xhs
+拉拉裤	la la ku	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 拉通	la tong	700	词组	categories/3_workplace.tsv
 拜拜了	bai bai le	700	词组	categories/7_characters_particles.tsv
 拼豆	pin dou	700	词组	categories/10_feed_2026.tsv,xhs_feed2
@@ -1457,7 +1457,7 @@ word	pinyin	weight	type	sources
 挂人	gua ren	700	词组	categories/2_social_danmaku.tsv
 挂逼	gua bi	700	词组	categories/4_gaming_acg.tsv
 捞一下	lao yi xia	700	词组	categories/2_social_danmaku.tsv
-换线	huan xian	700	词组	feed24_tieba
+换线	huan xian	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 掉段	diao duan	700	词组	categories/4_gaming_acg.tsv
 掉粉	diao fen	700	词组	categories/2_social_danmaku.tsv
 排汗衣	pai han yi	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1465,7 +1465,7 @@ word	pinyin	weight	type	sources
 探店博主	tan dian bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 接机	jie ji	700	词组	categories/2_social_danmaku.tsv
 接梗	jie geng	700	词组	categories/1_internet_slang.tsv
-推流	tui liu	700	词组	feed24_bili
+推流	tui liu	700	词组	categories/11_feed24_2026.tsv,feed24_bili
 提离职	ti li zhi	700	词组	categories/3_workplace.tsv
 搞快点	gao kuai dian	700	词组	categories/7_characters_particles.tsv
 搞破防	gao po fang	700	词组	categories/1_internet_slang.tsv
@@ -1480,15 +1480,15 @@ word	pinyin	weight	type	sources
 撤了撤了	che le che le	700	词组	categories/7_characters_particles.tsv
 撤热搜	che re sou	700	词组	categories/2_social_danmaku.tsv
 攒原石	zan yuan shi	700	词组	categories/4_gaming_acg.tsv
-收纳包	shou na bao	700	词组	feed24_xhs
-收纳盒	shou na he	700	词组	feed24_xhs
+收纳包	shou na bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+收纳盒	shou na he	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 攻坚战	gong jian zhan	700	词组	categories/3_workplace.tsv
-敏感肌	min gan ji	700	词组	feed24_xhs
+敏感肌	min gan ji	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 救命啊	jiu ming a	700	词组	categories/5_emotions_personas.tsv
 散了	san le	700	词组	categories/7_characters_particles.tsv
 散了散了	san le san le	700	词组	categories/7_characters_particles.tsv
 数字化转型	shu zi hua zhuan xing	700	词组	categories/6_tech_ai.tsv
-数字游民	shu zi you min	700	词组	feed24_xhs
+数字游民	shu zi you min	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 文创雪糕	wen chuang xue gao	700	词组	categories/8_lifestyle_consumption.tsv
 新大众文艺	xin da zhong wen yi	700	词组	categories/9_2026_platform.tsv,official2026
 新零售	xin ling shou	700	词组	categories/2_social_danmaku.tsv
@@ -1512,84 +1512,84 @@ word	pinyin	weight	type	sources
 智慧城市	zhi hui cheng shi	700	词组	categories/6_tech_ai.tsv
 智算中心	zhi suan zhong xin	700	词组	categories/6_tech_ai.tsv
 智驾领航	zhi jia ling hang	700	词组	categories/6_tech_ai.tsv
-暧昧期	ai mei qi	700	词组	feed24_xhs
+暧昧期	ai mei qi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 暴打柠檬茶	bao da ning meng cha	700	词组	categories/8_lifestyle_consumption.tsv
 暴风吸入	bao feng xi ru	700	词组	categories/5_emotions_personas.tsv
 替人尴尬	ti ren gan ga	700	词组	categories/1_internet_slang.tsv
 朋克养生	peng ke yang sheng	700	词组	categories/5_emotions_personas.tsv
 服从安排	fu cong an pai	700	词组	categories/3_workplace.tsv
 期权归属	qi quan gui shu	700	词组	categories/3_workplace.tsv
-木须肉	mu xu rou	700	词组	feed24_xhs
-本甲	ben jia	700	词组	feed24_xhs
+木须肉	mu xu rou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+本甲	ben jia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 杜比全景声	du bi quan jing sheng	700	词组	categories/6_tech_ai.tsv
 极客	ji ke	700	词组	categories/6_tech_ai.tsv
-枫糖浆	feng tang jiang	700	词组	feed24_xhs
-染发膏	ran fa gao	700	词组	feed24_xhs
+枫糖浆	feng tang jiang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+染发膏	ran fa gao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 柠檬精	ning meng jing	700	词组	categories/1_internet_slang.tsv
 柴火炉	chai huo lu	700	词组	categories/8_lifestyle_consumption.tsv
-桌垫	zhuo dian	700	词组	feed24_weibo
+桌垫	zhuo dian	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 桨板	jiang ban	700	词组	categories/8_lifestyle_consumption.tsv,xhs2025
-检修口	jian xiu kou	700	词组	feed24_xhs
+检修口	jian xiu kou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 棉花娃娃	mian hua wa wa	700	词组	categories/8_lifestyle_consumption.tsv
 棒棒棒	bang bang bang	700	词组	categories/7_characters_particles.tsv
-椒麻鸡	jiao ma ji	700	词组	feed24_xhs
+椒麻鸡	jiao ma ji	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 榜二	bang er	700	词组	categories/2_social_danmaku.tsv
-橡木苔	xiang mu tai	700	词组	feed24_xhs
+橡木苔	xiang mu tai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 歇了	xie le	700	词组	categories/7_characters_particles.tsv
 歪头杀	wai tou sha	700	词组	categories/1_internet_slang.tsv
 死撑	si cheng	700	词组	categories/1_internet_slang.tsv
 毒唯	du wei	700	词组	categories/2_social_danmaku.tsv
-毛血旺	mao xue wang	700	词组	feed24_xhs
+毛血旺	mao xue wang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 气炉	qi lu	700	词组	categories/8_lifestyle_consumption.tsv
 氮化镓	dan hua jia	700	词组	categories/6_tech_ai.tsv
-水上森林	shui shang sen lin	700	词组	feed24_xhs
+水上森林	shui shang sen lin	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 水冷	shui leng	700	词组	categories/6_tech_ai.tsv
 水洗	shui xi	700	词组	categories/8_lifestyle_consumption.tsv
 水经验	shui jing yan	700	词组	categories/2_social_danmaku.tsv
-永生花	yong sheng hua	700	词组	feed24_xhs
-汉堡节	han bao jie	700	词组	feed24_xhs
-油头	you tou	700	词组	feed24_xhs
-油边	you bian	700	词组	feed24_xhs
+永生花	yong sheng hua	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+汉堡节	han bao jie	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+油头	you tou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+油边	you bian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 治愈神作	zhi yu shen zuo	700	词组	categories/4_gaming_acg.tsv
 治愈系	zhi yu xi	700	词组	categories/5_emotions_personas.tsv
-法棍	fa gun	700	词组	feed24_xhs
-泡打粉	pao da fen	700	词组	feed24_xhs
-泡泡袖	pao pao xiu	700	词组	feed24_xhs
-泪沟	lei gou	700	词组	feed24_xhs
+法棍	fa gun	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泡打粉	pao da fen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泡泡袖	pao pao xiu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泪沟	lei gou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 泰绿	tai lv	700	词组	categories/8_lifestyle_consumption.tsv
-洗头盆	xi tou pen	700	词组	feed24_xhs
+洗头盆	xi tou pen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 洗脑神曲	xi nao shen qu	700	词组	categories/1_internet_slang.tsv
-流沙包	liu sha bao	700	词组	feed24_xhs
+流沙包	liu sha bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 浅烘	qian hong	700	词组	categories/8_lifestyle_consumption.tsv
 浏览器	liu lan qi	700	词组	categories/6_tech_ai.tsv
 浓人	nong ren	700	词组	categories/9_2026_platform.tsv,xhs2025
-海南鸡饭	hai nan ji fan	700	词组	feed24_xhs
+海南鸡饭	hai nan ji fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 消费降级	xiao fei jiang ji	700	词组	categories/9_2026_platform.tsv,xhs2025
 涨姿势	zhang zi shi	700	词组	categories/1_internet_slang.tsv
 淡人	dan ren	700	词组	categories/9_2026_platform.tsv,xhs2025
 深度模型	shen du mo xing	700	词组	categories/6_tech_ai.tsv
 深情男二	shen qing nan er	700	词组	categories/5_emotions_personas.tsv
 深烘	shen hong	700	词组	categories/8_lifestyle_consumption.tsv
-混染	hun ran	700	词组	feed24_xhs
+混染	hun ran	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 溜了	liu le	700	词组	categories/7_characters_particles.tsv
 溯溪	su xi	700	词组	categories/8_lifestyle_consumption.tsv
 溯溪鞋	su xi xie	700	词组	categories/8_lifestyle_consumption.tsv
 滇藏线	dian zang xian	700	词组	categories/8_lifestyle_consumption.tsv
 滤镜破碎	lv jing po sui	700	词组	categories/5_emotions_personas.tsv
-漂亮饭	piao liang fan	700	词组	feed24_xhs
+漂亮饭	piao liang fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 澄清贴	cheng qing tie	700	词组	categories/2_social_danmaku.tsv
-灰紫色	hui zi se	700	词组	feed24_xhs
+灰紫色	hui zi se	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 灵摆召唤	ling bai zhao huan	700	词组	categories/4_gaming_acg.tsv
-炒拨拉	chao bo la	700	词组	feed24_xhs
+炒拨拉	chao bo la	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 炸服	zha fu	700	词组	categories/4_gaming_acg.tsv
 炸鱼	zha yu	700	词组	categories/4_gaming_acg.tsv
-炸鸡腿	zha ji tui	700	词组	feed24_xhs
+炸鸡腿	zha ji tui	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 烂梗	lan geng	700	词组	categories/1_internet_slang.tsv
-烙锅	lao guo	700	词组	feed24_xhs
-烟火气	yan huo qi	700	词组	feed24_xhs
+烙锅	lao guo	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+烟火气	yan huo qi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 烤棉花糖	kao mian hua tang	700	词组	categories/8_lifestyle_consumption.tsv
 烧心	shao xin	700	词组	categories/9_2026_platform.tsv,languageweekly2026
-焦糖栗子	jiao tang li zi	700	词组	feed24_xhs
+焦糖栗子	jiao tang li zi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 煮红酒	zhu hong jiu	700	词组	categories/8_lifestyle_consumption.tsv
 熬夜伤身	ao ye shang shen	700	词组	categories/5_emotions_personas.tsv
 爆更	bao geng	700	词组	categories/2_social_danmaku.tsv
@@ -1597,53 +1597,53 @@ word	pinyin	weight	type	sources
 爷青结	ye qing jie	700	词组	categories/1_internet_slang.tsv
 爹系男友	die xi nan you	700	词组	categories/5_emotions_personas.tsv
 爽点	shuang dian	700	词组	categories/3_workplace.tsv
-牛筋粉	niu jin fen	700	词组	feed24_xhs
-牛肉汉堡	niu rou han bao	700	词组	feed24_xhs
-牛肋条	niu lei tiao	700	词组	feed24_xhs
-牛肠	niu chang	700	词组	feed24_xhs
-牛膝骨	niu xi gu	700	词组	feed24_xhs
-狗血	gou xue	700	词组	feed24_xhs
+牛筋粉	niu jin fen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+牛肉汉堡	niu rou han bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+牛肋条	niu lei tiao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+牛肠	niu chang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+牛膝骨	niu xi gu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+狗血	gou xue	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 狠狠心动	hen hen xin dong	700	词组	categories/1_internet_slang.tsv
 狠狠拿捏住	hen hen na nie zhu	700	词组	categories/1_internet_slang.tsv
 狠狠爱了	hen hen ai le	700	词组	categories/1_internet_slang.tsv
 狠狠爱住	hen hen ai zhu	700	词组	categories/1_internet_slang.tsv
 狠狠破大防	hen hen po da fang	700	词组	categories/1_internet_slang.tsv
-独狼	du lang	700	词组	feed24_tieba
+独狼	du lang	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 狼性	lang xing	700	词组	categories/3_workplace.tsv
 狼性文化	lang xing wen hua	700	词组	categories/3_workplace.tsv
 猛男必看	meng nan bi kan	700	词组	categories/1_internet_slang.tsv
 猛男落泪	meng nan luo lei	700	词组	categories/1_internet_slang.tsv
-猪脚饭	zhu jiao fan	700	词组	feed24_xhs
-猫眼美甲	mao yan mei jia	700	词组	feed24_xhs
+猪脚饭	zhu jiao fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+猫眼美甲	mao yan mei jia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 猫系	mao xi	700	词组	categories/5_emotions_personas.tsv
 玩烂梗	wan lan geng	700	词组	categories/1_internet_slang.tsv
 玩转	wan zhuan	700	词组	categories/3_workplace.tsv
-玫瑰纯露	mei gui chun lu	700	词组	feed24_xhs
-玫瑰香氛	mei gui xiang fen	700	词组	feed24_xhs
-玫红色	mei hong se	700	词组	feed24_xhs
+玫瑰纯露	mei gui chun lu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+玫瑰香氛	mei gui xiang fen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+玫红色	mei hong se	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 环湖骑行	huan hu qi xing	700	词组	categories/8_lifestyle_consumption.tsv
 现场教学	xian chang jiao xue	700	词组	categories/1_internet_slang.tsv
-玻璃烤盘	bo li kao pan	700	词组	feed24_xhs
-甜口	tian kou	700	词组	feed24_xhs
-甜皮鸭	tian pi ya	700	词组	feed24_xhs
-甜虾	tian xia	700	词组	feed24_xhs
+玻璃烤盘	bo li kao pan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+甜口	tian kou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+甜皮鸭	tian pi ya	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+甜虾	tian xia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 甩狙	shuai ju	700	词组	categories/4_gaming_acg.tsv
 甩锅侠	shuai guo xia	700	词组	categories/1_internet_slang.tsv
 电子木鱼	dian zi mu yu	700	词组	categories/1_internet_slang.tsv,model
 电子榨菜	dian zi zha cai	700	词组	categories/1_internet_slang.tsv
 电子竞技	dian zi jing ji	700	词组	categories/4_gaming_acg.tsv
-电影感	dian ying gan	700	词组	feed24_xhs
-男一	nan yi	700	词组	feed24_xhs
+电影感	dian ying gan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+男一	nan yi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 画地为牢文学	hua di wei lao wen xue	700	词组	categories/9_2026_platform.tsv,weibo2026
-番茄锅	fan qie guo	700	词组	feed24_xhs
+番茄锅	fan qie guo	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 疯批美人	feng pi mei ren	700	词组	categories/5_emotions_personas.tsv
 疯狂心动	feng kuang xin dong	700	词组	categories/1_internet_slang.tsv
 疯狂星期四	feng kuang xing qi si	700	词组	categories/1_internet_slang.tsv
 病娇	bing jiao	700	词组	categories/5_emotions_personas.tsv
 白切黑	bai qie hei	700	词组	categories/5_emotions_personas.tsv
-白番茄	bai fan qie	700	词组	feed24_xhs
+白番茄	bai fan qie	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 白金奖杯	bai jin jiang bei	700	词组	categories/4_gaming_acg.tsv
-皮皮虾	pi pi xia	700	词组	feed24_xhs
+皮皮虾	pi pi xia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 盒子精	he zi jing	700	词组	categories/4_gaming_acg.tsv
 盖楼	gai lou	700	词组	categories/2_social_danmaku.tsv
 盲狙	mang ju	700	词组	categories/4_gaming_acg.tsv
@@ -1653,18 +1653,18 @@ word	pinyin	weight	type	sources
 直接杀疯	zhi jie sha feng	700	词组	categories/1_internet_slang.tsv
 直男癌	zhi nan ai	700	词组	categories/5_emotions_personas.tsv
 眼动追踪	yan dong zhui zong	700	词组	categories/6_tech_ai.tsv
-眼影盘	yan ying pan	700	词组	feed24_xhs
+眼影盘	yan ying pan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 眼神杀	yan shen sha	700	词组	categories/1_internet_slang.tsv
 瞬狙	shun ju	700	词组	categories/4_gaming_acg.tsv
 瞬间炸裂	shun jian zha lie	700	词组	categories/7_characters_particles.tsv
 瞬间起飞	shun jian qi fei	700	词组	categories/7_characters_particles.tsv
 知识博主	zhi shi bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 知识进脑子	zhi shi jin nao zi	700	词组	categories/2_social_danmaku.tsv
-短甲	duan jia	700	词组	feed24_xhs
+短甲	duan jia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 石子音	shi zi yin	700	词组	categories/6_tech_ai.tsv
 破甲	po jia	700	词组	categories/4_gaming_acg.tsv
-破盾	po dun	700	词组	feed24_tieba
-硅霜	gui shuang	700	词组	feed24_xhs
+破盾	po dun	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
+硅霜	gui shuang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 硬控三秒	ying kong san miao	700	词组	categories/1_internet_slang.tsv
 硬控我	ying kong wo	700	词组	categories/1_internet_slang.tsv
 硬控整场	ying kong zheng chang	700	词组	categories/1_internet_slang.tsv
@@ -1686,15 +1686,15 @@ word	pinyin	weight	type	sources
 稀有款	xi you kuan	700	词组	categories/8_lifestyle_consumption.tsv
 稳如老狗	wen ru lao gou	700	词组	categories/2_social_danmaku.tsv
 穷鬼套餐	qiong gui tao can	700	词组	categories/9_2026_platform.tsv,xhs2025
-空气防晒	kong qi fang shai	700	词组	feed24_xhs
-穿戴甲	chuan dai jia	700	词组	feed24_xhs
+空气防晒	kong qi fang shai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+穿戴甲	chuan dai jia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 穿搭博主	chuan da bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 穿模	chuan mo	700	词组	categories/4_gaming_acg.tsv
-穿衣自由	chuan yi zi you	700	词组	feed24_xhs
+穿衣自由	chuan yi zi you	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 穿透	chuan tou	700	词组	categories/3_workplace.tsv
 窝囊废文学	wo nang fei wen xue	700	词组	categories/1_internet_slang.tsv,model
 站姐	zhan jie	700	词组	categories/2_social_danmaku.tsv
-端水	duan shui	700	词组	feed24_tieba
+端水	duan shui	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 端盒	duan he	700	词组	categories/8_lifestyle_consumption.tsv
 笑发财了	xiao fa cai le	700	词组	categories/7_characters_particles.tsv
 笑死不偿命	xiao si bu chang ming	700	词组	categories/1_internet_slang.tsv
@@ -1704,9 +1704,9 @@ word	pinyin	weight	type	sources
 粉丝经济	fen si jing ji	700	词组	categories/2_social_danmaku.tsv
 精神离职	jing shen li zhi	700	词组	categories/3_workplace.tsv,model
 精神美丽	jing shen mei li	700	词组	categories/5_emotions_personas.tsv
-精酿	jing niang	700	词组	feed24_xhs
+精酿	jing niang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 红黑榜	hong hei bang	700	词组	categories/2_social_danmaku.tsv
-纯棉布料	chun mian bu liao	700	词组	feed24_xhs
+纯棉布料	chun mian bu liao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 纯欲	chun yu	700	词组	categories/1_internet_slang.tsv
 纯欲风	chun yu feng	700	词组	categories/1_internet_slang.tsv
 纯爱党	chun ai dang	700	词组	categories/4_gaming_acg.tsv
@@ -1714,16 +1714,16 @@ word	pinyin	weight	type	sources
 纯纯搞子	chun chun gao zi	700	词组	categories/1_internet_slang.tsv
 纯视觉	chun shi jue	700	词组	categories/6_tech_ai.tsv
 纯过日子	chun guo ri zi	700	词组	categories/9_2026_platform.tsv,languageweekly2026
-纸包蛋糕	zhi bao dan gao	700	词组	feed24_xhs
-纸绘	zhi hui	700	词组	feed24_xhs
+纸包蛋糕	zhi bao dan gao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+纸绘	zhi hui	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 线上	xian shang	700	词组	categories/2_social_danmaku.tsv
 线下	xian xia	700	词组	categories/2_social_danmaku.tsv
 细思恐极	xi si kong ji	700	词组	categories/1_internet_slang.tsv
 细思极恐	xi si ji kong	700	词组	categories/1_internet_slang.tsv
-细软塌	xi ruan ta	700	词组	feed24_xhs
-细闪	xi shan	700	词组	feed24_xhs
+细软塌	xi ruan ta	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+细闪	xi shan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 绝绝	jue jue	700	词组	categories/7_characters_particles.tsv
-绿字	lv zi	700	词组	feed24_tieba
+绿字	lv zi	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 绿色算力	lv se suan li	700	词组	categories/6_tech_ai.tsv
 绿茶婊	lv cha biao	700	词组	categories/5_emotions_personas.tsv
 罐罐奶茶	guan guan nai cha	700	词组	categories/8_lifestyle_consumption.tsv
@@ -1734,73 +1734,73 @@ word	pinyin	weight	type	sources
 美妆博主	mei zhuang bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
 美拉德风	mei la de feng	700	词组	categories/1_internet_slang.tsv
 美食博主	mei shi bo zhu	700	词组	categories/8_lifestyle_consumption.tsv
-考前	kao qian	700	词组	feed24_bili
-耳返	er fan	700	词组	feed24_xhs
-肉桂卷	rou gui juan	700	词组	feed24_xhs
-肉蟹煲	rou xie bao	700	词组	feed24_xhs
-胡辣汤	hu la tang	700	词组	feed24_xhs
+考前	kao qian	700	词组	categories/11_feed24_2026.tsv,feed24_bili
+耳返	er fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+肉桂卷	rou gui juan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+肉蟹煲	rou xie bao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+胡辣汤	hu la tang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 脆皮大学生	cui pi da xue sheng	700	词组	categories/5_emotions_personas.tsv
 脆皮打工人	cui pi da gong ren	700	词组	model
 脆皮炸鸡	cui pi zha ji	700	词组	categories/8_lifestyle_consumption.tsv
 脆皮青年	cui pi qing nian	700	词组	categories/1_internet_slang.tsv
 脏脏包	zang zang bao	700	词组	categories/8_lifestyle_consumption.tsv
 脑残粉	nao can fen	700	词组	categories/2_social_danmaku.tsv
-脱毛仪	tuo mao yi	700	词组	feed24_xhs
-脸模	lian mo	700	词组	feed24_tieba
-腐皮	fu pi	700	词组	feed24_xhs
+脱毛仪	tuo mao yi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+脸模	lian mo	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
+腐皮	fu pi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 腹黑	fu hei	700	词组	categories/4_gaming_acg.tsv
-臀推	tun tui	700	词组	feed24_xhs
-自拍杆	zi pai gan	700	词组	feed24_xhs
-自然卷	zi ran juan	700	词组	feed24_xhs
-舒芙蕾	shu fu lei	700	词组	feed24_xhs
+臀推	tun tui	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+自拍杆	zi pai gan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+自然卷	zi ran juan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+舒芙蕾	shu fu lei	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 舔狗日记	tian gou ri ji	700	词组	categories/5_emotions_personas.tsv
-航司	hang si	700	词组	feed24_xhs
+航司	hang si	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 节目效果	jie mu xiao guo	700	词组	model
 芋泥啵啵	yu ni bo bo	700	词组	categories/8_lifestyle_consumption.tsv
 芋泥波波	yu ni bo bo	700	词组	categories/8_lifestyle_consumption.tsv
 芜湖	wu hu	700	词组	categories/7_characters_particles.tsv
 芜湖大司马	wu hu da si ma	700	词组	categories/1_internet_slang.tsv
 芜湖起飞呀	wu hu qi fei ya	700	词组	categories/7_characters_particles.tsv
-芝士披萨	zhi shi pi sa	700	词组	feed24_xhs
+芝士披萨	zhi shi pi sa	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 芝芝莓莓	zhi zhi mei mei	700	词组	categories/8_lifestyle_consumption.tsv
-花美男	hua mei nan	700	词组	feed24_tieba
+花美男	hua mei nan	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
 苟分	gou fen	700	词组	categories/4_gaming_acg.tsv
-苹果糖	ping guo tang	700	词组	feed24_xhs
+苹果糖	ping guo tang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 茶拿铁	cha na tie	700	词组	categories/8_lifestyle_consumption.tsv
 营地灯	ying di deng	700	词组	categories/8_lifestyle_consumption.tsv
-蒜爆鱼	suan bao yu	700	词组	feed24_xhs
+蒜爆鱼	suan bao yu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 蒸馏	zheng liu	700	词组	categories/6_tech_ai.tsv
 蓝牙	lan ya	700	词组	categories/6_tech_ai.tsv
-蓝莓蛋糕	lan mei dan gao	700	词组	feed24_xhs
-薄涂	bao tu	700	词组	feed24_xhs
+蓝莓蛋糕	lan mei dan gao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+薄涂	bao tu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 薪资证明	xin zi zheng ming	700	词组	categories/3_workplace.tsv
 虚拟现实	xu ni xian shi	700	词组	categories/6_tech_ai.tsv
 蚌埠	beng bu	700	词组	categories/1_internet_slang.tsv
 蚌埠住	beng bu zhu	700	词组	categories/7_characters_particles.tsv
-蛋包饭	dan bao fan	700	词组	feed24_xhs
+蛋包饭	dan bao fan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 蛋卷桌	dan juan zhuo	700	词组	categories/8_lifestyle_consumption.tsv
-蛋糕胚	dan gao pei	700	词组	feed24_xhs
-蛋饺	dan jiao	700	词组	feed24_xhs
+蛋糕胚	dan gao pei	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+蛋饺	dan jiao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 蜜处理	mi chu li	700	词组	categories/8_lifestyle_consumption.tsv
-蜜粉饼	mi fen bing	700	词组	feed24_xhs
-补涂	bu tu	700	词组	feed24_xhs
+蜜粉饼	mi fen bing	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+补涂	bu tu	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 补番	bu fan	700	词组	categories/4_gaming_acg.tsv
 补签	bu qian	700	词组	categories/2_social_danmaku.tsv
 被硬控了	bei ying kong le	700	词组	categories/1_internet_slang.tsv
 裁员大礼包	cai yuan da li bao	700	词组	categories/3_workplace.tsv
 裁撤	cai che	700	词组	categories/3_workplace.tsv
 裂开来	lie kai lai	700	词组	categories/7_characters_particles.tsv
-装绑	zhuang bang	700	词组	feed24_tieba
-裸色	luo se	700	词组	feed24_xhs
+装绑	zhuang bang	700	词组	categories/11_feed24_2026.tsv,feed24_tieba
+裸色	luo se	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 见证奇迹	jian zheng qi ji	700	词组	categories/1_internet_slang.tsv
 解压密码	jie ya mi ma	700	词组	categories/2_social_danmaku.tsv
 语音识别	yu yin shi bie	700	词组	categories/6_tech_ai.tsv
 调薪	tiao xin	700	词组	categories/3_workplace.tsv
 谐音梗扣钱	xie yin geng kou qian	700	词组	categories/1_internet_slang.tsv
 谷子经济	gu zi jing ji	700	词组	categories/9_2026_platform.tsv,xhs2025
-豆花	dou hua	700	词组	feed24_xhs
-贝果	bei guo	700	词组	feed24_xhs
-贡菜	gong cai	700	词组	feed24_xhs
+豆花	dou hua	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+贝果	bei guo	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+贡菜	gong cai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 资源分享	zi yuan fen xiang	700	词组	categories/2_social_danmaku.tsv
 赞赏	zan shang	700	词组	categories/2_social_danmaku.tsv
 赞赞赞	zan zan zan	700	词组	categories/7_characters_particles.tsv
@@ -1815,11 +1815,11 @@ word	pinyin	weight	type	sources
 蹲后续	dun hou xu	700	词组	categories/2_social_danmaku.tsv
 蹲瓜	dun gua	700	词组	categories/2_social_danmaku.tsv
 蹲贴	dun tie	700	词组	categories/2_social_danmaku.tsv
-蹲蹲	dun dun	700	词组	feed24_xhs
-身体乳	shen ti ru	700	词组	feed24_xhs
+蹲蹲	dun dun	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+身体乳	shen ti ru	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 躺平任嘲	tang ping ren chao	700	词组	categories/1_internet_slang.tsv
-车厘子	che li zi	700	词组	feed24_xhs
-车载香薰	che zai xiang xun	700	词组	feed24_xhs
+车厘子	che li zi	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+车载香薰	che zai xiang xun	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 车门焊死	che men han si	700	词组	categories/2_social_danmaku.tsv
 进度条撑住	jin du tiao cheng zhu	700	词组	categories/2_social_danmaku.tsv
 进度条阵亡	jin du tiao zhen wang	700	词组	categories/2_social_danmaku.tsv
@@ -1827,39 +1827,39 @@ word	pinyin	weight	type	sources
 连更	lian geng	700	词组	categories/2_social_danmaku.tsv
 连麦互动	lian mai hu dong	700	词组	categories/2_social_danmaku.tsv
 述情障碍	shu qing zhang ai	700	词组	categories/5_emotions_personas.tsv
-退出键	tui chu jian	700	词组	feed24_weibo
+退出键	tui chu jian	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 退博	tui bo	700	词组	categories/2_social_danmaku.tsv
 退退退	tui tui tui	700	词组	model
 送机	song ji	700	词组	categories/2_social_danmaku.tsv
-送髋	song kuan	700	词组	feed24_xhs
+送髋	song kuan	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 逆风局	ni feng ju	700	词组	categories/4_gaming_acg.tsv
-逐字稿	zhu zi gao	700	词组	feed24_xhs
+逐字稿	zhu zi gao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 造梗	zao geng	700	词组	categories/1_internet_slang.tsv
 遥控泊车	yao kong bo che	700	词组	categories/6_tech_ai.tsv
 避雷针	bi lei zhen	700	词组	categories/2_social_danmaku.tsv
-鄙视链	bi shi lian	700	词组	feed24_xhs
+鄙视链	bi shi lian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 酒精炉	jiu jing lu	700	词组	categories/8_lifestyle_consumption.tsv
 酱紫	jiang zi	700	词组	categories/1_internet_slang.tsv
 酸了酸了	suan le suan le	700	词组	categories/7_characters_particles.tsv
-酸黄瓜	suan huang gua	700	词组	feed24_xhs
+酸黄瓜	suan huang gua	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 钓系美人	diao xi mei ren	700	词组	categories/5_emotions_personas.tsv
 钛杯	tai bei	700	词组	categories/8_lifestyle_consumption.tsv
-铝型材	lv xing cai	700	词组	feed24_xhs
+铝型材	lv xing cai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 链接失效	lian jie shi xiao	700	词组	categories/2_social_danmaku.tsv
 锁编制	suo bian zhi	700	词组	categories/3_workplace.tsv
 锁血	suo xue	700	词组	categories/4_gaming_acg.tsv
 锁鞋	suo xie	700	词组	categories/8_lifestyle_consumption.tsv
 锦鲤体质	jin li ti zhi	700	词组	categories/1_internet_slang.tsv
-长鼻猴	zhang bi hou	700	词组	feed24_xhs
-闪片	shan pian	700	词组	feed24_xhs
+长鼻猴	zhang bi hou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+闪片	shan pian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 闪电五连鞭	shan dian wu lian bian	700	词组	categories/1_internet_slang.tsv
 闭幕雷击	bi mu lei ji	700	词组	categories/1_internet_slang.tsv
 闭源模型	bi yuan mo xing	700	词组	categories/6_tech_ai.tsv
 闭眼入	bi yan ru	700	词组	categories/2_social_danmaku.tsv
 闭眼冲	bi yan chong	700	词组	categories/2_social_danmaku.tsv
 闭麦	bi mai	700	词组	categories/2_social_danmaku.tsv
-防晒帽	fang shai mao	700	词组	feed24_xhs
-防晒水	fang shai shui	700	词组	feed24_xhs
+防晒帽	fang shai mao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+防晒水	fang shai shui	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 阿芙佳朵	a fu jia duo	700	词组	categories/8_lifestyle_consumption.tsv
 陆冲	lu chong	700	词组	categories/8_lifestyle_consumption.tsv,xhs2025
 降热搜	jiang re sou	700	词组	categories/2_social_danmaku.tsv
@@ -1868,11 +1868,11 @@ word	pinyin	weight	type	sources
 集美们	ji mei men	700	词组	categories/1_internet_slang.tsv
 雪王	xue wang	700	词组	model
 雪糕刺客	xue gao ci ke	700	词组	categories/9_2026_platform.tsv,xhs2025
-雷点	lei dian	700	词组	feed24_xhs
+雷点	lei dian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 露营装备	lu ying zhuang bei	700	词组	categories/8_lifestyle_consumption.tsv
 霸气橙子	ba qi cheng zi	700	词组	categories/8_lifestyle_consumption.tsv
 青藏线	qing zang xian	700	词组	categories/8_lifestyle_consumption.tsv
-韩料	han liao	700	词组	feed24_xhs
+韩料	han liao	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 页游	ye you	700	词组	categories/4_gaming_acg.tsv
 顶不住	ding bu zhu	700	词组	categories/7_characters_particles.tsv
 顶顶顶	ding ding ding	700	词组	categories/7_characters_particles.tsv
@@ -1881,29 +1881,29 @@ word	pinyin	weight	type	sources
 预算归零	yu suan gui ling	700	词组	categories/3_workplace.tsv
 领投	ling tou	700	词组	categories/3_workplace.tsv
 飞盘运动	fei pan yun dong	700	词组	categories/8_lifestyle_consumption.tsv
-香氛护发	xiang fen hu fa	700	词组	feed24_xhs
-香蕉片	xiang jiao pian	700	词组	feed24_xhs
-马代	ma dai	700	词组	feed24_xhs
+香氛护发	xiang fen hu fa	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+香蕉片	xiang jiao pian	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+马代	ma dai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 骑行服	qi xing fu	700	词组	categories/8_lifestyle_consumption.tsv
 骨传导	gu chuan dao	700	词组	categories/6_tech_ai.tsv
-高位下拉	gao wei xia la	700	词组	feed24_xhs
-高定	gao ding	700	词组	feed24_xhs
-高良姜	gao liang jiang	700	词组	feed24_xhs
+高位下拉	gao wei xia la	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高定	gao ding	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高良姜	gao liang jiang	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 高频调光	gao pin tiao guang	700	词组	categories/6_tech_ai.tsv
 鱼塘管理	yu tang guan li	700	词组	categories/5_emotions_personas.tsv
-鲜椒牛肉	xian jiao niu rou	700	词组	feed24_xhs
-鲸落	jing luo	700	词组	feed24_xhs
+鲜椒牛肉	xian jiao niu rou	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鲸落	jing luo	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 鸽子精	ge zi jing	700	词组	categories/2_social_danmaku.tsv
-鹅形架	e xing jia	700	词组	feed24_xhs
-麦芬	mai fen	700	词组	feed24_xhs
+鹅形架	e xing jia	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
+麦芬	mai fen	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 麦门	mai men	700	词组	model
 麻将音	ma jiang yin	700	词组	categories/6_tech_ai.tsv
-黄桃酸奶	huang tao suan nai	700	词组	feed24_xhs
+黄桃酸奶	huang tao suan nai	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 黑切白	hei qie bai	700	词组	categories/5_emotions_personas.tsv
-黑稿	hei gao	700	词组	feed24_weibo
+黑稿	hei gao	700	词组	categories/11_feed24_2026.tsv,feed24_weibo
 鼠鼠	shu shu	700	词组	categories/9_2026_platform.tsv,tieba2025
 鼠鼠我啊	shu shu wo a	700	词组	categories/9_2026_platform.tsv,tieba2025
-鼻影	bi ying	700	词组	feed24_xhs
+鼻影	bi ying	700	词组	categories/11_feed24_2026.tsv,feed24_xhs
 中国购物开箱	zhong guo gou wu kai xiang	650	词组	categories/9_2026_platform.tsv,official2026
 人机共生	ren ji gong sheng	650	词组	categories/9_2026_platform.tsv,xhs2026
 代入感	dai ru gan	650	词组	categories/9_2026_platform.tsv,xhs2026
@@ -1955,80 +1955,80 @@ word	pinyin	weight	type	sources
 万能句式	wan neng ju shi	600	词组	categories/9_2026_platform.tsv,weibo2026
 上大号	shang da hao	600	词组	categories/1_internet_slang.tsv
 不按套路	bu an tao lu	600	词组	categories/1_internet_slang.tsv
-专票	zhuan piao	600	词组	feed24_tieba
+专票	zhuan piao	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 专精特新	zhuan jing te xin	600	词组	model
 中式觉醒	zhong shi jue xing	600	词组	model
-串子	chuan zi	600	词组	feed24_tieba
+串子	chuan zi	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 主体性	zhu ti xing	600	词组	categories/9_2026_platform.tsv,xhs2025
 也是拼了	ye shi pin le	600	词组	categories/1_internet_slang.tsv
 云盘	yun pan	600	词组	categories/6_tech_ai.tsv
 互联网医院	hu lian wang yi yuan	600	词组	categories/6_tech_ai.tsv
 产粮	chan liang	600	词组	categories/4_gaming_acg.tsv
 传感器	chuan gan qi	600	词组	categories/6_tech_ai.tsv
-你司	ni si	600	词组	feed24_weibo
-修机	xiu ji	600	词组	feed24_tieba
+你司	ni si	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+修机	xiu ji	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 倒班	dao ban	600	词组	categories/3_workplace.tsv
 偏科战神	pian ke zhan shen	600	词组	categories/9_2026_platform.tsv,xhs2025
 充电桩	chong dian zhuang	600	词组	categories/6_tech_ai.tsv
-党政办	dang zheng ban	600	词组	feed24_tieba
+党政办	dang zheng ban	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 入冬四件套	ru dong si jian tao	600	词组	model
 关小黑屋	guan xiao hei wu	600	词组	categories/2_social_danmaku.tsv
-冰茶	bing cha	600	词组	feed24_bili
+冰茶	bing cha	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 冲塔	chong ta	600	词组	categories/2_social_danmaku.tsv
-减重	jian zhong	600	词组	feed24_weibo
+减重	jian zhong	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 凡学	fan xue	600	词组	categories/1_internet_slang.tsv
 出圈	chu quan	600	词组	categories/1_internet_slang.tsv
-划走	hua zou	600	词组	feed24_weibo
+划走	hua zou	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 刷脸支付	shua lian zhi fu	600	词组	categories/6_tech_ai.tsv
 副业	fu ye	600	词组	categories/3_workplace.tsv
 包熟	bao shu	600	词组	categories/10_feed_2026.tsv,weibo_feed2
 十动然拒	shi dong ran ju	600	词组	categories/1_internet_slang.tsv
 千百次练习	qian bai ci lian xi	600	词组	categories/9_2026_platform.tsv,official2025
-卡池	ka chi	600	词组	feed24_tieba
+卡池	ka chi	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 原地抠脚	yuan di kou jiao	600	词组	categories/1_internet_slang.tsv
 厨力	chu li	600	词组	categories/4_gaming_acg.tsv
 县域经济	xian yu jing ji	600	词组	model
-双切	shuang qie	600	词组	feed24_bili
+双切	shuang qie	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 反黑站	fan hei zhan	600	词组	categories/2_social_danmaku.tsv
 吗喽文学	ma lou wen xue	600	词组	model
-告密者	gao mi zhe	600	词组	feed24_weibo
-哥布林	ge bu lin	600	词组	feed24_tieba
-唱衰	chang shuai	600	词组	feed24_weibo
-回坑	hui keng	600	词组	feed24_tieba
-团本	tuan ben	600	词组	feed24_tieba
+告密者	gao mi zhe	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+哥布林	ge bu lin	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+唱衰	chang shuai	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+回坑	hui keng	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+团本	tuan ben	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 围炉冰茶	wei lu bing cha	600	词组	categories/9_2026_platform.tsv,xhs2025
-固玩	gu wan	600	词组	feed24_tieba
-圣印	sheng yin	600	词组	feed24_tieba
+固玩	gu wan	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+圣印	sheng yin	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 塑料姐妹花	su liao jie mei hua	600	词组	categories/1_internet_slang.tsv
-增伤	zeng shang	600	词组	feed24_tieba
-夜排	ye pai	600	词组	feed24_weibo
-夜行衣	ye xing yi	600	词组	feed24_tieba
-大菠萝	da bo luo	600	词组	feed24_tieba
-大血包	da xue bao	600	词组	feed24_tieba
-央妈	yang ma	600	词组	feed24_weibo
+增伤	zeng shang	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+夜排	ye pai	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+夜行衣	ye xing yi	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+大菠萝	da bo luo	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+大血包	da xue bao	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+央妈	yang ma	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 妥妥哒	tuo tuo da	600	词组	categories/7_characters_particles.tsv
-季后赛	ji hou sai	600	词组	feed24_weibo
+季后赛	ji hou sai	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 安静离职	an jing li zhi	600	词组	model
-官摄	guan she	600	词组	feed24_weibo
+官摄	guan she	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 宠物友好	chong wu you hao	600	词组	model
-宠粉	chong fen	600	词组	feed24_weibo
+宠粉	chong fen	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 封帖	feng tie	600	词组	categories/2_social_danmaku.tsv
-小屁孩	xiao pi hai	600	词组	feed24_tieba
-帖主	tie zhu	600	词组	feed24_weibo
-帮打	bang da	600	词组	feed24_tieba
+小屁孩	xiao pi hai	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+帖主	tie zhu	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+帮打	bang da	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 年更	nian geng	600	词组	categories/2_social_danmaku.tsv
-延播	yan bo	600	词组	feed24_bili
+延播	yan bo	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 微波炉加热	wei bo lu jia re	600	词组	weibo_questions
-必过	bi guo	600	词组	feed24_weibo
-性转	xing zhuan	600	词组	feed24_tieba
-成人礼	cheng ren li	600	词组	feed24_weibo
+必过	bi guo	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+性转	xing zhuan	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+成人礼	cheng ren li	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 户外亮度	hu wai liang du	600	词组	weibo_questions
 扣一送	kou yi song	600	词组	categories/1_internet_slang.tsv
-承伤	cheng shang	600	词组	feed24_tieba
+承伤	cheng shang	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 抠门经济	kou men jing ji	600	词组	categories/9_2026_platform.tsv,xhs2025
-护剧	hu ju	600	词组	feed24_weibo
-抽电	chou dian	600	词组	feed24_bili
-拉腿	la tui	600	词组	feed24_bili
+护剧	hu ju	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+抽电	chou dian	600	词组	categories/11_feed24_2026.tsv,feed24_bili
+拉腿	la tui	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 拔草日记	ba cao ri ji	600	词组	categories/2_social_danmaku.tsv
 拴扣了	shuan kou le	600	词组	categories/1_internet_slang.tsv
 挖呀挖	wa ya wa	600	词组	categories/1_internet_slang.tsv
@@ -2036,7 +2036,7 @@ word	pinyin	weight	type	sources
 捞帖	lao tie	600	词组	categories/2_social_danmaku.tsv
 搞子	gao zi	600	词组	categories/1_internet_slang.tsv
 搞钱女孩	gao qian nv hai	600	词组	categories/5_emotions_personas.tsv
-救球	jiu qiu	600	词组	feed24_weibo
+救球	jiu qiu	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 数字藏品	shu zi cang pin	600	词组	model
 文化力	wen hua li	600	词组	categories/9_2026_platform.tsv,xhs2026
 文笔封神	wen bi feng shen	600	词组	categories/1_internet_slang.tsv
@@ -2044,37 +2044,37 @@ word	pinyin	weight	type	sources
 无条件服从	wu tiao jian fu cong	600	词组	categories/3_workplace.tsv
 智能客服	zhi neng ke fu	600	词组	categories/6_tech_ai.tsv
 智能音箱	zhi neng yin xiang	600	词组	categories/6_tech_ai.tsv
-曲屏	qu ping	600	词组	feed24_weibo
-曲绘	qu hui	600	词组	feed24_bili
+曲屏	qu ping	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+曲绘	qu hui	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 月更	yue geng	600	词组	categories/2_social_danmaku.tsv
 有没有推荐	you mei you tui jian	600	词组	weibo_questions
 柔软力	rou ruan li	600	词组	categories/9_2026_platform.tsv,xhs2026
 柠檬树	ning meng shu	600	词组	categories/5_emotions_personas.tsv
 栓扣	shuan kou	600	词组	categories/1_internet_slang.tsv
 栓扣了	shuan kou le	600	词组	categories/1_internet_slang.tsv
-梦女	meng nv	600	词组	feed24_weibo
+梦女	meng nv	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 水帖	shui tie	600	词组	categories/2_social_danmaku.tsv
 沉帖	chen tie	600	词组	categories/2_social_danmaku.tsv
 治愈番	zhi yu fan	600	词组	categories/4_gaming_acg.tsv
 泰裤辣	tai ku la	600	词组	categories/1_internet_slang.tsv
 泰酷辣呀	tai ku la ya	600	词组	categories/1_internet_slang.tsv
 消费主义	xiao fei zhu yi	600	词组	model
-火术	huo shu	600	词组	feed24_tieba
-灯牌	deng pai	600	词组	feed24_weibo
+火术	huo shu	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+灯牌	deng pai	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 灵活就业	ling huo jiu ye	600	词组	categories/3_workplace.tsv
 炸链	zha lian	600	词组	categories/2_social_danmaku.tsv
 炸麦	zha mai	600	词组	categories/2_social_danmaku.tsv
-烂剧	lan ju	600	词组	feed24_bili
+烂剧	lan ju	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 烂梗之王	lan geng zhi wang	600	词组	categories/9_2026_platform.tsv,tieba2026
 爱意随风起	ai yi sui feng qi	600	词组	categories/1_internet_slang.tsv
 猫门	mao men	600	词组	model
 现充	xian chong	600	词组	categories/4_gaming_acg.tsv
-生日会	sheng ri hui	600	词组	feed24_weibo
+生日会	sheng ri hui	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 电子书	dian zi shu	600	词组	categories/2_social_danmaku.tsv
 电子布洛芬	dian zi bu luo fen	600	词组	model
 电子羽绒服	dian zi yu rong fu	600	词组	model
-电狗	dian gou	600	词组	feed24_tieba
-电诈	dian zha	600	词组	feed24_weibo
+电狗	dian gou	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+电诈	dian zha	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 留爪	liu zhua	600	词组	categories/2_social_danmaku.tsv
 疯狂星期五	feng kuang xing qi wu	600	词组	categories/1_internet_slang.tsv
 盘他	pan ta	600	词组	categories/1_internet_slang.tsv
@@ -2086,29 +2086,29 @@ word	pinyin	weight	type	sources
 神经渲染	shen jing xuan ran	600	词组	categories/6_tech_ai.tsv
 神预言	shen yu yan	600	词组	categories/9_2026_platform.tsv,tieba_access
 票根经济	piao gen jing ji	600	词组	model
-禁语	jin yu	600	词组	feed24_tieba
+禁语	jin yu	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 秀儿	xiu er	600	词组	categories/1_internet_slang.tsv
 秋天的第一杯	qiu tian de di yi bei	600	词组	model
 空巢青年	kong chao qing nian	600	词组	categories/5_emotions_personas.tsv
-窥屏	kui ping	600	词组	feed24_weibo
+窥屏	kui ping	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 站哥	zhan ge	600	词组	categories/2_social_danmaku.tsv
 第一杯奶茶	di yi bei nai cha	600	词组	model
-粉圈	fen quan	600	词组	feed24_weibo
+粉圈	fen quan	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 精神状态良好	jing shen zhuang tai liang hao	600	词组	model
-紫装	zi zhuang	600	词组	feed24_tieba
+紫装	zi zhuang	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 累觉不爱	lei jue bu ai	600	词组	categories/1_internet_slang.tsv
 给个姬会	gei ge ji hui	600	词组	categories/2_social_danmaku.tsv
 绝绝子本绝	jue jue zi ben jue	600	词组	categories/1_internet_slang.tsv
 罐罐茶	guan guan cha	600	词组	categories/9_2026_platform.tsv,xhs2025
-网爆	wang bao	600	词组	feed24_tieba
+网爆	wang bao	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 网络文学	wang luo wen xue	600	词组	categories/2_social_danmaku.tsv
 网络游戏	wang luo you xi	600	词组	categories/4_gaming_acg.tsv
-羊刀	yang dao	600	词组	feed24_tieba
-耐力赛	nai li sai	600	词组	feed24_weibo
+羊刀	yang dao	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+耐力赛	nai li sai	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 耗子尾汁	hao zi wei zhi	600	词组	categories/1_internet_slang.tsv
 聚划算	ju hua suan	600	词组	dataset_access
-胎心	tai xin	600	词组	feed24_weibo
-脑婆	nao po	600	词组	feed24_tieba
+胎心	tai xin	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
+脑婆	nao po	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 腊月二十九	la yue er shi jiu	600	词组	tieba_questions
 自我感动	zi wo gan dong	600	词组	model
 自我接纳	zi wo jie na	600	词组	model
@@ -2122,27 +2122,27 @@ word	pinyin	weight	type	sources
 虚拟人	xu ni ren	600	词组	model
 虚拟女友	xu ni nv you	600	词组	model
 虚拟男友	xu ni nan you	600	词组	model
-虚焊	xu han	600	词组	feed24_bili
+虚焊	xu han	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 虾仁猪心	xia ren zhu xin	600	词组	categories/1_internet_slang.tsv
 补链	bu lian	600	词组	categories/2_social_danmaku.tsv
-视后	shi hou	600	词组	feed24_weibo
+视后	shi hou	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 课题分离	ke ti fen li	600	词组	categories/9_2026_platform.tsv,xhs2025
 谷子店	gu zi dian	600	词组	categories/9_2026_platform.tsv,xhs2025
 谷美	gu mei	600	词组	categories/9_2026_platform.tsv,xhs2025
 赛博孤儿	sai bo gu er	600	词组	categories/5_emotions_personas.tsv
 赛博算命	sai bo suan ming	600	词组	model
-赛训	sai xun	600	词组	feed24_weibo
+赛训	sai xun	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 走花路	zou hua lu	600	词组	categories/1_internet_slang.tsv
-追凶	zhui xiong	600	词组	feed24_weibo
+追凶	zhui xiong	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 追星	zhui xing	600	词组	categories/2_social_danmaku.tsv
-逃班	tao ban	600	词组	feed24_tieba
-金贴	jin tie	600	词组	feed24_tieba
+逃班	tao ban	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
+金贴	jin tie	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 针不戳	zhen bu chuo	600	词组	categories/1_internet_slang.tsv
-锅包肉	guo bao rou	600	词组	feed24_weibo
+锅包肉	guo bao rou	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 镇楼	zhen lou	600	词组	categories/2_social_danmaku.tsv
-长剧	zhang ju	600	词组	feed24_weibo
+长剧	zhang ju	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 长期主义	chang qi zhu yi	600	词组	model
-防战	fang zhan	600	词组	feed24_tieba
+防战	fang zhan	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 雨女无瓜	yu nv wu gua	600	词组	categories/1_internet_slang.tsv
 零糖社交	ling tang she jiao	600	词组	categories/9_2026_platform.tsv,xhs2025
 顶帖	ding tie	600	词组	categories/2_social_danmaku.tsv
@@ -2150,321 +2150,321 @@ word	pinyin	weight	type	sources
 预制菜	yu zhi cai	600	词组	categories/5_emotions_personas.tsv
 风止意难平	feng zhi yi nan ping	600	词组	categories/1_internet_slang.tsv
 饭圈	fan quan	600	词组	categories/2_social_danmaku.tsv
-香拿铁	xiang na tie	600	词组	feed24_bili
+香拿铁	xiang na tie	600	词组	categories/11_feed24_2026.tsv,feed24_bili
 魔丸	mo wan	600	词组	categories/9_2026_platform.tsv,official2025
-魔渊	mo yuan	600	词组	feed24_tieba
+魔渊	mo yuan	600	词组	categories/11_feed24_2026.tsv,feed24_tieba
 鸭梨山大	ya li shan da	600	词组	categories/1_internet_slang.tsv
-黑评	hei ping	600	词组	feed24_weibo
+黑评	hei ping	600	词组	categories/11_feed24_2026.tsv,feed24_weibo
 留子	liu zi	570	词组	xhs_feed
-三眼灶	san yan zao	550	词组	feed24_xhs
-上脑	shang nao	550	词组	feed24_xhs
-下巴后缩	xia ba hou suo	550	词组	feed24_xhs
-不成膜	bu cheng mo	550	词组	feed24_xhs
-丑卡	chou ka	550	词组	feed24_xhs
-中筋	zhong jin	550	词组	feed24_xhs
-中药包	zhong yao bao	550	词组	feed24_xhs
-中长款	zhong chang kuan	550	词组	feed24_xhs
-二专	er zhuan	550	词组	feed24_xhs
-交换生	jiao huan sheng	550	词组	feed24_xhs
+三眼灶	san yan zao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+上脑	shang nao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+下巴后缩	xia ba hou suo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+不成膜	bu cheng mo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+丑卡	chou ka	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+中筋	zhong jin	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+中药包	zhong yao bao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+中长款	zhong chang kuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+二专	er zhuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+交换生	jiao huan sheng	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 从从容容	cong cong rong rong	550	词组	categories/9_2026_platform.tsv,media2025
 仙品	xian pin	550	词组	xhs_feed3
-仙曲	xian qu	550	词组	feed24_xhs
-代餐	dai can	550	词组	feed24_xhs
-以油养肤	yi you yang fu	550	词组	feed24_xhs
-优先购	you xian gou	550	词组	feed24_xhs
+仙曲	xian qu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+代餐	dai can	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+以油养肤	yi you yang fu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+优先购	you xian gou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 优点和缺点	you dian he que dian	550	词组	tieba_questions
-伴手礼	ban shou li	550	词组	feed24_xhs
+伴手礼	ban shou li	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 低双	di shuang	550	词组	xhs_feed3
-低筋	di jin	550	词组	feed24_xhs
-体制内	ti zhi nei	550	词组	feed24_xhs
-体验感	ti yan gan	550	词组	feed24_xhs
-修容笔	xiu rong bi	550	词组	feed24_xhs
-修护精华	xiu hu jing hua	550	词组	feed24_xhs
-假吃	jia chi	550	词组	feed24_xhs
-假白	jia bai	550	词组	feed24_xhs
-偏颌	pian he	550	词组	feed24_xhs
-健康餐	jian kang can	550	词组	feed24_xhs
-光泽感	guang ze gan	550	词组	feed24_xhs
-全景相机	quan jing xiang ji	550	词组	feed24_xhs
-全麦	quan mai	550	词组	feed24_xhs
-兴趣班	xing qu ban	550	词组	feed24_xhs
-内双	nei shuang	550	词组	feed24_xhs
-冒菜	mao cai	550	词组	feed24_xhs
-冬令时	dong ling shi	550	词组	feed24_xhs
-冷棕	leng zong	550	词组	feed24_xhs
-冷皮	leng pi	550	词组	feed24_xhs
+低筋	di jin	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+体制内	ti zhi nei	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+体验感	ti yan gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+修容笔	xiu rong bi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+修护精华	xiu hu jing hua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+假吃	jia chi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+假白	jia bai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+偏颌	pian he	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+健康餐	jian kang can	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+光泽感	guang ze gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+全景相机	quan jing xiang ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+全麦	quan mai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+兴趣班	xing qu ban	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+内双	nei shuang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+冒菜	mao cai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+冬令时	dong ling shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+冷棕	leng zong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+冷皮	leng pi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 冷脸	leng lian	550	词组	xhs_feed3
-净饮机	jing yin ji	550	词组	feed24_xhs
-凤梨酥	feng li su	550	词组	feed24_xhs
-刀锋刷	dao feng shua	550	词组	feed24_xhs
-前调	qian diao	550	词组	feed24_xhs
-勾线	gou xian	550	词组	feed24_xhs
+净饮机	jing yin ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+凤梨酥	feng li su	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+刀锋刷	dao feng shua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+前调	qian diao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+勾线	gou xian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 匆匆忙忙	cong cong mang mang	550	词组	categories/9_2026_platform.tsv,media2025
-南瓜泥	nan gua ni	550	词组	feed24_xhs
-卷发棒	juan fa bang	550	词组	feed24_xhs
-厚敷	hou fu	550	词组	feed24_xhs
-原相机	yuan xiang ji	550	词组	feed24_xhs
-去屑	qu xie	550	词组	feed24_xhs
-双椒	shuang jiao	550	词组	feed24_xhs
-双肩包	shuang jian bao	550	词组	feed24_xhs
+南瓜泥	nan gua ni	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+卷发棒	juan fa bang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+厚敷	hou fu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+原相机	yuan xiang ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+去屑	qu xie	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+双椒	shuang jiao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+双肩包	shuang jian bao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 反水	fan shui	550	词组	xhs_feed3
-发膜	fa mo	550	词组	feed24_xhs
-发酵水	fa jiao shui	550	词组	feed24_xhs
-古着	gu zhe	550	词组	feed24_xhs
-古言	gu yan	550	词组	feed24_xhs
-可丽饼	ke li bing	550	词组	feed24_xhs
-可颂	ke song	550	词组	feed24_xhs
-味增汤	wei zeng tang	550	词组	feed24_xhs
-唇纹	chun wen	550	词组	feed24_xhs
-唇蜜	chun mi	550	词组	feed24_xhs
-唇釉	chun you	550	词组	feed24_xhs
-四果汤	si guo tang	550	词组	feed24_xhs
-回头签	hui tou qian	550	词组	feed24_xhs
-团服	tuan fu	550	词组	feed24_xhs
-圣诞集市	sheng dan ji shi	550	词组	feed24_xhs
-地三鲜	di san xian	550	词组	feed24_xhs
+发膜	fa mo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+发酵水	fa jiao shui	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+古着	gu zhe	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+古言	gu yan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+可丽饼	ke li bing	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+可颂	ke song	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+味增汤	wei zeng tang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+唇纹	chun wen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+唇蜜	chun mi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+唇釉	chun you	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+四果汤	si guo tang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+回头签	hui tou qian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+团服	tuan fu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+圣诞集市	sheng dan ji shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+地三鲜	di san xian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 塔门	ta men	550	词组	model
 复刻版	fu ke ban	550	词组	xhs_feed3
-复热	fu re	550	词组	feed24_xhs
-大促	da cu	550	词组	feed24_xhs
-大小脸	da xiao lian	550	词组	feed24_xhs
+复热	fu re	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+大促	da cu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+大小脸	da xiao lian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 大长肠	da zhang chang	550	词组	xhs_feed3
-天文钟	tian wen zhong	550	词组	feed24_xhs
+天文钟	tian wen zhong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 女性友好型	nv xing you hao xing	550	词组	categories/9_2026_platform.tsv,official2026
-奶冻	nai dong	550	词组	feed24_xhs
-妆效	zhuang xiao	550	词组	feed24_xhs
-妈生感	ma sheng gan	550	词组	feed24_xhs
-婴儿票	ying er piao	550	词组	feed24_xhs
+奶冻	nai dong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+妆效	zhuang xiao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+妈生感	ma sheng gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+婴儿票	ying er piao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 孙吧老哥	sun ba lao ge	550	词组	categories/9_2026_platform.tsv,tieba2026
-宅舞	zhai wu	550	词组	feed24_xhs
-实体专辑	shi ti zhuan ji	550	词组	feed24_xhs
+宅舞	zhai wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+实体专辑	shi ti zhuan ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 实体按键	shi ti an jian	550	词组	tieba_questions
 宠门	chong men	550	词组	model
-寿喜烧	shou xi shao	550	词组	feed24_xhs
-寿喜锅	shou xi guo	550	词组	feed24_xhs
-小妙招	xiao miao zhao	550	词组	feed24_xhs
-小孩哥	xiao hai ge	550	词组	feed24_xhs
+寿喜烧	shou xi shao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+寿喜锅	shou xi guo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+小妙招	xiao miao zhao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+小孩哥	xiao hai ge	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 小巨人	xiao ju ren	550	词组	model
 小火锅	xiao huo guo	550	词组	xhs_feed3
-小肉串	xiao rou chuan	550	词组	feed24_xhs
-小蛋糕	xiao dan gao	550	词组	feed24_xhs
-尿不湿	niao bu shi	550	词组	feed24_xhs
-峡湾	xia wan	550	词组	feed24_xhs
-川味	chuan wei	550	词组	feed24_xhs
-巴适	ba shi	550	词组	feed24_xhs
-希腊沙拉	xi la sha la	550	词组	feed24_xhs
-帝王蟹	di wang xie	550	词组	feed24_xhs
-带饭	dai fan	550	词组	feed24_xhs
+小肉串	xiao rou chuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+小蛋糕	xiao dan gao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+尿不湿	niao bu shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+峡湾	xia wan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+川味	chuan wei	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+巴适	ba shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+希腊沙拉	xi la sha la	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+帝王蟹	di wang xie	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+带饭	dai fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 干员	gan yuan	550	词组	tieba_feed
-干敏皮	gan min pi	550	词组	feed24_xhs
-平涂	ping tu	550	词组	feed24_xhs
+干敏皮	gan min pi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+平涂	ping tu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 底妆	di zhuang	550	词组	xhs_feed3
-店铺设计	dian pu she ji	550	词组	feed24_xhs
-开菲尔菌	kai fei er jun	550	词组	feed24_xhs
-微整	wei zheng	550	词组	feed24_xhs
-快闪店	kuai shan dian	550	词组	feed24_xhs
-恐高	kong gao	550	词组	feed24_xhs
-战损	zhan sun	550	词组	feed24_xhs
-扁头	bian tou	550	词组	feed24_xhs
-手作	shou zuo	550	词组	feed24_xhs
-手残党	shou can dang	550	词组	feed24_xhs
-打抛饭	da pao fan	550	词组	feed24_xhs
-打歌服	da ge fu	550	词组	feed24_xhs
-抗炎饮食	kang yan yin shi	550	词组	feed24_xhs
-折耳根	zhe er gen	550	词组	feed24_xhs
-披萨	pi sa	550	词组	feed24_xhs
-拆卡	chai ka	550	词组	feed24_xhs
-拉篮	la lan	550	词组	feed24_xhs
-拉花	la hua	550	词组	feed24_xhs
-持久度	chi jiu du	550	词组	feed24_xhs
-持妆	chi zhuang	550	词组	feed24_xhs
-指甲盖	zhi jia gai	550	词组	feed24_xhs
-搓泥	cuo ni	550	词组	feed24_xhs
-搜题	sou ti	550	词组	feed24_xhs
-摆盘	bai pan	550	词组	feed24_xhs
-摩卡色	mo ka se	550	词组	feed24_xhs
-放题	fang ti	550	词组	feed24_xhs
-敏宝	min bao	550	词组	feed24_xhs
-敏皮	min pi	550	词组	feed24_xhs
+店铺设计	dian pu she ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+开菲尔菌	kai fei er jun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+微整	wei zheng	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+快闪店	kuai shan dian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+恐高	kong gao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+战损	zhan sun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+扁头	bian tou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+手作	shou zuo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+手残党	shou can dang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+打抛饭	da pao fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+打歌服	da ge fu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+抗炎饮食	kang yan yin shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+折耳根	zhe er gen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+披萨	pi sa	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+拆卡	chai ka	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+拉篮	la lan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+拉花	la hua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+持久度	chi jiu du	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+持妆	chi zhuang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+指甲盖	zhi jia gai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+搓泥	cuo ni	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+搜题	sou ti	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+摆盘	bai pan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+摩卡色	mo ka se	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+放题	fang ti	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+敏宝	min bao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+敏皮	min pi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 数字分身	shu zi fen shen	550	词组	model
-新专	xin zhuan	550	词组	feed24_xhs
-新中式	xin zhong shi	550	词组	feed24_xhs
-新疆菜	xin jiang cai	550	词组	feed24_xhs
-方圆脸	fang yuan lian	550	词组	feed24_xhs
+新专	xin zhuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+新中式	xin zhong shi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+新疆菜	xin jiang cai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+方圆脸	fang yuan lian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 旅拍	lv pai	550	词组	xhs_feed3
-无偿自印	wu chang zi yin	550	词组	feed24_xhs
-无料	wu liao	550	词组	feed24_xhs
-春敏	chun min	550	词组	feed24_xhs
-显黑	xian hei	550	词组	feed24_xhs
-普拉提	pu la ti	550	词组	feed24_xhs
-暖调	nuan diao	550	词组	feed24_xhs
-有色面霜	you se mian shuang	550	词组	feed24_xhs
+无偿自印	wu chang zi yin	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+无料	wu liao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+春敏	chun min	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+显黑	xian hei	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+普拉提	pu la ti	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+暖调	nuan diao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+有色面霜	you se mian shuang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 朔望月	shuo wang yue	550	词组	tieba_questions
-木质香水	mu zhi xiang shui	550	词组	feed24_xhs
-杂志架	za zhi jia	550	词组	feed24_xhs
-松弛感	song chi gan	550	词组	feed24_xhs
-果冻胶	guo dong jiao	550	词组	feed24_xhs
-染唇	ran chun	550	词组	feed24_xhs
-树屋	shu wu	550	词组	feed24_xhs
-格纹	ge wen	550	词组	feed24_xhs
-椰子鸡	ye zi ji	550	词组	feed24_xhs
-椰香	ye xiang	550	词组	feed24_xhs
-榛果	zhen guo	550	词组	feed24_xhs
+木质香水	mu zhi xiang shui	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+杂志架	za zhi jia	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+松弛感	song chi gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+果冻胶	guo dong jiao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+染唇	ran chun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+树屋	shu wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+格纹	ge wen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+椰子鸡	ye zi ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+椰香	ye xiang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+榛果	zhen guo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 止逆阀	zhi ni fa	550	词组	xhs_feed3
-水光感	shui guang gan	550	词组	feed24_xhs
-水波纹卷	shui bo wen juan	550	词组	feed24_xhs
-水洗棉	shui xi mian	550	词组	feed24_xhs
-河粉	he fen	550	词组	feed24_xhs
-油焖笋	you men sun	550	词组	feed24_xhs
-泡脚桶	pao jiao tong	550	词组	feed24_xhs
-泡菜饼	pao cai bing	550	词组	feed24_xhs
-波兰种	bo lan zhong	550	词组	feed24_xhs
-波点	bo dian	550	词组	feed24_xhs
-泰奶	tai nai	550	词组	feed24_xhs
-泰式鸡饭	tai shi ji fan	550	词组	feed24_xhs
-洞洞板	dong dong ban	550	词组	feed24_xhs
-浓颜	nong yan	550	词组	feed24_xhs
-浮粉	fu fen	550	词组	feed24_xhs
+水光感	shui guang gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+水波纹卷	shui bo wen juan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+水洗棉	shui xi mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+河粉	he fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+油焖笋	you men sun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泡脚桶	pao jiao tong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泡菜饼	pao cai bing	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+波兰种	bo lan zhong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+波点	bo dian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泰奶	tai nai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+泰式鸡饭	tai shi ji fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+洞洞板	dong dong ban	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+浓颜	nong yan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+浮粉	fu fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 海虹	hai hong	550	词组	xhs_feed3
-海蛎饼	hai li bing	550	词组	feed24_xhs
-海鲜自助	hai xian zi zhu	550	词组	feed24_xhs
-淡奶油	dan nai you	550	词组	feed24_xhs
-混干	hun gan	550	词组	feed24_xhs
-混油	hun you	550	词组	feed24_xhs
-清透	qing tou	550	词组	feed24_xhs
-渔夫帽	yu fu mao	550	词组	feed24_xhs
+海蛎饼	hai li bing	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+海鲜自助	hai xian zi zhu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+淡奶油	dan nai you	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+混干	hun gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+混油	hun you	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+清透	qing tou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+渔夫帽	yu fu mao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 游刃有余	you ren you yu	550	词组	categories/9_2026_platform.tsv,media2025
-湿发	shi fa	550	词组	feed24_xhs
-湿敷棉	shi fu mian	550	词组	feed24_xhs
-潮汕汤粉	chao shan tang fen	550	词组	feed24_xhs
-炕锅羊肉	kang guo yang rou	550	词组	feed24_xhs
+湿发	shi fa	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+湿敷棉	shi fu mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+潮汕汤粉	chao shan tang fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+炕锅羊肉	kang guo yang rou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 炖排骨	dun pai gu	550	词组	xhs_feed3
-炸串	zha chuan	550	词组	feed24_xhs
-烧椒	shao jiao	550	词组	feed24_xhs
-烧鸡饭	shao ji fan	550	词组	feed24_xhs
-焦香	jiao xiang	550	词组	feed24_xhs
-煎包	jian bao	550	词组	feed24_xhs
+炸串	zha chuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+烧椒	shao jiao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+烧鸡饭	shao ji fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+焦香	jiao xiang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+煎包	jian bao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 熏肠	xun chang	550	词组	xhs_feed3
 燃油混动	ran you hun dong	550	词组	weibo_questions
-爱用物	ai yong wu	550	词组	feed24_xhs
-版型	ban xing	550	词组	feed24_xhs
-牛棒骨	niu bang gu	550	词组	feed24_xhs
+爱用物	ai yong wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+版型	ban xing	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+牛棒骨	niu bang gu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 狗门	gou men	550	词组	model
-猫眼甲	mao yan jia	550	词组	feed24_xhs
-猫眼甲油	mao yan jia you	550	词组	feed24_xhs
-玻璃唇	bo li chun	550	词组	feed24_xhs
-琥珀糖	hu po tang	550	词组	feed24_xhs
-甘醇酸	gan chun suan	550	词组	feed24_xhs
-生巧	sheng qiao	550	词组	feed24_xhs
+猫眼甲	mao yan jia	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+猫眼甲油	mao yan jia you	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+玻璃唇	bo li chun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+琥珀糖	hu po tang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+甘醇酸	gan chun suan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+生巧	sheng qiao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 生育友好型	sheng yu you hao xing	550	词组	categories/9_2026_platform.tsv,official2026
-甲片	jia pian	550	词组	feed24_xhs
+甲片	jia pian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 电子闺蜜	dian zi gui mi	550	词组	model
 电线管	dian xian guan	550	词组	xhs_feed3
-男三	nan san	550	词组	feed24_xhs
-男五	nan wu	550	词组	feed24_xhs
-痘肌	dou ji	550	词组	feed24_xhs
-白巧淋面	bai qiao lin mian	550	词组	feed24_xhs
-直板夹	zhi ban jia	550	词组	feed24_xhs
-神裤	shen ku	550	词组	feed24_xhs
-秋葵	qiu kui	550	词组	feed24_xhs
+男三	nan san	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+男五	nan wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+痘肌	dou ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+白巧淋面	bai qiao lin mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+直板夹	zhi ban jia	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+神裤	shen ku	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+秋葵	qiu kui	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 种草姬	zhong cao ji	550	词组	categories/9_2026_platform.tsv,xhs2025
-空心冰	kong xin bing	550	词组	feed24_xhs
-笔刷	bi shua	550	词组	feed24_xhs
-笔袋	bi dai	550	词组	feed24_xhs
-粉底刷	fen di shua	550	词组	feed24_xhs
+空心冰	kong xin bing	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+笔刷	bi shua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+笔袋	bi dai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+粉底刷	fen di shua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 粉底液	fen di ye	550	词组	xhs_feed3
-粉质	fen zhi	550	词组	feed24_xhs
-粘土	nian tu	550	词组	feed24_xhs
-粘钻	zhan zuan	550	词组	feed24_xhs
-精华油	jing hua you	550	词组	feed24_xhs
-精梳棉	jing shu mian	550	词组	feed24_xhs
-糖醋鱼	tang cu yu	550	词组	feed24_xhs
-糙米饭	cao mi fan	550	词组	feed24_xhs
-紫菜包饭	zi cai bao fan	550	词组	feed24_xhs
-红米肠	hong mi chang	550	词组	feed24_xhs
-红血丝	hong xue si	550	词组	feed24_xhs
-纸片人	zhi pian ren	550	词组	feed24_xhs
+粉质	fen zhi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+粘土	nian tu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+粘钻	zhan zuan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+精华油	jing hua you	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+精梳棉	jing shu mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+糖醋鱼	tang cu yu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+糙米饭	cao mi fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+紫菜包饭	zi cai bao fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+红米肠	hong mi chang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+红血丝	hong xue si	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+纸片人	zhi pian ren	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 羊绒羊毛	yang rong yang mao	550	词组	weibo_questions
-羊肉面	yang rou mian	550	词组	feed24_xhs
-美甲美睫	mei jia mei jie	550	词组	feed24_xhs
-美睫	mei jie	550	词组	feed24_xhs
+羊肉面	yang rou mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+美甲美睫	mei jia mei jie	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+美睫	mei jie	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 老资历	lao zi li	550	词组	categories/9_2026_platform.tsv,tieba_access
 耐心资本	nai xin zi ben	550	词组	model
 耐造	nai zao	550	词组	model
-肉糜	rou mi	550	词组	feed24_xhs
-肤感	fu gan	550	词组	feed24_xhs
-胶笔	jiao bi	550	词组	feed24_xhs
-胸垫	xiong dian	550	词组	feed24_xhs
-胸贴	xiong tie	550	词组	feed24_xhs
-能量棒	neng liang bang	550	词组	feed24_xhs
-脆片	cui pian	550	词组	feed24_xhs
-脏衣篓	zang yi lou	550	词组	feed24_xhs
-脱妆	tuo zhuang	550	词组	feed24_xhs
-腰线	yao xian	550	词组	feed24_xhs
-臀腿	tun tui	550	词组	feed24_xhs
-自印	zi yin	550	词组	feed24_xhs
+肉糜	rou mi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+肤感	fu gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+胶笔	jiao bi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+胸垫	xiong dian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+胸贴	xiong tie	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+能量棒	neng liang bang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+脆片	cui pian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+脏衣篓	zang yi lou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+脱妆	tuo zhuang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+腰线	yao xian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+臀腿	tun tui	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+自印	zi yin	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 致死量	zhi si liang	550	词组	xhs_feed3
-芒果慕斯	mang guo mu si	550	词组	feed24_xhs
-花甲粉	hua jia fen	550	词组	feed24_xhs
+芒果慕斯	mang guo mu si	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+花甲粉	hua jia fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 获奖感言	huo jiang gan yan	550	词组	weibo_questions
-葡萄果冻	pu tao guo dong	550	词组	feed24_xhs
-薄肌	bao ji	550	词组	feed24_xhs
-街拍	jie pai	550	词组	feed24_xhs
-西兰花	xi lan hua	550	词组	feed24_xhs
+葡萄果冻	pu tao guo dong	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+薄肌	bao ji	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+街拍	jie pai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+西兰花	xi lan hua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 角色厨	jue se chu	550	词组	categories/10_feed_2026.tsv,tieba_feed2
-调香	diao xiang	550	词组	feed24_xhs
-谷朊粉	gu ruan fen	550	词组	feed24_xhs
-豆花米线	dou hua mi xian	550	词组	feed24_xhs
-象拔蚌	xiang ba bang	550	词组	feed24_xhs
+调香	diao xiang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+谷朊粉	gu ruan fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+豆花米线	dou hua mi xian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+象拔蚌	xiang ba bang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 贵替	gui ti	550	词组	categories/9_2026_platform.tsv,xhs2025
-赤脚徒步	chi jiao tu bu	550	词组	feed24_xhs
+赤脚徒步	chi jiao tu bu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 超显白	chao xian bai	550	词组	xhs_feed3
-跟练	gen lian	550	词组	feed24_xhs
-跟训	gen xun	550	词组	feed24_xhs
-身体喷雾	shen ti pen wu	550	词组	feed24_xhs
-辅助位	fu zhu wei	550	词组	feed24_xhs
-辣椒面	la jiao mian	550	词组	feed24_xhs
-辨识度	bian shi du	550	词组	feed24_xhs
-进山费	jin shan fei	550	词组	feed24_xhs
+跟练	gen lian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+跟训	gen xun	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+身体喷雾	shen ti pen wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+辅助位	fu zhu wei	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+辣椒面	la jiao mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+辨识度	bian shi du	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+进山费	jin shan fei	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 连滚带爬	lian gun dai pa	550	词组	categories/9_2026_platform.tsv,media2025
-选物店	xuan wu dian	550	词组	feed24_xhs
+选物店	xuan wu dian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 造句潮	zao ju chao	550	词组	categories/9_2026_platform.tsv,weibo2026
-遮瑕刷	zhe xia shua	550	词组	feed24_xhs
-醒发	xing fa	550	词组	feed24_xhs
+遮瑕刷	zhe xia shua	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+醒发	xing fa	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 重装游戏	zhong zhuang you xi	550	词组	tieba_questions
-钓系	diao xi	550	词组	feed24_xhs
-锁骨发	suo gu fa	550	词组	feed24_xhs
-锅气	guo qi	550	词组	feed24_xhs
-错题	cuo ti	550	词组	feed24_xhs
-阔腿裤	kuo tui ku	550	词组	feed24_xhs
-阔面	kuo mian	550	词组	feed24_xhs
-防晒喷雾	fang shai pen wu	550	词组	feed24_xhs
-防晒衣	fang shai yi	550	词组	feed24_xhs
-难评	nan ping	550	词组	feed24_xhs
-集章	ji zhang	550	词组	feed24_xhs
-雪靴	xue xue	550	词组	feed24_xhs
+钓系	diao xi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+锁骨发	suo gu fa	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+锅气	guo qi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+错题	cuo ti	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+阔腿裤	kuo tui ku	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+阔面	kuo mian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+防晒喷雾	fang shai pen wu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+防晒衣	fang shai yi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+难评	nan ping	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+集章	ji zhang	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+雪靴	xue xue	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 需求验证	xu qiu yan zheng	550	词组	weibo_questions
-青提	qing ti	550	词组	feed24_xhs
-面包脑袋	mian bao nao dai	550	词组	feed24_xhs
-面数	mian shu	550	词组	feed24_xhs
+青提	qing ti	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+面包脑袋	mian bao nao dai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+面数	mian shu	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 韩女	han nv	550	词组	xhs_feed3
-题干	ti gan	550	词组	feed24_xhs
-饮品店	yin pin dian	550	词组	feed24_xhs
-香茅	xiang mao	550	词组	feed24_xhs
-香草蛋糕	xiang cao dan gao	550	词组	feed24_xhs
-高反	gao fan	550	词组	feed24_xhs
-高端局	gao duan ju	550	词组	feed24_xhs
-高筋	gao jin	550	词组	feed24_xhs
-高筋面粉	gao jin mian fen	550	词组	feed24_xhs
-鱿鱼寿司	you yu shou si	550	词组	feed24_xhs
-鸡腿饭	ji tui fan	550	词组	feed24_xhs
-鸡蛋沙拉	ji dan sha la	550	词组	feed24_xhs
-鸡蛋液	ji dan ye	550	词组	feed24_xhs
-鸡饭	ji fan	550	词组	feed24_xhs
-鹰嘴豆	ying zui dou	550	词组	feed24_xhs
-麻辣香锅	ma la xiang guo	550	词组	feed24_xhs
-黄一白	huang yi bai	550	词组	feed24_xhs
-黄黑皮	huang hei pi	550	词组	feed24_xhs
+题干	ti gan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+饮品店	yin pin dian	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+香茅	xiang mao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+香草蛋糕	xiang cao dan gao	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高反	gao fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高端局	gao duan ju	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高筋	gao jin	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+高筋面粉	gao jin mian fen	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鱿鱼寿司	you yu shou si	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鸡腿饭	ji tui fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鸡蛋沙拉	ji dan sha la	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鸡蛋液	ji dan ye	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鸡饭	ji fan	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+鹰嘴豆	ying zui dou	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+麻辣香锅	ma la xiang guo	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+黄一白	huang yi bai	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
+黄黑皮	huang hei pi	550	词组	categories/11_feed24_2026.tsv,feed24_xhs
 鼠标消失	shu biao xiao shi	550	词组	tieba_questions
 一人食	yi ren shi	520	词组	categories/10_feed_2026.tsv,xhs_feed2
 仿妆	fang zhuang	520	词组	categories/10_feed_2026.tsv,xhs_feed2
@@ -2474,137 +2474,137 @@ word	pinyin	weight	type	sources
 辣评	la ping	520	词组	categories/10_feed_2026.tsv,xhs_feed2
 避坑	bi keng	520	词组	categories/10_feed_2026.tsv,xhs_feed2
 随舞	sui wu	520	词组	categories/10_feed_2026.tsv,xhs_feed2
-上诉书	shang su shu	500	词组	feed24_weibo
-下季	xia ji	500	词组	feed24_weibo
+上诉书	shang su shu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+下季	xia ji	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 不想学习	bu xiang xue xi	500	词组	tieba_questions
 世一上	shi yi shang	500	词组	weibo_feed3
-主舞	zhu wu	500	词组	feed24_weibo
-二巡	er xun	500	词组	feed24_weibo
-互殴	hu ou	500	词组	feed24_weibo
-五人组	wu ren zu	500	词组	feed24_weibo
+主舞	zhu wu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+二巡	er xun	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+互殴	hu ou	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+五人组	wu ren zu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 人工智能伴侣	ren gong zhi neng ban lv	500	词组	model
-全盘皆输	quan pan jie shu	500	词组	feed24_weibo
+全盘皆输	quan pan jie shu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 内娱	nei yu	500	词组	weibo_feed3
 农历历法	nong li li fa	500	词组	tieba_questions
-冬奥	dong ao	500	词组	feed24_weibo
+冬奥	dong ao	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 出图	chu tu	500	词组	weibo_feed3
-删博	shan bo	500	词组	feed24_weibo
-剧版	ju ban	500	词组	feed24_weibo
-加仓	jia cang	500	词组	feed24_weibo
-加场	jia chang	500	词组	feed24_weibo
-加衣	jia yi	500	词组	feed24_weibo
+删博	shan bo	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+剧版	ju ban	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+加仓	jia cang	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+加场	jia chang	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+加衣	jia yi	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 卡点	ka dian	500	词组	categories/10_feed_2026.tsv,weibo_feed2
 即时零售	ji shi ling shou	500	词组	categories/2_social_danmaku.tsv
-双皮奶	shuang pi nai	500	词组	feed24_weibo
-发微博	fa wei bo	500	词组	feed24_weibo
-古偶	gu ou	500	词组	feed24_weibo
+双皮奶	shuang pi nai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+发微博	fa wei bo	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+古偶	gu ou	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 只为这一刻	zhi wei zhe yi ke	500	词组	categories/9_2026_platform.tsv,official2025
-吊篮	diao lan	500	词组	feed24_weibo
-同担	tong dan	500	词组	feed24_weibo
-告赢	gao ying	500	词组	feed24_weibo
-咖位	ka wei	500	词组	feed24_weibo
-哑火	ya huo	500	词组	feed24_weibo
-团综	tuan zong	500	词组	feed24_weibo
+吊篮	diao lan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+同担	tong dan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+告赢	gao ying	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+咖位	ka wei	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+哑火	ya huo	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+团综	tuan zong	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 固粉	gu fen	500	词组	weibo_feed3
-圈外人	quan wai ren	500	词组	feed24_weibo
-圈速	quan su	500	词组	feed24_weibo
+圈外人	quan wai ren	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+圈速	quan su	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 大小月	da xiao yue	500	词组	tieba_questions
-大男主	da nan zhu	500	词组	feed24_weibo
-大粉	da fen	500	词组	feed24_weibo
-奢牌	she pai	500	词组	feed24_weibo
-妈生票	ma sheng piao	500	词组	feed24_weibo
-姜茶	jiang cha	500	词组	feed24_weibo
-完赛	wan sai	500	词组	feed24_weibo
-官抖	guan dou	500	词组	feed24_weibo
+大男主	da nan zhu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+大粉	da fen	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+奢牌	she pai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+妈生票	ma sheng piao	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+姜茶	jiang cha	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+完赛	wan sai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+官抖	guan dou	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 宣发	xuan fa	500	词组	weibo_feed3
-小道消息	xiao dao xiao xi	500	词组	feed24_weibo
+小道消息	xiao dao xiao xi	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 干皮	gan pi	500	词组	xhs_feed
 平铺晾干	ping pu liang gan	500	词组	weibo_questions
 应援	ying yuan	500	词组	categories/2_social_danmaku.tsv
-影厅	ying ting	500	词组	feed24_weibo
-德牧	de mu	500	词组	feed24_weibo
+影厅	ying ting	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+德牧	de mu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 情绪错位	qing xu cuo wei	500	词组	categories/9_2026_platform.tsv,weibo2026
-成王败寇	cheng wang bai kou	500	词组	feed24_weibo
+成王败寇	cheng wang bai kou	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 我作茧自缚	wo zuo jian zi fu	500	词组	categories/9_2026_platform.tsv,weibo2026
 我刻舟求剑	wo ke zhou qiu jian	500	词组	categories/9_2026_platform.tsv,weibo2026
 打榜	da bang	500	词组	categories/2_social_danmaku.tsv
-打歌	da ge	500	词组	feed24_weibo
-扮丑	ban chou	500	词组	feed24_weibo
-技术活	ji shu huo	500	词组	feed24_weibo
-拉表	la biao	500	词组	feed24_weibo
+打歌	da ge	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+扮丑	ban chou	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+技术活	ji shu huo	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+拉表	la biao	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 拼单	pin dan	500	词组	categories/2_social_danmaku.tsv
-排片	pai pian	500	词组	feed24_weibo
+排片	pai pian	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 攻略	gong lve	500	词组	categories/2_social_danmaku.tsv
-放饭	fang fan	500	词组	feed24_weibo
-散粉	san fen	500	词组	feed24_weibo
+放饭	fang fan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+散粉	san fen	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 文武学校	wen wu xue xiao	500	词组	tieba_questions
 新大众学术	xin da zhong xue shu	500	词组	categories/9_2026_platform.tsv,official2026
 新大众教育	xin da zhong jiao yu	500	词组	categories/9_2026_platform.tsv,official2026
 无障碍	wu zhang ai	500	词组	categories/3_workplace.tsv
-日行一善	ri xing yi shan	500	词组	feed24_weibo
-星闪	xing shan	500	词组	feed24_weibo
+日行一善	ri xing yi shan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+星闪	xing shan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 有声书	you sheng shu	500	词组	categories/2_social_danmaku.tsv
 柜姐	gui jie	500	词组	categories/10_feed_2026.tsv,weibo_feed2
-根正苗红	gen zheng miao hong	500	词组	feed24_weibo
-正赛	zheng sai	500	词组	feed24_weibo
+根正苗红	gen zheng miao hong	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+正赛	zheng sai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 歹物级	dai wu ji	500	词组	categories/9_2026_platform.tsv,xhs2025
 求指教	qiu zhi jiao	500	词组	tieba_questions
-沙茶	sha cha	500	词组	feed24_weibo
-泄题	xie ti	500	词组	feed24_weibo
-涉华	she hua	500	词组	feed24_weibo
-清北	qing bei	500	词组	feed24_weibo
-清者自清	qing zhe zi qing	500	词组	feed24_weibo
+沙茶	sha cha	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+泄题	xie ti	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+涉华	she hua	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+清北	qing bei	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+清者自清	qing zhe zi qing	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 灌肤	guan fu	500	词组	xhs_feed
-熟练度	shu lian du	500	词组	feed24_weibo
-特典	te dian	500	词组	feed24_weibo
-现生	xian sheng	500	词组	feed24_weibo
-生图	sheng tu	500	词组	feed24_weibo
+熟练度	shu lian du	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+特典	te dian	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+现生	xian sheng	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+生图	sheng tu	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 番茄键盘	fan qie jian pan	500	词组	categories/9_2026_platform.tsv,tieba2026
-直屏	zhi ping	500	词组	feed24_weibo
+直屏	zhi ping	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 相性	xiang xing	500	词组	xhs_feed
 真心求教	zhen xin qiu jiao	500	词组	tieba_questions
 眼尾	yan wei	500	词组	xhs_access
-矜贵	jin gui	500	词组	feed24_weibo
+矜贵	jin gui	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 码住	ma zhu	500	词组	xhs_feed
 硬买	ying mai	500	词组	xhs_feed
 社媒	she mei	500	词组	categories/10_feed_2026.tsv,weibo_feed2
-神颜	shen yan	500	词组	feed24_weibo
-科创	ke chuang	500	词组	feed24_weibo
-稳中求进	wen zhong qiu jin	500	词组	feed24_weibo
-立牌	li pai	500	词组	feed24_weibo
-粉籍	fen ji	500	词组	feed24_weibo
-精气神	jing qi shen	500	词组	feed24_weibo
-素人	su ren	500	词组	feed24_weibo
-紫藤花	zi teng hua	500	词组	feed24_weibo
-红温	hong wen	500	词组	feed24_weibo
-美哭	mei ku	500	词组	feed24_weibo
-老粉	lao fen	500	词组	feed24_weibo
-肝吸虫	gan xi chong	500	词组	feed24_weibo
-胆管癌	dan guan ai	500	词组	feed24_weibo
-背板	bei ban	500	词组	feed24_weibo
+神颜	shen yan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+科创	ke chuang	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+稳中求进	wen zhong qiu jin	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+立牌	li pai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+粉籍	fen ji	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+精气神	jing qi shen	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+素人	su ren	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+紫藤花	zi teng hua	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+红温	hong wen	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+美哭	mei ku	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+老粉	lao fen	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+肝吸虫	gan xi chong	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+胆管癌	dan guan ai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+背板	bei ban	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 腰旗橄榄球	yao qi gan lan qiu	500	词组	categories/9_2026_platform.tsv,xhs2025
 自黑式	zi hei shi	500	词组	categories/9_2026_platform.tsv,xhs2025
-艾特	ai te	500	词组	feed24_weibo
-荞麦面	qiao mai mian	500	词组	feed24_weibo
+艾特	ai te	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+荞麦面	qiao mai mian	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 蔚来	wei lai	500	词组	categories/6_tech_ai.tsv
-训练赛	xun lian sai	500	词组	feed24_weibo
-试训	shi xun	500	词组	feed24_weibo
+训练赛	xun lian sai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+试训	shi xun	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 越野跑	yue ye pao	500	词组	xhs_feed
-跟唱	gen chang	500	词组	feed24_weibo
+跟唱	gen chang	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 车路云	che lu yun	500	词组	model
-追思会	zhui si hui	500	词组	feed24_weibo
-追责	zhui ze	500	词组	feed24_weibo
-退圈	tui quan	500	词组	feed24_weibo
+追思会	zhui si hui	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+追责	zhui ze	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+退圈	tui quan	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 适我化	shi wo hua	500	词组	model
 钝感干饭	dun gan gan fan	500	词组	categories/9_2026_platform.tsv,weibo2026
 锐评	rui ping	500	词组	xhs_feed
-防沉迷	fang chen mi	500	词组	feed24_weibo
-阴谋论	yin mou lun	500	词组	feed24_weibo
-集采	ji cai	500	词组	feed24_weibo
+防沉迷	fang chen mi	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+阴谋论	yin mou lun	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+集采	ji cai	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 青年友好型	qing nian you hao xing	500	词组	categories/9_2026_platform.tsv,official2026
-非遗	fei yi	500	词组	feed24_weibo
-首刀	shou dao	500	词组	feed24_weibo
-黑梗	hei geng	500	词组	feed24_weibo
+非遗	fei yi	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+首刀	shou dao	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
+黑梗	hei geng	500	词组	categories/11_feed24_2026.tsv,feed24_weibo
 二游	er you	480	词组	tieba_feed3
 战棋	zhan qi	480	词组	tieba_feed3
 刷酸	shua suan	470	词组	xhs_feed
