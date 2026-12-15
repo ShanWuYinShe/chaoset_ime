@@ -96,8 +96,22 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 				fail("%s 的 handleKey（约第 %d 行）出现 %q——按键路径绝不允许等待/直连引擎", winTipKeys, line, bad)
 			}
 		}
+		// 两阶段判定一致性（用户实测「，,」双份根因）：OnTestKeyDown 探针说
+		// FALSE 放行原始键、handleKey 却吃键异步上屏，Chrome/微信类宿主会
+		// 两份都进文档。标点与双拼 ';' 分支必须先过与探针同一判据的守卫
+		// （canInsertForPunct，两处），直写不了就放行原键，绝不入队上屏。
+		if n := strings.Count(body, "if (!canInsertForPunct(pic)) return false;"); n < 2 {
+			fail("%s 的 handleKey（约第 %d 行）canInsertForPunct 守卫只有 %d 处（标点与双拼 ';' 各一处）——两阶段判定漂移会让原始键与中文标点双份进文档", winTipKeys, line, n)
+		}
 	} else {
 		fail("%s 找不到 handleKey 定义（签名变了？需同步更新本检查）", winTipKeys)
+	}
+	if body, line, ok := bodyOf(winTipKeys, "HRESULT STDMETHODCALLTYPE ChaosetTIP::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM"); ok {
+		if !strings.Contains(body, "canInsertForPunct(pic)") {
+			fail("%s 的 OnTestKeyDown（约第 %d 行）探针没有用 canInsertForPunct——探针与 handleKey 必须同一判据，否则两阶段漂移双份", winTipKeys, line)
+		}
+	} else {
+		fail("%s 找不到 OnTestKeyDown 定义（签名变了？需同步更新本检查）", winTipKeys)
 	}
 
 	// c) 结果按 seq 顺序应用；失败结果【不】弹出乐观项（本地显示要保留到整串

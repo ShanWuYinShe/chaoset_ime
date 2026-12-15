@@ -114,4 +114,16 @@ func TestCheckMacOSAsyncPipeline(t *testing.T) {
 	expect("本地无组词时不结束失联态（定时器空转、候选窗不收）", macAsyncController,
 		"            stopEngineLostTimer()\n            engineLost = false\n            pendingOps.removeAll()",
 		"            pendingOps.removeAll()", "结束失联态")
+	expect("空组词标点退回纯异步（宿主补发原始键成双份）", macKeyRouterFile,
+		"client?.insertText(localText,",
+		"// 同步上屏被删（回归）",
+		"client?.insertText(localText,")
+	expect("同步标点结果仍二次上屏（双份）", macAsyncController,
+		"if r.op.insertedLocally {",
+		"if false {",
+		"insertedLocally")
+	expect("标点镜像输出被删（同步上屏无从计算）", macAsyncController,
+		"func localPunctText(_ key: String) -> String {",
+		"func localPunctTextRemoved(_ key: String) -> String {",
+		"localPunctText")
 }

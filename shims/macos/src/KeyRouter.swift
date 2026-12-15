@@ -473,8 +473,30 @@ extension ChaosetController {
                 refresh(client)
                 return true
             }
-            // 异步管线：标点只入队；成功时「已确认段 + 首选 + 标点」一次落盘，
-            // 失败用原 ASCII 字符兜底（绝不吞键）。
+            // 引号配对镜像按按键顺序推进（组词中输出弃用、仍以 daemon 结果
+            // 为准；空组词时输出即同步上屏文本）。必须在入队前调用，顺序
+            // 与 daemon punct op 的执行顺序一致。
+            let localText = localPunctText(chars)
+            let markedEmpty = confirmedText.isEmpty && !isComposing && !dpPending
+                && (optimisticComp()?.preedit.isEmpty ?? true)
+            if markedEmpty {
+                // 空组词标点必须在 handle 当下同步上屏：异步管线下这里只
+                // 入队不产生任何客户端回调，部分宿主（微信等自研文本系统）
+                // 在 interpretKeyEvents 当下没看到标记区变化/插入，就会把
+                // 原始键当作未被输入法处理而送进文档；稍后异步的中文标点
+                // 再 insertText 就叠成「，,」双份。同步 insertText 后宿主
+                // 当下可见提交，不再补发原始键；异步 punct 只做会话同步并
+                // 以 insertedLocally 抑制二次上屏。输出本地确定（无组词
+                // 时引擎 punct 也只回标点本身），不丢组词首选语义。
+                client?.insertText(localText,
+                                   replacementRange: NSRange(location: NSNotFound, length: 0))
+                submitPunctInsertedLocally(chars)
+                refresh(client)
+                return true
+            }
+            // 组词中/双拼暂存：异步管线入队（refresh 的 setMarkedText 同步
+            // 回调存在，宿主不会补发原始键）；成功时「已确认段 + 首选 +
+            // 标点」一次落盘，失败用原 ASCII 字符兜底（绝不吞键）。
             submitPunct(chars)
             refresh(client)
             return true

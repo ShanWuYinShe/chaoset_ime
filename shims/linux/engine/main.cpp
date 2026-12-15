@@ -412,9 +412,10 @@ bool IbusEngineState::processKeyEvent(guint keyval, guint keycode, guint state) 
         return false;
     }
 
-void IbusEngineState::focusIn() { shift_.reset(); }
+void IbusEngineState::focusIn() { shift_.reset(); focused_ = true; maybeShowActivationToast(); }
 
 void IbusEngineState::focusOut() {
+        focused_ = false;
         selectedSylls_.clear();
         if (!confirmed_.empty()) commit(confirmed_);
         sessionReset();  // 异步：作废在飞结果 + 入队 reset；主循环不等待 daemon
@@ -752,6 +753,14 @@ static void on_focus_in(IBusEngine* engine) {
     auto* self = reinterpret_cast<ChaosetIbusEngine*>(engine);
     if (self->state != nullptr) self->state->focusIn();
 }
+static void on_enable(IBusEngine* engine) {
+    auto* self = reinterpret_cast<ChaosetIbusEngine*>(engine);
+    if (self->state != nullptr) self->state->engineEnabled();
+}
+static void on_disable(IBusEngine* engine) {
+    auto* self = reinterpret_cast<ChaosetIbusEngine*>(engine);
+    if (self->state != nullptr) self->state->engineDisabled();
+}
 static void on_focus_out(IBusEngine* engine) {
     auto* self = reinterpret_cast<ChaosetIbusEngine*>(engine);
     if (self->state != nullptr) self->state->focusOut();
@@ -788,6 +797,8 @@ static void chaoset_ibus_engine_class_init(ChaosetIbusEngineClass* klass) {
     object_class->finalize = chaoset_ibus_engine_finalize;
     IBusEngineClass* engine_class = IBUS_ENGINE_CLASS(klass);
     engine_class->process_key_event = on_process_key_event;
+    engine_class->enable = on_enable;
+    engine_class->disable = on_disable;
     engine_class->focus_in = on_focus_in;
     engine_class->focus_out = on_focus_out;
     engine_class->reset = on_reset;

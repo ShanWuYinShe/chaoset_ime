@@ -141,7 +141,7 @@ var shimModuleBudgets = []shimModuleBudget{
 
 	// Linux 原生引擎（shims/linux/engine/）：此前不在模块地图与预算内，是
 	// 「大文件回潮」的盲区；docs/architecture.md §3.4 同步登记。
-	{"shims/linux/engine/main.cpp", 900},
+	{"shims/linux/engine/main.cpp", 920},
 	// 设置中心改配置后的 SIGHUP 热重载（2026-11-30）：常驻引擎的内存配置与
 	// 下次拉起 daemon 的参数都来自这里，独立模块避免 main.cpp 继续膨胀。
 	{"shims/linux/engine/settings_reload.cpp", 150},

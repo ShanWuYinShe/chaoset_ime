@@ -316,6 +316,9 @@ private:
     };
     static bool canInsert(ITfContext* ctx);
     static bool canCompose(ITfContext* ctx);
+    // 标点直写能力判定（OnTestKeyDown 探针与 handleKey 共用同一判据，
+    // 实现见 tip_keys.cpp）：两阶段判定漂移会让原始键与中文标点双份进文档。
+    bool canInsertForPunct(ITfContext* pic);
 
     // 合成所属上下文（render/applyPreedit 成功建立 composition_ 时记录）。
     // 生命周期与 composition_ 一致：建立时记下，OnCompositionTerminated /

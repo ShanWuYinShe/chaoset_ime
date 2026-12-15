@@ -43,6 +43,10 @@ struct EngineOp {
     var index: Int = 0
     var associate: Bool = false
     var aux: String = ""
+    /// 空组词标点已在按键当下同步上屏（见 KeyRouter 标点分支）时为 true：
+    /// 异步结果回来只做收尾，绝不再 insertText 一次（否则与宿主补发的
+    /// 原始ASCII键叠成「，,」双份）。
+    var insertedLocally: Bool = false
 }
 
 struct EngineResult {

@@ -633,10 +633,120 @@ check("全/半角标点持久化到 UserDefaults", PunctWidthSetting.halfWidth &
 
 restoreDefaults()
 
+// ---- 空组词标点同步上屏（微信等自研文本系统「，,」双份回归）+ 切换到
+// 本输入法时显示当前中英模式（用户反馈：切过来不知道当前模式、想打拼音
+// 结果打出一堆字母）----
+defaults.set("system", forKey: "ChaosetModeScope")
+ModeState.setEnglish(false, bundleId: c.currentBundleId)
+c.halfWidth = false
+_ = k(ev("", 53), client: m) // Esc 清空残余组词
+
+// 空组词逗号：直接 handle 不 settle——insertText 必须发生在 handle 返回前
+// （同步阶段宿主才能看到提交、不会把原始键补进文档）。
+var segStart = m.inserted.count
+let rCommaEmpty = c.handle(ev(",", 43), client: m)
+check("空组词标点按键当下同步上屏中文逗号",
+      rCommaEmpty == true && m.inserted[segStart...].filter { !$0.isEmpty } == ["，"],
+      "ret=\(rCommaEmpty) inserted=\(m.inserted[segStart...])")
+c.settleEngineForTests()
+check("空组词标点异步结果不二次上屏",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["，"],
+      "inserted=\(m.inserted[segStart...])")
+
+segStart = m.inserted.count
+_ = k(ev(".", 47), client: m)
+check("空组词句号只上屏一个中文句号",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["。"],
+      "inserted=\(m.inserted[segStart...])")
+
+// 双引号配对：全复位后第一下同步左引号、第二下同步右引号，且异步不补上屏。
+c.activateServer(m)
+c.settleEngineForTests()
+segStart = m.inserted.count
+_ = c.handle(ev("\"", 39), client: m)
+check("空组词双引号第一下同步上屏左引号",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["“"],
+      "inserted=\(m.inserted[segStart...])")
+c.settleEngineForTests()
+segStart = m.inserted.count
+_ = c.handle(ev("\"", 39), client: m)
+check("空组词双引号第二下同步上屏右引号",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["”"],
+      "inserted=\(m.inserted[segStart...])")
+c.settleEngineForTests()
+check("双引号异步结果不二次上屏",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["”"],
+      "inserted=\(m.inserted[segStart...])")
+
+// 半角引号直出 ASCII 且不翻转配对：切回全角后仍是左引号。
+c.halfWidth = true
+segStart = m.inserted.count
+_ = c.handle(ev("\"", 39), client: m)
+let halfQuoteOK = m.inserted[segStart...].filter { !$0.isEmpty } == ["\""]
+c.settleEngineForTests()
+c.halfWidth = false
+segStart = m.inserted.count
+_ = c.handle(ev("\"", 39), client: m)
+let fullQuoteOK = m.inserted[segStart...].filter { !$0.isEmpty } == ["“"]
+c.settleEngineForTests()
+check("半角引号直出ASCII且不翻转全角配对", halfQuoteOK && fullQuoteOK,
+      "halfOK=\(halfQuoteOK) fullOK=\(fullQuoteOK)")
+
+// daemon 失败时已同步上屏的标点不得再按原 ASCII 补一遍（否则双份）。
+EnginePipeline.failureInjectionForTests = true
+segStart = m.inserted.count
+_ = c.handle(ev(",", 43), client: m)
+c.settleEngineForTests()
+EnginePipeline.failureInjectionForTests = false
+c.settleEngineForTests()
+check("标点同步上屏后daemon失败不补ASCII",
+      m.inserted[segStart...].filter { !$0.isEmpty } == ["，"],
+      "inserted=\(m.inserted[segStart...])")
+_ = k(ev("", 53), client: m)
+
+// 切换到本输入法时显示当前中英模式：首次激活弹、文本框间快速点转不弹、
+// 切走超过阈值再切回弹（假时钟驱动间隔判定）。
+var fakeNow: TimeInterval = 1000
+ChaosetController.modeSwitchToastClock = { fakeNow }
+ChaosetController.lastSwitchAwayUptime = nil
+ChaosetController.lastToastTextForTests = nil
+c.activateServer(m)
+check("首次切换到本输入法显示中文模式提示",
+      ChaosetController.lastToastTextForTests == "中文模式",
+      "toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
+c.settleEngineForTests()
+ChaosetController.lastToastTextForTests = nil
+ChaosetController.noteSwitchAway()
+fakeNow = 1000.1
+c.activateServer(m)
+check("文本框间快速点转不重复弹模式提示",
+      ChaosetController.lastToastTextForTests == nil,
+      "toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
+c.settleEngineForTests()
+fakeNow = 1001.0
+c.activateServer(m)
+check("切走超过阈值再切回显示模式提示",
+      ChaosetController.lastToastTextForTests == "中文模式",
+      "toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
+c.settleEngineForTests()
+ModeState.setEnglish(true, bundleId: c.currentBundleId)
+ChaosetController.lastToastTextForTests = nil
+ChaosetController.noteSwitchAway()
+fakeNow = 1002.0
+c.activateServer(m)
+check("英文模式下切回显示英文模式提示",
+      ChaosetController.lastToastTextForTests == "英文模式",
+      "toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
+c.settleEngineForTests()
+ChaosetController.modeSwitchToastClock = { ProcessInfo.processInfo.systemUptime }
+ChaosetController.lastSwitchAwayUptime = nil
+restoreDefaults()
+
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 89 = 82 + 加载占位 1 + 体验回归 6（Shift 组合/长按、作用域 2、空插入、半角）。
-let expectedChecks = 89
+// 101 = 89 + 空组词标点同步上屏 8（同步/不二次/句号/引号配对 3/半角不翻转/失败不补ASCII）
+// + 切换激活模式提示 4。
+let expectedChecks = 101
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")
