@@ -885,6 +885,10 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 	expect("按键不再投递引擎", winTipKeys, "dispatchPendingOp(seq);", "", "dispatchPendingOp(")
 	expect("按键不再乐观入队", winTipKeys,
 		"        const std::uint64_t seq = queuePendingOp(op);\n", "", "queuePendingOp(")
+	expect("标点两阶段判定漂移（原始键与中文标点双份）", winTipKeys,
+		"if (!canInsertForPunct(pic)) return false;", "", "canInsertForPunct")
+	expect("Test探针不再用canInsertForPunct（与Key阶段漂移）", winTipKeys,
+		"ok = canInsertForPunct(pic);", "ok = canInsert(ctx);", "canInsertForPunct")
 	expect("结果应用丢掉过期纪元检查", winTipAsync,
 		"        if (r.op.epoch != engineEpoch_) continue;  // 过期（失焦/取消后的结果）",
 		"", "epoch")
@@ -969,7 +973,7 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 //  3. Windows OnSetFocus(FALSE) 不再 resetSession；
 //  4. Linux focus_out 不再收 lookup table。
 func TestCheckCandidateNoPrivilege(t *testing.T) {
-	files := []string{macController, macPanel, macKeyTest, winShell, winTipCands, linuxEngine, uiParityDoc}
+	files := []string{macController, macPanel, macKeyTest, winShell, winTipCands, linuxEngine, "shims/linux/engine/engine_state.hpp", uiParityDoc}
 	orig := map[string]string{}
 	for _, p := range files {
 		orig[p] = string(readRepo(t, p))
@@ -1020,6 +1024,11 @@ func TestCheckCandidateNoPrivilege(t *testing.T) {
 		"        if (!inputActive_ || !profileActive_) retireUiCompletely();\n", "")
 	expect("macOS 焦点守卫不看在飞操作/失联态", macController,
 		"            || !pendingOps.isEmpty || engineLost else { return }", "            else { return }")
+	expect("macOS 切回本输入法不再弹模式提示", macController,
+		"static func shouldShowModeToastOnActivate(now: TimeInterval) -> Bool {",
+		"static func shouldShowModeToastOnActivateRemoved(now: TimeInterval) -> Bool {")
+	expect("Linux 不再注册 enable（切回本引擎无模式提示）", linuxEngine,
+		"    engine_class->enable = on_enable;", "    // enable 注册被删（回归）")
 }
 
 // TestCheckPopupOwnerToastZOrder：模式提示条的 SetWindowPos 必须带 SWP_NOOWNERZORDER

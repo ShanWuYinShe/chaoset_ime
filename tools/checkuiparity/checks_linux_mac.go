@@ -149,7 +149,7 @@ func checkShiftToggleAccounting(fsys fs.FS, problems *[]string) {
 	}
 	// Linux：焦点进出必须复位 Shift 跟踪状态。
 	checkContains(fsys, problems, group, linuxEngine,
-		"void IbusEngineState::focusIn() { shift_.reset(); }")
+		"void IbusEngineState::focusIn() { shift_.reset(); focused_ = true; maybeShowActivationToast(); }")
 	// Shift 计数器已随状态机声明移到 engine_state.hpp（异步管线共用）。
 	checkContains(fsys, problems, group, "shims/linux/engine/engine_state.hpp",
 		"void reset() { shiftDown = 0; sinceShift = false; }")

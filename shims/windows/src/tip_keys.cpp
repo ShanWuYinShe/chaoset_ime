@@ -14,6 +14,24 @@
 using namespace chaoset::win;
 
 
+// 标点「无合成直写」能力判定：OnTestKeyDown 探针与 handleKey 标点分支
+// 必须共用同一判据。只在探针处说 FALSE（宿主按 FALSE 把原始键送进文档）、
+// Key 阶段却吃键并异步上屏，Chrome/微信类宿主（无视 Test 的 FALSE 仍调
+// OnKeyDown，并按两阶段结果决定补发原始键）会让原始 ASCII 与中文标点
+// 各进文档一份（「，,」双份，用户实测）。有合成时标点走合成范围 SetText，
+// 不需要直写能力，恒 true。
+bool ChaosetTIP::canInsertForPunct(ITfContext* pic) {
+    if (composition_ != nullptr) return true;
+    ITfContext* ctx = pic;
+    ContextRef owned(nullptr);
+    if (ctx == nullptr) {
+        owned.ctx = focusContext();
+        ctx = owned.ctx;
+    }
+    return canInsert(ctx);
+}
+
+
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnTestKeyDown(ITfContext* pic, WPARAM wParam, LPARAM /*lParam*/,
 BOOL* pfEaten) {
     g_lastOp = kOpTestKeyDown;
@@ -69,14 +87,18 @@ BOOL* pfEaten) {
             bool ok;
             if (letter && ctx == probeCtx_) {
                 ok = probeCan_;  // 缓存命中：零 COM 调用
-            } else {
-                ok = letter ? canStartComposition(ctx) : canInsert(ctx);
-                if (letter && ctx != nullptr) {
+            } else if (letter) {
+                ok = canStartComposition(ctx);
+                if (ctx != nullptr) {
                     if (probeCtx_ != nullptr) probeCtx_->Release();
                     probeCtx_ = ctx;
                     probeCtx_->AddRef();
                     probeCan_ = ok;
                 }
+            } else {
+                // 标点与 handleKey 标点分支共用同一判据（见 canInsertForPunct）：
+                // 探针说放行、Key 却吃键上屏即双份，探针与 Key 必须同判。
+                ok = canInsertForPunct(pic);
             }
             if (!ok) {
                 *pfEaten = FALSE;
@@ -744,26 +766,47 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
 
     // 双拼模式的 ';'：路由到 input（引擎的组词/解码键），不是标点。
     if (!dpScheme_.empty() && isDpSemicolonKey(vk, shiftDown())) {
+        // 与 OnTestKeyDown 探针同一判据（';' 在探针里按标点走 canInsert）：
+        // 直写不了就放行原始键，绝不吃键后异步补上屏（两阶段漂移双份）。
+        if (!canInsertForPunct(pic)) return false;
         chaoset::win::EngineOp op;
         op.kind = chaoset::win::EngineOpKind::kInput;
         op.text = ";";
         op.halfWidth = halfWidth_;
-        submitEngineOp(op);
+        const std::uint64_t seq = queuePendingOp(op);
         render(pic);
+        // 与字母键同一兜底：渲染后仍无合成对象说明该上下文拒建合成，
+        // 撤掉乐观项放行原键（探针的 canInsert 比建合成宽，
+        // 不补这一道探针 TRUE / Key FALSE 仍可能在拒合成上下文丢键）。
+        if (isComposing() && (composition_ == nullptr || !preeditWritten_)) {
+            dropPendingOp(seq);
+            return bailOutNoComposition();
+        }
+        dispatchPendingOp(seq);
         return true;
     }
 
     // 标点键（US 布局字符级映射，含 Shift 变体）：组词中先上屏首选再出中文标点，
     // 空组词直接出中文标点。结果回来时上屏；daemon 不可达则按原 ASCII 字符兜底。
     if (const char* key = keyPunctChar(vk, shiftDown())) {
+        // 两阶段一致性守卫（与 OnTestKeyDown 探针共用 canInsertForPunct）：
+        // 无合成且上下文直写不了文本时绝不入队上屏——Test 已按 FALSE
+        // 放行原始键，这里再吃键异步上屏必成「，,」双份。有合成时恒
+        // 放行（走合成范围 SetText），组词中标点语义不变。
+        if (!canInsertForPunct(pic)) return false;
         if (vk == kVkOemQuotes && isComposing()) {
             // 组词中的撇号是音节分隔符，走组词流程
             chaoset::win::EngineOp op;
             op.kind = chaoset::win::EngineOpKind::kInput;
             op.text = "'";
             op.halfWidth = halfWidth_;
-            submitEngineOp(op);
+            const std::uint64_t seq = queuePendingOp(op);
             render(pic);
+            if (isComposing() && (composition_ == nullptr || !preeditWritten_)) {
+                dropPendingOp(seq);
+                return bailOutNoComposition();
+            }
+            dispatchPendingOp(seq);
             return true;
         }
         chaoset::win::EngineOp op;

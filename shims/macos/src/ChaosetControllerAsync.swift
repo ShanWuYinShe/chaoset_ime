@@ -159,6 +159,55 @@ extension ChaosetController {
         submitOp(op)
     }
 
+    /// 空组词标点专用入口：文本已在按键当下同步上屏（insertedLocally），
+    /// 这里入队的 punct 只为让 daemon 做会话同步/学习与引号配对并行推进，
+    /// 结果应用见 applyEngineSuccess 的 insertedLocally 分支（不再二次上屏）。
+    func submitPunctInsertedLocally(_ key: String) {
+        var op = EngineOp(kind: .punct)
+        op.text = key
+        op.halfWidth = halfWidth
+        op.insertedLocally = true
+        submitOp(op)
+    }
+
+    /// 壳侧标点输出镜像（与引擎 punct.rs 的 PunctState::process 逐项同口径）：
+    /// 半角原样直出且不翻转引号配对；全角查表，引号按开闭交替并翻转镜像状态。
+    /// 调用方在每个标点键上都调用一次（组词中只为推进配对镜像、输出弃用，
+    /// 输出仍以 daemon 结果为准；空组词时输出即同步上屏文本）。
+    /// daemon 侧的对应翻转发生在 punct op 被执行时，与这里按键顺序一致；
+    /// 仅当 daemon 不可达导致 punct op 失败时镜像会与 daemon 漂移一个引号
+    /// ——会话全复位时两边同时清零，窗口仅限「daemon 断连期间敲过引号」。
+    func localPunctText(_ key: String) -> String {
+        if halfWidth { return key }
+        switch key {
+        case ",": return "，"
+        case ".": return "。"
+        case ";": return "；"
+        case ":": return "："
+        case "?": return "？"
+        case "!": return "！"
+        case "(": return "（"
+        case ")": return "）"
+        case "[": return "【"
+        case "]": return "】"
+        case "<": return "《"
+        case ">": return "》"
+        case "\\": return "、"
+        case "~": return "～"
+        case "^": return "……"
+        case "\"":
+            let out = punctDoubleQuoteOpen ? "”" : "“"
+            punctDoubleQuoteOpen.toggle()
+            return out
+        case "'":
+            let out = punctSingleQuoteOpen ? "’" : "‘"
+            punctSingleQuoteOpen.toggle()
+            return out
+        default:
+            return key
+        }
+    }
+
     func submitRebuild(_ text: String, base: String = "") {
         var op = EngineOp(kind: .rebuild)
         op.base = base
@@ -228,6 +277,12 @@ extension ChaosetController {
         engineEpoch += 1
         pendingOps.removeAll()
         current?.dpPending = ""
+        if !keepLearning {
+            // 会话全复位与 daemon Session::reset 同步清引号配对镜像；
+            // 只丢组词（keepLearning）的复位不清，跨组词配对才成立。
+            punctDoubleQuoteOpen = false
+            punctSingleQuoteOpen = false
+        }
         engineLost = false
         lastRebuildAt = 0
         stopEngineLostTimer()
@@ -426,11 +481,19 @@ extension ChaosetController {
             }
             refresh(client)
         case .punct:
-            current = nil
-            client?.insertText(confirmedText + r.committed,
-                               replacementRange: NSRange(location: NSNotFound, length: 0))
-            confirmedText = ""
-            refresh(client)
+            if r.op.insertedLocally {
+                // 空组词标点已在按键当下同步上屏：只收尾，绝不二次 insertText
+                // （部分宿主会把原始ASCII键补发进文档，二次上屏即「，,」双份）。
+                current = nil
+                confirmedText = ""
+                refresh(client)
+            } else {
+                current = nil
+                client?.insertText(confirmedText + r.committed,
+                                   replacementRange: NSRange(location: NSNotFound, length: 0))
+                confirmedText = ""
+                refresh(client)
+            }
         case .associateSelect:
             let text = r.committed.isEmpty ? r.op.text : r.committed
             if !text.isEmpty {
@@ -503,17 +566,25 @@ extension ChaosetController {
             restartEngineFromLocalState()
             refresh(client)
         case .punct:
-            // daemon 不可达：先补全组词中前缀，再按原 ASCII 字符兜底上屏（绝不吞键）。
-            let (head, restText) = splitForPunctFallback(r.op)
-            if !head.isEmpty { confirmedText += head }
-            if !r.op.text.isEmpty {
-                current = nil
-                client?.insertText(confirmedText + r.op.text,
-                                   replacementRange: NSRange(location: NSNotFound, length: 0))
-                confirmedText = ""
+            if r.op.insertedLocally {
+                // 已同步上屏本地计算的标点：失败只重建剩余输入，绝不再按
+                // 原 ASCII 补一遍（补遍即双份；本地文本已经在文档里了）。
+                let (_, restText) = splitForPunctFallback(r.op)
+                resetAndRebuildRemainder(base: "", text: restText)
+                refresh(client)
+            } else {
+                // daemon 不可达：先补全组词中前缀，再按原 ASCII 字符兜底上屏（绝不吞键）。
+                let (head, restText) = splitForPunctFallback(r.op)
+                if !head.isEmpty { confirmedText += head }
+                if !r.op.text.isEmpty {
+                    current = nil
+                    client?.insertText(confirmedText + r.op.text,
+                                       replacementRange: NSRange(location: NSNotFound, length: 0))
+                    confirmedText = ""
+                }
+                resetAndRebuildRemainder(base: "", text: restText)
+                refresh(client)
             }
-            resetAndRebuildRemainder(base: "", text: restText)
-            refresh(client)
         case .userDelete:
             showToast("删除失败：daemon 不可达", client: client)
         case .associate:

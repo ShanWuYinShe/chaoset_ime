@@ -220,7 +220,7 @@ Windows 只有 `chaosetctl.exe`。）
 
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
-| `main.cpp` | ibus engine 入口/按键分发/生命周期/预编辑与候选呈现/联想面板（联想开关的兜底读盘按 ≥5s TTL 缓存，避免每次上屏同步读盘卡主循环） | ≤900 |
+| `main.cpp` | ibus engine 入口/按键分发/生命周期/预编辑与候选呈现/联想面板（联想开关的兜底读盘按 ≥5s TTL 缓存，避免每次上屏同步读盘卡主循环；enable/disable 模式提示的状态方法在 engine_state.hpp 就地定义，本文件只留胶水） | ≤920 |
 | `engine_state.hpp` | 引擎状态机声明、选项/配置/Shift 跟踪等共享类型（供 main.cpp 与异步管线共用） | ≤300 |
 | `async_pipeline.cpp` | 异步管线：乐观组词态、loading 状态判定、操作入队、结果按 seq 应用、失联整串重建、显式选词兜底 | ≤500 |
 | `engine_pump.cpp` `.hpp` | 每 engine 实例的引擎线程：独占 daemon 连接、FIFO 与全拼输入合并、无硬等待超时（`setDeadlineMs(0)` + `abort` 唤醒）、结果回投（不碰 ibus） | ≤400 / ≤250 |

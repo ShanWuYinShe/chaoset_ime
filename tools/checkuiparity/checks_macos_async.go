@@ -172,7 +172,29 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 		"⌥⌫ 乐观回放：用户自己敲的分隔符保留在输入串里")
 	checkContains(fsys, problems, group, macKeyRunScript, "src/*.swift")
 
-	// h) 文档记录异步契约。
+	// h) 空组词标点必须同步上屏（用户反馈：微信等自研文本系统出现「，,」双份）：
+	// 异步管线下空组词标点只入队、在 handle 当下不产生任何客户端回调，宿主在
+	// interpretKeyEvents 当下看不到标记区变化/插入就会把原始键送进文档，稍后
+	// 异步的中文标点再 insertText 即双份。修复：markedEmpty 时按键当下用壳侧
+	// 镜像输出（localPunctText，与引擎 punct 同口径、引号配对同步推进）同步
+	// insertText，并以 insertedLocally 抑制异步结果的二次上屏与失败时的 ASCII
+	// 兜底。组词中标点仍走异步（refresh 的 setMarkedText 是同步回调）。
+	checkContains(fsys, problems, group, macKeyRouterFile,
+		"let markedEmpty =", "client?.insertText(localText,",
+		"submitPunctInsertedLocally(chars)", "let localText = localPunctText(chars)")
+	checkContains(fsys, problems, group, macAsyncController,
+		"func localPunctText(_ key: String) -> String", "op.insertedLocally = true",
+		"func submitPunctInsertedLocally(_ key: String)")
+	checkContains(fsys, problems, group, macAsyncPipeline,
+		"var insertedLocally: Bool = false")
+	if n := strings.Count(read(macAsyncController), "if r.op.insertedLocally {"); n < 2 {
+		fail("%s 的 insertedLocally 抑制分支只有 %d 处——成功（不二次上屏）与失败（不补 ASCII）两处都必须有，缺一即双份标点", macAsyncController, n)
+	}
+	checkContains(fsys, problems, group, macTestMain,
+		"空组词标点按键当下同步上屏中文逗号", "空组词标点异步结果不二次上屏",
+		"标点同步上屏后daemon失败不补ASCII")
+
+	// i) 文档记录异步契约。
 	checkContains(fsys, problems, group, uiParityDoc,
 		"macOS 异步引擎管线", "EnginePipeline", "乐观预编辑", "不关闭候选窗")
 }

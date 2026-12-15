@@ -84,6 +84,17 @@ public:
     bool processKeyEvent(guint keyval, guint keycode, guint state);
     void focusIn();
     void focusOut();
+    // 本引擎被选为当前输入法（enable）/ 被切走（disable）：切换到本输入法
+    // 时显示当前中英状态（见 maybeShowActivationToast）。三个小方法就地
+    // 定义在声明处（main.cpp 已贴行数预算，挪到头文件避免为几行胶水扩预算）。
+    void engineEnabled() {
+        engineActive_ = true;
+        maybeShowActivationToast();
+    }
+    void engineDisabled() {
+        engineActive_ = false;
+        activationToastShown_ = false;  // 下次切回来再提示当前模式
+    }
     void reset();
     void pageUp();
     void pageDown();
@@ -155,6 +166,15 @@ private:
     void exitAssociate();
     bool selectCandidate(int idx);
     void showToast(const std::string& text);
+    // 已启用且已有焦点、且本轮启用周期内还没提示过时，显示当前中英模式：
+    // 桌面指示器只显示引擎名、不显示中英模式，不提示用户无从得知（与切中英
+    // 时同一出口）。enable 与 focus_in 顺序不保证，两处都尝试、本轮只弹一次；
+    // 单纯切换应用（引擎未 disable）不重复弹。
+    void maybeShowActivationToast() {
+        if (!engineActive_ || !focused_ || activationToastShown_) return;
+        activationToastShown_ = true;
+        showToast(enMode_ ? "英文模式" : "中文模式");
+    }
     bool isComposing() const;
     IBusEngine* engine_ = nullptr;
     EngineOptions options_;
@@ -169,6 +189,9 @@ private:
     std::int64_t lastRebuildMs_ = 0;
     std::int64_t lastProbeMs_ = 0;
     bool enMode_ = false;
+    bool engineActive_ = false;         // ibus 已把本引擎选为当前输入法
+    bool focused_ = false;              // 当前有文本焦点（focus_in 后）
+    bool activationToastShown_ = false; // 本轮启用周期内是否已提示过模式
     bool halfWidth_ = false;
     bool assocOn_ = true;
     bool assocFlagSet_ = false;

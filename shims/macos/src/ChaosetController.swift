@@ -76,6 +76,13 @@ final class ChaosetController: IMKInputController {
         get { PunctWidthSetting.halfWidth }
         set { PunctWidthSetting.halfWidth = newValue }
     }
+    /// 全角引号开闭配对的壳侧镜像（与 daemon PunctState 并行推进）：空组词
+    /// 标点要在按键当下同步上屏，输出必须当下算出；组词中标点仍由 daemon
+    /// 计算，但配对翻转同样要在按键顺序上同步推进，两边才不漂移。只在
+    /// 会话全复位（resetEnginePipeline(keepLearning:false)）时清零，与引擎
+    /// Session::reset 清 PunctState 的时机一致；半角直出不参与配对。
+    var punctDoubleQuoteOpen = false
+    var punctSingleQuoteOpen = false
     var shiftArmed = false
     /// Shift 按下的时刻（`NSEvent.timestamp`，秒）：松开时若按住时间超过阈值，
     /// 视为组合用途而不是「空按切中英」。IMK 收不到鼠标事件（Shift+点击/滚轮/
@@ -330,6 +337,7 @@ final class ChaosetController: IMKInputController {
     /// 在光标附近短暂显示模式提示（中英/全半角切换反馈，三端统一）；
     /// 光标矩形取不到时退回鼠标位置。
     func showToast(_ text: String, client: (any IMKTextInput)?) {
+        Self.lastToastTextForTests = text
         let size = ModeToastView.size(for: text)
         let origin = Self.candidateOrigin(size: size, client: client, screen: Self.screenForCursor(client))
         ModeToastController.show(text: text, topLeft: origin)
@@ -584,6 +592,13 @@ final class ChaosetController: IMKInputController {
         Self.hideCandidatePanel()
         ModeToastController.hide()
         candidateWindow?.hide()
+        // 从其他输入法切换到本输入法时显示当前中英状态（首次激活也算）：
+        // 刚在文本框之间点转（毫秒级间隔）不重复弹，见 shouldShowModeToastOnActivate。
+        // sender 即本次激活的客户端，先到先得地在收尾之后再弹（上面刚 hide 过）。
+        if Self.shouldShowModeToastOnActivate(now: Self.modeSwitchToastClock()) {
+            showToast(enMode ? "英文模式" : "中文模式",
+                      client: sender as? any IMKTextInput)
+        }
     }
 
     // MARK: - 焦点离开即结束会话（候选窗没有特权）
@@ -600,6 +615,28 @@ final class ChaosetController: IMKInputController {
     /// 实例，进程级焦点通知只需要交给这一个（refresh 入口登记）。
     static weak var activeController: ChaosetController?
     private static var focusGuardInstalled = false
+
+    /// 最近一次「切走本输入法」的时刻（process uptime 秒）：deactivateServer /
+    /// commitComposition / 焦点收尾时记录。activateServer 用它区分「刚在
+    /// 两个文本框之间点转」（间隔毫秒级，不弹模式提示）与「从其他输入法
+    /// 切回本输入法」（间隔为人工操作量级，须显示当前中英状态——macOS
+    /// 没有托盘指示器，不弹提示用户根本无从得知当前模式）。
+    /// nil = 进程启动后从未切走过（首次激活也算切换到本输入法）。
+    static var lastSwitchAwayUptime: TimeInterval?
+    /// 时钟注入（单测用假时钟驱动上面的间隔判定；生产即 systemUptime）。
+    static var modeSwitchToastClock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// 最近一次 showToast 的文案（单测观测出口；生产不读）。
+    static var lastToastTextForTests: String?
+
+    static func noteSwitchAway() {
+        lastSwitchAwayUptime = modeSwitchToastClock()
+    }
+
+    /// 本次激活是否应弹中英模式提示：首次激活、或离开本输入法超过阈值后回来。
+    static func shouldShowModeToastOnActivate(now: TimeInterval) -> Bool {
+        guard let away = lastSwitchAwayUptime else { return true }
+        return now - away >= 0.3
+    }
 
     /// 登记为活动控制器，并确保进程级焦点守卫只安装一次。
     static func noteActive(_ controller: ChaosetController) {
@@ -648,6 +685,7 @@ final class ChaosetController: IMKInputController {
 
     /// 会话结束的公共收尾（commitComposition / 焦点离开共用）。
     private func endSession(client: (any IMKTextInput)?) {
+        Self.noteSwitchAway()
         flushConfirmed(client)
         // 异步管线：作废在飞结果（纪元递增）并让引擎重置会话；不等待。
         resetEnginePipeline(keepLearning: false)
@@ -663,6 +701,7 @@ final class ChaosetController: IMKInputController {
         // 插入；旧实现里这些段早已在文档，净效果一致），剩余拼音丢弃。
         // 异步管线：只入队 reset，绝不等待 daemon —— 保证 WindowServer 与系统
         // 输入法切换 HUD 丝滑无卡顿。
+        Self.noteSwitchAway()
         flushConfirmed(self.client())
         resetEnginePipeline(keepLearning: false)
         current = nil

@@ -23,6 +23,21 @@ func checkCandidateNoPrivilege(fsys fs.FS, problems *[]string) {
 		"NSWorkspace.didActivateApplicationNotification", "NSWorkspace.activeSpaceDidChangeNotification",
 		"func abandonSessionOnFocusLoss()", "static func handleFocusLossSignal(pid: pid_t?)",
 		"CandidatePanelController.onResignKey", "refresh(lastClient)")
+	// 切换到本输入法时显示当前中英状态（用户反馈：切过来不知道当前模式）：
+	// macOS 无托盘指示器，activateServer 在真切换（离开超阈值回来/首次激活）
+	// 时弹模式 toast，文本框间毫秒级点转不弹；Linux 在 ibus enable+focus 时
+	// 用辅助文本提示同一状态。Windows 由托盘图标承担（既有决策不变）。
+	checkContains(fsys, problems, group, macController,
+		"static func noteSwitchAway()",
+		"static func shouldShowModeToastOnActivate(now: TimeInterval) -> Bool",
+		"showToast(enMode ? \"英文模式\" : \"中文模式\",")
+	checkContains(fsys, problems, group, linuxEngine,
+		"engine_class->enable = on_enable", "engine_class->disable = on_disable",
+		"focused_ = true; maybeShowActivationToast();")
+	checkContains(fsys, problems, group, "shims/linux/engine/engine_state.hpp",
+		"void maybeShowActivationToast() {", "void engineEnabled() {")
+	checkContains(fsys, problems, group, macKeyTest,
+		"首次切换到本输入法显示中文模式提示", "切走超过阈值再切回显示模式提示")
 	// 候选窗/联想面板的鼠标、翻页、右键菜单是 AppKit 回调，不是 IMK 回调：
 	// 会话结束后向 IMK 要 client 可能 EXC_BAD_ACCESS，必须统一用 lastClient。
 	for _, sig := range []string{
