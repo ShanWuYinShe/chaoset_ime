@@ -307,8 +307,8 @@ func checkSettingsVisualTokens(fsys fs.FS, problems *[]string) {
 	}
 	// 几何令牌（pt/px）：改尺寸要同时改文档令牌表与实现。
 	checkContains(fsys, problems, group, slintTokens,
-		"card_radius: 14px", "card_pad: 18px", "card_gap: 16px",
-		"row_height: 36px", "nav_width: 148px",
+		"card_radius: 16px", "card_pad: 16px", "card_gap: 8px",
+		"row_height: 30px", "nav_width: 148px",
 		"switch_width: 38px", "switch_height: 22px",
 		"button_height: 32px")
 	// 控件形态：卡片 + 开关 + 胶囊选择 + 主/次按钮（components.slint）。

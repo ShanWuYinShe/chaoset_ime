@@ -315,23 +315,23 @@ int CandidateWindow::getDpi() const { return layoutDpi_ > 0 ? layoutDpi_ : syste
 // 丢弃/截断）。现在全部改成 pt，各 DPI 下的实际像素值（MulDiv 四舍五入）：
 //
 //   参数             pt    96dpi  120dpi  144dpi  192dpi
-//   padding           7      9      12      14      19
-//   firstPadLeft      9     12      15      18      24
-//   itemPadX          7      9      12      14      19
-//   gap              11     15      18      22      29
+//   padding           8     11      13      16      21
+//   firstPadLeft     10     13      17      20      27
+//   itemPadX          8     11      13      16      21
+//   gap              12     16      20      24      32
 //   chipPadX          4      5       7       8      11
 //   chipPadY          2      3       3       4       5
 //   pillMargin        2      3       3       4       5
-//   chevronBoxW      36     48      60      72      96
-//   gearBoxW         26     35      43      52      69
-//   panelRadius       8     11      13      16      21（RoundRect 传直径 16pt）
+//   chevronBoxW      40     53      67      80     107
+//   gearBoxW         28     37      47      56      75
+//   panelRadius      10     27      33      40      53（RoundRect 传直径 20pt）
 //   textH            21     28      35      42      56
 //   maxWidth        720    960    1200    1440    1920
-//   minWidth         84    112     140     168     224
+//   minWidth         92    123     153     184     245
 //   caret gap         6      8      10      12      16
 //
 // 均为正整数像素且远小于 720pt 上限；窗口定位仍按显示器 rcWork 钳制，
-// 面板不会溢出屏幕。截断判定统一用「内容宽度上限 638pt」的 pt 换算值
+// 面板不会溢出屏幕。截断判定统一用「内容宽度上限 630pt」的 pt 换算值
 // （见 layoutAndPosition 的 maxContent），与 mac 同口径。
 int CandidateWindow::pt(int v, int dpi) { return MulDiv(v, dpi, 72); }
 
@@ -512,15 +512,12 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
 
 // 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
 // 避免「命中区与绘制」两处各自实现导致漂移；与 mac CandidatePanelView.draw
-// 同几何）：上箭头块 6pt + 页码高 + 下箭头块 6pt，整块在窗口内垂直居中。
-// 单页（pageCount<=1）没有翻页动作：两枚置灰、不注册命中区，blockH=12pt
-//（两枚箭头以面板中线对称，与 mac 同公式）。
+// 同几何）：上箭头槽 9pt + 页码槽 16pt + 下箭头槽 9pt，整块在窗口内垂直居中。
+// 单页也显示 1/1 与两枚置灰箭头（不注册命中区）；loading（pageCount=0）不画。
 void CandidateWindow::flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH,
                                        int* upCy, int* downCy, int* pageTop) const {
-    const int arrowH = pt(6, dpi);
-    // 单页没有页码，但仍按「两枚箭头合计 12pt」居中（blockH=12pt），两枚箭头以
-    // 面板中线对称；置灰绘制与 mac 同几何。
-    *blockH = comp_.pageCount > 1 ? arrowH * 2 + flipPageH_ : arrowH * 2;
+    const int arrowH = pt(9, dpi);
+    *blockH = arrowH * 2 + flipPageH_;
     *blockTop = (h - *blockH) / 2;
     *upCy = *blockTop + arrowH / 2;
     *pageTop = *blockTop + arrowH;
@@ -532,11 +529,11 @@ void CandidateWindow::layoutAndPosition() {
     const int dpi = dpiForPoint(targetPos_);
     layoutDpi_ = dpi;
     int fontH = -MulDiv(15, dpi, 72);
-    int idxFontH = -MulDiv(12, dpi, 72);
+    int idxFontH = -MulDiv(11, dpi, 72);
     HFONT fontNormal = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                    CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
-    HFONT fontIndex = CreateFontW(idxFontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    HFONT fontIndex = CreateFontW(idxFontH, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE,
                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
 
@@ -545,15 +542,15 @@ void CandidateWindow::layoutAndPosition() {
     HGDIOBJ oldFont = SelectObject(memDC, fontNormal);
 
     // 排版参数（与 macOS Layout 1:1；统一 pt 口径，见 pt() 注释）
-    const int pad = pt(7, dpi);
-    const int firstPadLeft = pt(9, dpi);
-    const int itemPadX = pt(7, dpi);
-    const int gap = pt(11, dpi);
+    const int pad = pt(8, dpi);
+    const int firstPadLeft = pt(10, dpi);
+    const int itemPadX = pt(8, dpi);
+    const int gap = pt(12, dpi);
     const int chipPadX = pt(4, dpi);
     const int chipPadY = pt(2, dpi);
     const int pillMargin = pt(2, dpi);
-    const int chevronBoxW = pt(36, dpi);
-    const int gearBoxW = pt(26, dpi);
+    const int chevronBoxW = pt(40, dpi);
+    const int gearBoxW = pt(28, dpi);
 
     TEXTMETRICW tmText{}, tmIdx{};
     SelectObject(memDC, fontNormal);
@@ -574,9 +571,9 @@ void CandidateWindow::layoutAndPosition() {
     //（与 mac 一致：数字键仍可能选中不可见项，文档记录为已知边角）。
     items_.clear();
 
-    // 面板最大内容宽度：与 macOS 638pt 口径对齐。
+    // 面板最大内容宽度：与 macOS 630pt 口径对齐。
     constexpr int kMaxWidthPt = 720;
-    constexpr int kMaxContentPt = kMaxWidthPt - 7 * 2 - 36 - 26 - 2 * 2 - 2;  // 638pt
+    constexpr int kMaxContentPt = kMaxWidthPt - 8 * 2 - 40 - 28 - 2 * 2 - 2;  // 630pt
     constexpr int kMaxRows = 3;  // mac Layout.maxRows
     const int maxContent = pt(kMaxContentPt, dpi);
     const int lineSpacing = pt(4, dpi);  // mac Layout.lineSpacing
@@ -694,15 +691,9 @@ void CandidateWindow::layoutAndPosition() {
         settingsRect_ = RECT{winW - chevronBoxW - gearBoxW, 0, winW - chevronBoxW, winH};
         dividerX_ = settingsRect_.left + pt(2, dpi);
 
+        // 页码槽固定 16pt 高（与 mac pageH=16 对应）；单页也显示 1/1，loading 为 0。
         int pageH = 0;
-        if (comp_.pageCount > 1) {
-            const std::wstring pageStr =
-                std::to_wstring(comp_.page + 1) + L"/" + std::to_wstring(comp_.pageCount);
-            SelectObject(memDC, fontIndex);
-            SIZE szPage{};
-            GetTextExtentPoint32W(memDC, pageStr.c_str(), static_cast<int>(pageStr.size()), &szPage);
-            pageH = szPage.cy;
-        }
+        if (comp_.pageCount > 0) pageH = pt(16, dpi);
         flipPageH_ = pageH;
         int blockTop = 0, blockH = 0, upCy = 0, downCy = 0, pageTop = 0;
         flipBlockMetrics(dpi, winH, &blockTop, &blockH, &upCy, &downCy, &pageTop);
@@ -770,7 +761,7 @@ void CandidateWindow::layoutAndPosition() {
     const bool posChanged = !wasVisible || nextRc.left != lastWindowRect_.left ||
                             nextRc.top != lastWindowRect_.top || sizeChanged;
     if (!dwmRounded_ && (!wasVisible || sizeChanged)) {
-        SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, winW + 1, winH + 1, pt(16, dpi), pt(16, dpi)), TRUE);
+        SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, winW + 1, winH + 1, pt(20, dpi), pt(20, dpi)), TRUE);
     }
     if (posChanged) {
         // SWP_NOOWNERZORDER（issue #162）：候选窗是 owner 的附属 TOPMOST 窗口，
@@ -809,16 +800,16 @@ void CandidateWindow::onPaint(HWND hwnd) {
     HPEN borderPen = CreatePen(PS_SOLID, strokePx(dpi), theme.panelBorder);
     HGDIOBJ oldBrush = SelectObject(memDC, bgBrush);
     HGDIOBJ oldPen = SelectObject(memDC, borderPen);
-    RoundRect(memDC, 0, 0, w, h, pt(16, dpi), pt(16, dpi));
+    RoundRect(memDC, 0, 0, w, h, pt(20, dpi), pt(20, dpi));
 
     SetBkMode(memDC, TRANSPARENT);
 
     int fontH = -MulDiv(15, dpi, 72);
-    int idxFontH = -MulDiv(12, dpi, 72);
+    int idxFontH = -MulDiv(11, dpi, 72);
     HFONT fontNormal = CreateFontW(fontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                    DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                    CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
-    HFONT fontIndex = CreateFontW(idxFontH, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+    HFONT fontIndex = CreateFontW(idxFontH, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE,
                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
     HGDIOBJ oldFont = SelectObject(memDC, fontNormal);
@@ -836,7 +827,7 @@ void CandidateWindow::onPaint(HWND hwnd) {
             HGDIOBJ prevBrush = SelectObject(memDC, pillBrush);
             HGDIOBJ prevPen = SelectObject(memDC, GetStockObject(NULL_PEN));
             RoundRect(memDC, item.pillRect.left, item.pillRect.top,
-                      item.pillRect.right, item.pillRect.bottom, pt(12, dpi), pt(12, dpi));
+                      item.pillRect.right, item.pillRect.bottom, pt(16, dpi), pt(16, dpi));
             SelectObject(memDC, prevBrush);
             SelectObject(memDC, prevPen);
             DeleteObject(pillBrush);
@@ -849,13 +840,14 @@ void CandidateWindow::onPaint(HWND hwnd) {
             HGDIOBJ prevPen = SelectObject(memDC, chipPen != nullptr ? static_cast<HGDIOBJ>(chipPen)
                                                                      : GetStockObject(NULL_PEN));
             RoundRect(memDC, item.chipRect.left, item.chipRect.top,
-                      item.chipRect.right, item.chipRect.bottom, pt(6, dpi), pt(6, dpi));
+                      item.chipRect.right, item.chipRect.bottom, pt(8, dpi), pt(8, dpi));
             SelectObject(memDC, prevBrush);
             SelectObject(memDC, prevPen);
             DeleteObject(chipBrush);
             if (chipPen != nullptr) DeleteObject(chipPen);
 
-            SetTextColor(memDC, sel ? theme.highlightText : theme.chipDigit);
+            // 选中项：白键帽 + 品牌蓝数字（蓝底上对比度 5.1:1）；未选中：chipDigit。
+            SetTextColor(memDC, sel ? theme.highlightBg : theme.chipDigit);
             SelectObject(memDC, fontIndex);
             DrawTextW(memDC, item.indexStr.c_str(), -1, const_cast<RECT*>(&item.chipRect),
                       DT_CENTER | DT_VCENTER | DT_SINGLELINE);
@@ -864,7 +856,8 @@ void CandidateWindow::onPaint(HWND hwnd) {
             DrawTextW(memDC, item.textStr.c_str(), -1, const_cast<RECT*>(&item.textRect),
                       DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             if (item.fromUser) {
-                SetTextColor(memDC, theme.userMark);
+                // 学习标记：未选中用学习绿；选中项在蓝底上改用白色保证对比度。
+                SetTextColor(memDC, sel ? theme.highlightText : theme.userMark);
                 RECT markRc{item.textRect.right + pt(1, dpi), item.textRect.top,
                             item.textRect.right + pt(1, dpi) + item.markW, item.textRect.bottom};
                 DrawTextW(memDC, L"*", 1, &markRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -887,46 +880,44 @@ void CandidateWindow::onPaint(HWND hwnd) {
     if (prevPen != nullptr) SelectObject(memDC, prevPen);
     if (divPen != nullptr) DeleteObject(divPen);
 
-    // 设置齿轮（分割线右侧、翻页箭头左侧）：**与 macOS 端完全相同的
-    // 矢量算法**（中心圆环 r3.4pt/线宽1.8pt + 8 齿辐条 4.6pt→7.2pt/
-    // 线宽2pt 圆头线帽——几何参数与色值逐一对应，mac/Windows 两端视觉
-    // 一致，2026-10-28 用户拍板；Linux 用 ibus 原生面板无齿轮，见
-    // shims/linux/README.md）。颜色直接用 theme.chipDigit（与 mac
-    // theme.chipDigit 相同：暗色纯白/浅色 #1D1D1F），不再硬编码两份。
+    // 设置入口图标（分割线右侧、翻页箭头左侧）：与 macOS 端完全相同的
+    // 双滑杆矢量（两条圆头横轨 + 两个空心旋钮，12×10.6pt）；旧「圆环 + 8 辐条」
+    // 在小尺寸下像太阳/亮度符号，2026-12 视觉复审改为滑杆。颜色用 theme.pageColor。
     // GDI 几何笔（ExtCreatePen PS_GEOMETRIC）才有圆头线帽与真实线宽。
     {
-        const COLORREF gearColor = theme.chipDigit;
+        const COLORREF gearColor = theme.pageColor;
         const double u = dpi / 72.0; // mac 端 pt 值 → 设备像素
-        const double cx = (settingsRect_.left + settingsRect_.right) / 2.0;
+        // 与 mac 对齐：图标中心 = dividerX + gearBoxW/2（settingsRect 宽 = gearBoxW）。
+        const double cx = dividerX_ + (settingsRect_.right - settingsRect_.left) / 2.0;
         const double cy = h / 2.0;
-        // 中心圆环：NULL_BRUSH 只描边不填充
-        HBRUSH ringBrush = static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
-        HPEN ringPen = CreatePen(PS_SOLID, static_cast<int>(1.8 * u + 0.5), gearColor);
-        HGDIOBJ oldBrush = SelectObject(memDC, ringBrush);
-        HGDIOBJ oldPen = ringPen != nullptr ? SelectObject(memDC, ringPen) : nullptr;
-        const double rr = 3.4 * u;
-        Ellipse(memDC,
-                static_cast<int>(cx - rr + 0.5), static_cast<int>(cy - rr + 0.5),
-                static_cast<int>(cx + rr + 0.5), static_cast<int>(cy + rr + 0.5));
-        // 8 齿辐条：PS_GEOMETRIC 圆头线帽
-        HPEN spokePen = createRoundCapPen(static_cast<int>(2 * u + 0.5), gearColor);
-        if (spokePen != nullptr) {
-            SelectObject(memDC, spokePen);
-            for (int i = 0; i < 8; ++i) {
-                const double a = i * 3.14159265358979 / 4.0;
-                const double dx = cos(a), dy = sin(a);
-                MoveToEx(memDC,
-                         static_cast<int>(cx + dx * 4.6 * u + 0.5),
-                         static_cast<int>(cy + dy * 4.6 * u + 0.5), nullptr);
-                LineTo(memDC,
-                       static_cast<int>(cx + dx * 7.2 * u + 0.5),
-                       static_cast<int>(cy + dy * 7.2 * u + 0.5));
+        const double halfW = 6.0 * u;
+        const double railY = 3.0 * u;
+        const double knobR = 2.2 * u;
+        const double knobShift = 1.5 * u;
+        HPEN railPen = createRoundCapPen(static_cast<int>(1.6 * u + 0.5), gearColor);
+        if (railPen != nullptr) {
+            HGDIOBJ oldBrush = SelectObject(memDC, static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
+            HGDIOBJ oldPen = SelectObject(memDC, railPen);
+            auto sx = [](double v) { return static_cast<int>(v + 0.5); };
+            // 上轨（滑钮在右）与下轨（滑钮在左）在旋钮两侧断开，空心圆环不压线。
+            MoveToEx(memDC, sx(cx - halfW), sx(cy - railY), nullptr);
+            LineTo(memDC, sx(cx + knobShift - knobR), sx(cy - railY));
+            MoveToEx(memDC, sx(cx + knobShift + knobR), sx(cy - railY), nullptr);
+            LineTo(memDC, sx(cx + halfW), sx(cy - railY));
+            MoveToEx(memDC, sx(cx - halfW), sx(cy + railY), nullptr);
+            LineTo(memDC, sx(cx - knobShift - knobR), sx(cy + railY));
+            MoveToEx(memDC, sx(cx - knobShift + knobR), sx(cy + railY), nullptr);
+            LineTo(memDC, sx(cx + halfW), sx(cy + railY));
+            for (int i = 0; i < 2; ++i) {
+                const double kcy = i == 0 ? cy - railY : cy + railY;
+                const double kcx = i == 0 ? cx + knobShift : cx - knobShift;
+                Ellipse(memDC, sx(kcx - knobR), sx(kcy - knobR),
+                        sx(kcx + knobR), sx(kcy + knobR));
             }
+            SelectObject(memDC, oldBrush);
+            SelectObject(memDC, oldPen);
+            DeleteObject(railPen);
         }
-        SelectObject(memDC, oldBrush);
-        if (oldPen != nullptr) SelectObject(memDC, oldPen);
-        if (ringPen != nullptr) DeleteObject(ringPen);
-        if (spokePen != nullptr) DeleteObject(spokePen);
     }
 
     // 折叠子区（齿轮右侧的翻页/页码区）：两枚箭头与页码的水平中心都取
@@ -940,7 +931,7 @@ void CandidateWindow::onPaint(HWND hwnd) {
     const bool hasPrev = comp_.page > 0;
     std::wstring pageStr;
     int pageW = 0;
-    if (comp_.pageCount > 1) {
+    if (comp_.pageCount > 0) {
         pageStr = std::to_wstring(comp_.page + 1) + L"/" + std::to_wstring(comp_.pageCount);
         SelectObject(memDC, fontIndex);
         SIZE szPage{};
@@ -954,56 +945,39 @@ void CandidateWindow::onPaint(HWND hwnd) {
     // mac 线宽 1.5pt：pt(3)/2 四舍五入，保证任意 DPI 下 ≥1px。
     int chevPenW = (pt(3, dpi) + 1) / 2;
     if (chevPenW < 1) chevPenW = 1;
-    // 箭头可用性即绘制条件（与 mac 一致）：
-    //   * 多页：首页只画下箭头、末页只画上箭头、中间页两枚都画——正是
-    //     issue#2 用户要求（此前只画一枚，中间页看不到上箭头）；
-    //   * 单页：没有翻页动作，两枚都画成置灰色（不可点，保留控制区形态）。
-    if (comp_.pageCount > 1) {
-        HPEN chevPen = CreatePen(PS_SOLID, chevPenW, theme.chevron);
-        if (chevPen != nullptr) {
-            prevPen = SelectObject(memDC, chevPen);
-            auto drawChevron = [&](bool down, int cy) {
-                if (down) {
-                    MoveToEx(memDC, chevX - arm, cy - chevDy, nullptr);
-                    LineTo(memDC, chevX, cy + chevDy);
-                    LineTo(memDC, chevX + arm, cy - chevDy);
-                } else {
-                    MoveToEx(memDC, chevX - arm, cy + chevDy, nullptr);
-                    LineTo(memDC, chevX, cy - chevDy);
-                    LineTo(memDC, chevX + arm, cy + chevDy);
-                }
-            };
-            if (hasPrev) drawChevron(false, upCy);
-            if (hasNext) drawChevron(true, downCy);
-            if (prevPen != nullptr) SelectObject(memDC, prevPen);
-            DeleteObject(chevPen);
-        }
-    } else {
-        // 单页置灰：mac chevron.withAlphaComponent(alpha/3)；GDI 无 alpha，
-        // 按同一混合几何折算为向面板底色回退 2/3 的等效不透明色（保留 1/3）。
+    // 分页器（2026-12 视觉重做，与 mac 一致）：去掉小胶囊底框，页码直接排在
+    // 两枚箭头之间；两枚箭头始终绘制，不可用方向置灰（只有可用方向注册命中区）。
+    // 单页显示 1/1 + 双箭头置灰；loading（pageCount=0）不画。
+    if (comp_.pageCount > 0) {
         const COLORREF dimColor = CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85);
-        HPEN dimPen = CreatePen(PS_SOLID, chevPenW, dimColor);
-        if (dimPen != nullptr) {
-            prevPen = SelectObject(memDC, dimPen);
-            MoveToEx(memDC, chevX - arm, upCy + chevDy, nullptr);
-            LineTo(memDC, chevX, upCy - chevDy);
-            LineTo(memDC, chevX + arm, upCy + chevDy);
-            MoveToEx(memDC, chevX - arm, downCy - chevDy, nullptr);
-            LineTo(memDC, chevX, downCy + chevDy);
-            LineTo(memDC, chevX + arm, downCy - chevDy);
-            if (prevPen != nullptr) SelectObject(memDC, prevPen);
-            DeleteObject(dimPen);
-        }
+        auto drawChevronWith = [&](bool down, int cy, COLORREF color) {
+            HPEN pen = CreatePen(PS_SOLID, chevPenW, color);
+            if (pen == nullptr) return;
+            HGDIOBJ saved = SelectObject(memDC, pen);
+            if (down) {
+                MoveToEx(memDC, chevX - arm, cy - chevDy, nullptr);
+                LineTo(memDC, chevX, cy + chevDy);
+                LineTo(memDC, chevX + arm, cy - chevDy);
+            } else {
+                MoveToEx(memDC, chevX - arm, cy + chevDy, nullptr);
+                LineTo(memDC, chevX, cy - chevDy);
+                LineTo(memDC, chevX + arm, cy + chevDy);
+            }
+            SelectObject(memDC, saved);
+            DeleteObject(pen);
+        };
+        drawChevronWith(false, upCy, hasPrev ? theme.chevron : dimColor);
+        drawChevronWith(true, downCy, hasNext ? theme.chevron : dimColor);
     }
 
-    // 页码：两枚箭头之间水平居中（mac x = chevX - pageW/2）。
-    if (comp_.pageCount > 1) {
-        RECT pageRc{ chevX - pageW / 2, pageTop,
-                     chevX - pageW / 2 + pageW, pageTop + flipPageH_ + 2 };
+    // 页码：16pt 页码槽内居中绘制，pageColor 中等字重（与 mac 同几何同色）。
+    if (comp_.pageCount > 0) {
+        RECT pageRc{ chevX - pageW / 2 - 1, pageTop,
+                     chevX + pageW / 2 + 1, pageTop + flipPageH_ };
         SetTextColor(memDC, theme.pageColor);
         SelectObject(memDC, fontIndex);
         DrawTextW(memDC, pageStr.c_str(), -1, &pageRc,
-                  DT_LEFT | DT_TOP | DT_SINGLELINE);
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 
     BitBlt(hdc, 0, 0, w, h, memDC, 0, 0, SRCCOPY);

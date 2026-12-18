@@ -44,8 +44,8 @@ private:
     static constexpr UINT kTimerId = 1;
     static constexpr UINT kDurationMs = 1200;
 
-    // 提示条与候选窗同用 pt 口径（mac ModeToastView.size：文本 +28/+14，
-    // 圆角 10pt；此前 px@96 口径只有 0.75 倍，见 2026-10-30 审计 A1/R28）。
+    // 提示条与候选窗同用 pt 口径（mac ModeToastView.size：高 36pt、圆角 12pt；
+    // 模式类含 22pt 徽章，其余文本左右各 14pt；此前 px@96 口径只有 0.75 倍）。
     int pt(int v) const;
 
     bool ensureWindow(HINSTANCE hinst);

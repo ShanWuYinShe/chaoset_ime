@@ -1,14 +1,11 @@
 import { Theme } from "tokens.slint";
-
-// ---- 优雅自绘开关控件 ----
+// ---- 开关控件 ----
 export component ChaosSwitch {
     in-out property <bool> checked: false;
     callback toggled(bool);
-
     width: Theme.switch_width;
     height: Theme.switch_height;
-
-    track := Rectangle {
+    Rectangle {
         width: 100%;
         height: 100%;
         border-radius: 11px;
@@ -16,22 +13,20 @@ export component ChaosSwitch {
                                  : (touch.has-hover ? Theme.control_hover : Theme.control_bg);
         border-width: root.checked ? 0px : 1px;
         border-color: Theme.control_border;
-        animate background { duration: 150ms; easing: ease-in-out; }
-
-        knob := Rectangle {
+        animate background { duration: 160ms; easing: ease-in-out; }
+        Rectangle {
             x: root.checked ? parent.width - self.width - 3px : 3px;
-            y: (parent.height - self.height) / 2;
+            y: 3px;
             width: 16px;
             height: 16px;
             border-radius: 8px;
             background: Theme.knob;
-            drop-shadow-color: rgba(0, 0, 0, 0.15);
-            drop-shadow-blur: 2px;
+            drop-shadow-color: rgba(0, 0, 0, 0.16);
+            drop-shadow-blur: 3px;
             drop-shadow-offset-y: 1px;
-            animate x { duration: 150ms; easing: ease-out; }
+            animate x { duration: 170ms; easing: ease-out; }
         }
     }
-
     touch := TouchArea {
         clicked => {
             root.checked = !root.checked;
@@ -40,97 +35,115 @@ export component ChaosSwitch {
         mouse-cursor: pointer;
     }
 }
-
-// ---- 单选胶囊选项 ----
+// ---- 开关行（标签左 / 开关右） ----
+export component SwitchRow {
+    in property <string> label;
+    in property <bool> checked: false;
+    callback toggled(bool);
+    height: Theme.row_height;
+    HorizontalLayout {
+        alignment: space-between;
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: Theme.text_primary;
+            vertical-alignment: center;
+        }
+        ChaosSwitch {
+            checked: root.checked;
+            toggled(v) => { root.toggled(v); }
+        }
+    }
+}
+// ---- 单选胶囊 ----
 export component ChoicePill {
     in property <string> text;
     in property <bool> selected: false;
     callback clicked();
-
     height: 30px;
     horizontal-stretch: 1;
-
-    rect := Rectangle {
+    Rectangle {
         width: 100%;
         height: 100%;
         border-radius: Theme.control_radius;
         background: root.selected ? Theme.accent_soft
                                   : (touch.has-hover ? Theme.control_hover : Theme.control_bg);
-        border-width: 1px;
+        border-width: root.selected ? 1.5px : 1px;
         border-color: root.selected ? Theme.accent : Theme.control_border;
-        animate background { duration: 120ms; }
-        animate border-color { duration: 120ms; }
-
-        txt := Text {
+        animate background { duration: 140ms; }
+        animate border-color { duration: 140ms; }
+        Text {
             text: root.text;
-            color: root.selected ? Theme.accent_text : Theme.text_primary;
+            color: root.selected ? Theme.accent_text : Theme.control_text;
             font-size: 13px;
             font-weight: root.selected ? 600 : 400;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
     }
-
     touch := TouchArea {
         clicked => { root.clicked(); }
         mouse-cursor: pointer;
     }
 }
-
 // ---- 操作按钮 ----
 export component ChaosButton {
     in property <string> text;
     in property <bool> primary: false;
     in property <bool> danger: false;
     callback clicked();
-
     height: Theme.button_height;
-
-    rect := Rectangle {
+    Rectangle {
         width: 100%;
         height: 100%;
         border-radius: Theme.control_radius;
         background: root.primary
-            ? (touch.pressed ? Theme.accent_pressed : (touch.has-hover ? Theme.accent_pressed : Theme.accent_strong))
-            : (touch.pressed ? Theme.control_hover : (touch.has-hover ? Theme.control_hover : Theme.control_bg));
+            ? (touch.pressed ? Theme.accent_pressed : (touch.has-hover ? Theme.accent : Theme.accent_strong))
+            : ((touch.pressed || touch.has-hover) ? Theme.control_hover : Theme.control_bg);
         border-width: root.primary ? 0px : 1px;
         border-color: Theme.control_border;
-        animate background { duration: 120ms; }
-
-        txt := Text {
+        drop-shadow-color: root.primary ? Theme.shadow : Colors.transparent;
+        drop-shadow-blur: 8px;
+        drop-shadow-offset-y: 2px;
+        animate background { duration: 130ms; }
+        Text {
             text: root.text;
-            color: root.primary ? Theme.on_accent
-                                : (root.danger ? Theme.danger : Theme.control_text);
+            color: root.primary ? Theme.on_accent : (root.danger ? Theme.danger : Theme.control_text);
             font-size: 13px;
-            font-weight: root.primary ? 600 : 400;
+            font-weight: root.primary ? 600 : 500;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
     }
-
     touch := TouchArea {
         clicked => { root.clicked(); }
         mouse-cursor: pointer;
     }
 }
-
-// ---- 关于页快捷键行（两列：按键 + 说明） ----
+// ---- 快捷键行（键帽 + 说明） ----
 export component ShortcutRow {
     in property <string> keys;
     in property <string> action;
-
-    height: 16px;
-
+    height: 24px;
     HorizontalLayout {
-        spacing: 8px;
-
-        Text {
-            text: root.keys;
-            width: 96px;
-            font-size: 11px;
-            font-weight: 600;
-            color: Theme.text_primary;
-            vertical-alignment: center;
+        spacing: 10px;
+        Rectangle {
+            width: 86px;
+            height: 21px;
+            border-radius: 6px;
+            background: Theme.control_bg;
+            border-width: 1px;
+            border-color: Theme.control_border;
+            Text {
+                text: root.keys;
+                width: 100%;
+                height: 100%;
+                color: Theme.control_text;
+                font-size: 10.5px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
         Text {
             text: root.action;
@@ -140,45 +153,122 @@ export component ShortcutRow {
         }
     }
 }
-
+// ---- 侧栏导航项 ----
+export component NavItem {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked();
+    height: 40px;
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Theme.nav_item_radius;
+        background: root.selected ? Theme.accent_soft
+                                  : (touch.has-hover ? Theme.control_hover : Colors.transparent);
+        animate background { duration: 140ms; }
+        if root.selected : Rectangle {
+            x: 0px;
+            y: 11px;
+            width: 3px;
+            height: 18px;
+            border-radius: 1.5px;
+            background: Theme.accent;
+        }
+        Image {
+            x: 13px;
+            y: 12px;
+            width: 16px;
+            height: 16px;
+            source: root.icon;
+            colorize: root.selected ? Theme.accent_text : Theme.text_secondary;
+        }
+        Text {
+            x: 38px;
+            y: 0px;
+            height: 40px;
+            text: root.label;
+            font-size: 13px;
+            font-weight: root.selected ? 600 : 400;
+            color: root.selected ? Theme.accent_text : Theme.text_primary;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+}
+// ---- 页面标题（大标题 + 同行副标题） ----
+export component PageHeader {
+    in property <string> title;
+    in property <string> subtitle;
+    height: 28px;
+    HorizontalLayout {
+        alignment: start;
+        spacing: 9px;
+        Text {
+            text: root.title;
+            height: 26px;
+            font-size: 20px;
+            font-weight: 700;
+            color: Theme.text_primary;
+            vertical-alignment: bottom;
+        }
+        VerticalLayout {
+            height: 26px;
+            padding-bottom: 3px;
+            alignment: end;
+            Text {
+                text: root.subtitle;
+                font-size: 11px;
+                color: Theme.text_secondary;
+            }
+        }
+    }
+}
 // ---- 卡片容器 ----
 export component Card inherits Rectangle {
     in property <string> title: "";
     in property <image> icon;
     in property <string> hint: "";
-
     border-radius: Theme.card_radius;
     background: Theme.card_bg;
     border-width: 1px;
     border-color: Theme.card_border;
     drop-shadow-color: Theme.shadow;
-    drop-shadow-blur: 10px;
-    drop-shadow-offset-y: 2px;
-
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 3px;
     VerticalLayout {
         padding: Theme.card_pad;
         spacing: Theme.card_gap;
-
         if root.title != "" : HorizontalLayout {
-            spacing: 8px;
+            spacing: 9px;
             alignment: start;
-            Image {
-                source: root.icon;
-                width: 14px;
-                height: 14px;
-                colorize: Theme.text_secondary;
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 8px;
+                background: Theme.accent_soft;
+                Image {
+                    x: 5.5px;
+                    y: 5.5px;
+                    width: 13px;
+                    height: 13px;
+                    source: root.icon;
+                    colorize: Theme.accent_text;
+                }
             }
             Text {
                 text: root.title;
+                height: 24px;
                 font-size: 13px;
                 font-weight: 600;
-                color: Theme.text_secondary;
+                color: Theme.text_primary;
                 vertical-alignment: center;
             }
         }
-
         @children
-
         if root.hint != "" : Text {
             text: root.hint;
             font-size: 11px;
@@ -187,125 +277,114 @@ export component Card inherits Rectangle {
         }
     }
 }
-
 // ---- 候选窗实机微预览条 ----
-// 色值/几何对齐 shims/macos/src/CandidateTheme.swift 的深浅两套候选窗；改真实候选窗
-// 视觉时必须同步本预览，避免设置页展示与实机再次漂移。
-// 与 macOS/Windows 真实候选窗同构：候选序号键帽、蓝色预选胶囊、学习绿星、
-// 右侧「齿轮 + 页码 + 上下翻页箭头」。不画预编辑（真实候选窗外的拼音由宿主内联）。
+// 对齐 CandidateTheme.swift（2026-12 视觉）：白玻璃/深海军蓝面板、品牌蓝 #0066EB
+// 选中胶囊、白键帽 + 蓝序号、学习绿星（选中白）、右侧滑块设置图标/页码/双箭头
+// （中间页 3/12：两枚箭头都高亮；条目、滑块与分页器整体垂直居中）。
 export component CandidatePreviewItem inherits Rectangle {
     in property <string> index: "";
     in property <string> text: "";
     in property <bool> selected: false;
     in property <bool> learned: false;
-
     height: 27px;
-    border-radius: 5px;
-    background: root.selected ? (Theme.is_dark ? #0066EB : #007AFF) : Colors.transparent;
-
+    border-radius: 6px;
+    background: root.selected ? #0066EB : Colors.transparent;
     HorizontalLayout {
-        padding-left: 4px;
+        padding-left: 5px;
         padding-right: 5px;
         spacing: 3px;
-        alignment: start;
-
-        // 序号键帽：未选中双层描边，选中为胶囊内半透白单层键帽。
+        alignment: center;
         Rectangle {
-            width: 14px;
-            height: 17px;
-            border-radius: 3px;
+            width: 17px;
+            height: 19px;
+            border-radius: 4px;
             background: root.selected
-                ? rgba(255, 255, 255, 0.27)
+                ? #FFFFFF
                 : (Theme.is_dark ? #223353 : #FFFFFF);
             border-width: root.selected ? 0px : 1px;
-            border-color: Theme.is_dark ? rgba(255, 255, 255, 0.25) : rgba(0, 0, 0, 0.24);
-
+            border-color: Theme.is_dark ? rgba(255, 255, 255, 0.20) : rgba(0, 0, 0, 0.235);
             Text {
                 text: root.index;
                 width: 100%;
                 height: 100%;
-                color: root.selected ? #FFFFFF : (Theme.is_dark ? #F2F6FC : #1D1D1F);
+                color: root.selected ? #0066EB : (Theme.is_dark ? #F2F6FC : #1D1D1F);
                 font-size: 10px;
+                font-weight: 600;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
-
         Text {
             text: root.text;
             color: root.selected ? #FFFFFF : (Theme.is_dark ? #F2F6FC : #1D1D1F);
-            font-size: 11px;
+            font-size: 12px;
             vertical-alignment: center;
         }
-
         Text {
             text: "*";
             visible: root.learned;
-            color: Theme.is_dark ? #30D158 : #34C759;
-            font-size: 10px;
+            color: root.selected ? #FFFFFF : (Theme.is_dark ? #30D158 : #248A3D);
+            font-size: 10.5px;
+            font-weight: 700;
             vertical-alignment: center;
         }
     }
 }
-
 export component CandidatePreview inherits Rectangle {
-    height: 42px;
-    border-radius: 8px;
-    background: Theme.is_dark ? #1A2740 : #F6F6F8;
+    height: 46px;
+    border-radius: 10px;
+    background: Theme.is_dark ? #1A2740 : #FFFFFF;
     border-width: 1px;
-    border-color: Theme.is_dark ? rgba(255, 255, 255, 0.14) : rgba(0, 0, 0, 0.10);
-
+    border-color: Theme.is_dark ? rgba(255, 255, 255, 0.141) : rgba(0, 0, 0, 0.102);
+    drop-shadow-color: Theme.shadow;
+    drop-shadow-blur: 8px;
+    drop-shadow-offset-y: 2px;
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
-        spacing: 5px;
-        alignment: start;
-
+        spacing: 4px;
+        alignment: center;
         CandidatePreviewItem { index: "1"; text: "真实"; selected: true; learned: true; }
         CandidatePreviewItem { index: "2"; text: "真是"; learned: true; }
         CandidatePreviewItem { index: "3"; text: "珍视"; }
         CandidatePreviewItem { index: "4"; text: "阵式"; }
         CandidatePreviewItem { index: "5"; text: "阵势"; }
-        CandidatePreviewItem { index: "6"; text: "诊室"; }
-
         Rectangle { horizontal-stretch: 1; }
-
         Rectangle {
             width: 1px;
-            height: 22px;
-            background: Theme.is_dark ? rgba(255, 255, 255, 0.12) : rgba(0, 0, 0, 0.08);
+            height: 15px;
+            background: Theme.is_dark ? rgba(255, 255, 255, 0.118) : rgba(0, 0, 0, 0.071);
         }
-
-        // 齿轮与真实候选窗一致用 chipDigit（浅色 #1D1D1F / 深色 #F2F6FC）；
-        // 弱化的 pageColor/chevron 灰只用于页码与箭头，两者不要混用。
         Image {
             source: @image-url("icons/gear.svg");
             width: 14px;
             height: 14px;
-            colorize: Theme.is_dark ? #F2F6FC : #1D1D1F;
+            colorize: Theme.is_dark ? #93A9C7 : #6C6C6F;
         }
-
         VerticalLayout {
-            spacing: 0px;
+            spacing: 1px;
             alignment: center;
-
             Image {
                 source: @image-url("icons/arrow-up.svg");
-                width: 7px;
-                height: 7px;
-                colorize: Theme.is_dark ? #7E90AC : #8E8E93;
+                width: 8px;
+                height: 8px;
+                colorize: Theme.is_dark ? #798BA8 : #848489;
             }
             Text {
-                text: "1/12";
-                color: Theme.is_dark ? #7E90AC : #8E8E93;
-                font-size: 9px;
+                text: "3/12";
+                width: 30px;
+                height: 13px;
+                color: Theme.is_dark ? #93A9C7 : #6C6C6F;
+                font-size: 9.5px;
+                font-weight: 600;
                 horizontal-alignment: center;
+                vertical-alignment: center;
             }
             Image {
                 source: @image-url("icons/arrow-down.svg");
-                width: 7px;
-                height: 7px;
-                colorize: Theme.is_dark ? #7E90AC : #8E8E93;
+                width: 8px;
+                height: 8px;
+                colorize: Theme.is_dark ? #798BA8 : #848489;
             }
         }
     }

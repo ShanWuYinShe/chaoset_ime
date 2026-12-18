@@ -177,21 +177,51 @@ private let modeToastDuration: TimeInterval = 1.2
 final class ModeToastView: NSView {
     var text: String = "" { didSet { needsDisplay = true } }
 
+    // 2026-12 视觉重做：模式切换用「状态徽章 + 文案」的胶囊，
+    // 中文/全角 = 品牌蓝徽章（#0066EB + 白字），英文/半角 = 中性徽章
+    // （蓝白控件家族 controlBg #F0F5FB/#223353 + controlBorder #C9D9EB/#3A5074
+    // 1pt 描边 + 主文字色，不用偏灰的描边色当底）；错误/提示类文本无徽章，居中排版。
+    // 字体 13pt semibold、高度 36pt、圆角 12pt（Windows mode_toast.cpp 同值）。
+    static let height: CGFloat = 36
+    static let badgeSize: CGFloat = 22
+    static let textFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    static let badgeFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
+    static let accentBadge = NSColor(srgbRed: 0x00 / 255.0, green: 0x66 / 255.0, blue: 0xEB / 255.0, alpha: 1)
+    static let neutralBadgeLight = NSColor(srgbRed: 0xF0 / 255.0, green: 0xF5 / 255.0, blue: 0xFB / 255.0, alpha: 1)
+    static let neutralBadgeBorderLight = NSColor(srgbRed: 0xC9 / 255.0, green: 0xD9 / 255.0, blue: 0xEB / 255.0, alpha: 1)
+    static let neutralBadgeDark = NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1)
+    static let neutralBadgeBorderDark = NSColor(srgbRed: 0x3A / 255.0, green: 0x50 / 255.0, blue: 0x74 / 255.0, alpha: 1)
+
+    struct Badge {
+        let glyph: String
+        let accent: Bool
+    }
+
+    /// 模式类提示映射到徽章；其余文本（错误/状态提示）返回 nil 走纯文字居中排版。
+    static func badge(for text: String) -> Badge? {
+        switch text {
+        case "中文模式": return Badge(glyph: "中", accent: true)
+        case "英文模式": return Badge(glyph: "英", accent: false)
+        case "全角标点": return Badge(glyph: "全", accent: true)
+        case "半角标点": return Badge(glyph: "半", accent: false)
+        default: return nil
+        }
+    }
+
     /// 浅/深 Toast 配色（与候选窗面板同族，两端同值）：draw 与 panel_metrics
     /// （visual-parity.sh「Toast 配色」逐色断言）共用这一单一出口，
-    /// docs/ui-parity.md「Toast 配色」是文档事实源。此前浅色是 white 0.97 底 +
-    /// calibratedWhite 0.15 文字（sRGB 实测 #333333），与 Windows 存在可见色差。
+    /// docs/ui-parity.md「Toast 配色」是文档事实源。
     static func palette(isDark: Bool) -> (bg: NSColor, text: NSColor, stroke: NSColor) {
         if isDark {
             return (
-                bg: NSColor(srgbRed: 0x1A / 255.0, green: 0x27 / 255.0, blue: 0x40 / 255.0, alpha: 0.92),
+                bg: NSColor(srgbRed: 0x1A / 255.0, green: 0x27 / 255.0, blue: 0x40 / 255.0, alpha: 0xEB / 255.0),
                 text: NSColor(srgbRed: 0xF2 / 255.0, green: 0xF6 / 255.0, blue: 0xFC / 255.0, alpha: 1),
                 stroke: NSColor(white: 1, alpha: 0x24 / 255.0)
             )
         }
         return (
-            bg: NSColor(srgbRed: 0xF6 / 255.0, green: 0xF6 / 255.0, blue: 0xF8 / 255.0, alpha: 0.95),
-            text: NSColor(srgbRed: 0x26 / 255.0, green: 0x26 / 255.0, blue: 0x28 / 255.0, alpha: 1),
+            bg: NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 0xF2 / 255.0),
+            text: NSColor(srgbRed: 0x1D / 255.0, green: 0x1D / 255.0, blue: 0x1F / 255.0, alpha: 1),
             stroke: NSColor(white: 0, alpha: 0x1A / 255.0)
         )
     }
@@ -200,29 +230,57 @@ final class ModeToastView: NSView {
         // 与候选窗一致：用户主题优先（system 跟随系统，light/dark 强制）。
         let isDark = CandidateAppearance.isDark(effectiveAppearance: effectiveAppearance)
         let p = ModeToastView.palette(isDark: isDark)
-        let path = NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10)
+        let path = NSBezierPath(roundedRect: bounds, xRadius: 12, yRadius: 12)
         p.bg.setFill()
         path.fill()
         p.stroke.setStroke()
         path.lineWidth = 1
         path.stroke()
         let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 15, weight: .semibold),
+            .font: ModeToastView.textFont,
             .foregroundColor: p.text,
         ]
         let size = (text as NSString).size(withAttributes: attrs)
-        (text as NSString).draw(
-            at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2),
-            withAttributes: attrs)
+        if let badge = ModeToastView.badge(for: text) {
+            let badgeRect = NSRect(x: 8, y: (bounds.height - ModeToastView.badgeSize) / 2,
+                                   width: ModeToastView.badgeSize, height: ModeToastView.badgeSize)
+            let badgePath = NSBezierPath(roundedRect: badgeRect, xRadius: 7, yRadius: 7)
+            let badgeFill = badge.accent ? ModeToastView.accentBadge
+                : (isDark ? ModeToastView.neutralBadgeDark : ModeToastView.neutralBadgeLight)
+            let badgeBorder = badge.accent ? ModeToastView.accentBadge
+                : (isDark ? ModeToastView.neutralBadgeBorderDark : ModeToastView.neutralBadgeBorderLight)
+            badgeFill.setFill()
+            badgePath.fill()
+            badgeBorder.setStroke()
+            badgePath.lineWidth = 1
+            badgePath.stroke()
+            let glyphAttrs: [NSAttributedString.Key: Any] = [
+                .font: ModeToastView.badgeFont,
+                .foregroundColor: badge.accent ? NSColor.white : p.text,
+            ]
+            let glyphSize = (badge.glyph as NSString).size(withAttributes: glyphAttrs)
+            (badge.glyph as NSString).draw(
+                at: NSPoint(x: badgeRect.midX - glyphSize.width / 2,
+                            y: badgeRect.midY - glyphSize.height / 2),
+                withAttributes: glyphAttrs)
+            (text as NSString).draw(
+                at: NSPoint(x: 38, y: (bounds.height - size.height) / 2),
+                withAttributes: attrs)
+        } else {
+            (text as NSString).draw(
+                at: NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2),
+                withAttributes: attrs)
+        }
     }
 
-    /// 按文本内容计算胶囊尺寸。
+    /// 按文本内容计算胶囊尺寸（模式类左侧含 22×22 徽章，其余纯文字居中）。
     static func size(for text: String) -> NSSize {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 15, weight: .semibold)
-        ]
+        let attrs: [NSAttributedString.Key: Any] = [.font: ModeToastView.textFont]
         let s = (text as NSString).size(withAttributes: attrs)
-        return NSSize(width: ceil(s.width) + 30, height: ceil(s.height) + 16)
+        if badge(for: text) != nil {
+            return NSSize(width: ceil(8 + badgeSize + 8 + ceil(s.width) + 14), height: height)
+        }
+        return NSSize(width: ceil(ceil(s.width) + 28), height: height)
     }
 }
 

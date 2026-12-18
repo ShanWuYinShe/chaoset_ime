@@ -563,9 +563,9 @@ func checkInactiveNoAction(fsys fs.FS, problems *[]string) {
 // 文字三值（顶边高光为键帽造型语义，不锁）。改配色须同步 docs 表与本断言。
 func checkTrayPalette(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, groupTrayPalette, winShell,
-		"const COLORREF clrBody = english ? RGB(246, 246, 248) : RGB(0, 122, 255);",
-		"const COLORREF clrBorder = english ? RGB(221, 221, 223) : RGB(0, 90, 190);",
-		"const COLORREF clrText = english ? RGB(38, 38, 40) : RGB(255, 255, 255);",
+		"const COLORREF clrBody = english ? RGB(255, 255, 255) : RGB(0, 102, 235);",
+		"const COLORREF clrBorder = english ? RGB(229, 229, 229) : RGB(0, 82, 190);",
+		"const COLORREF clrText = english ? RGB(29, 29, 31) : RGB(255, 255, 255);",
 	)
 }
 

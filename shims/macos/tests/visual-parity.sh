@@ -74,33 +74,33 @@ sw = json.load(open(sys.argv[1]))
 # 改动必须同时更新这里 + docs/ui-parity.md + 另外两端。
 GO_LAYOUT = {
     "fontSize": 15,
-    "padding": 7,
+    "padding": 8,
     "lineSpacing": 4,
     "maxWidth": 720,
-    "cornerRadius": 8,
+    "cornerRadius": 10,
 }
 # 浅/深各 13 色（#RRGGBBAA 十六进制，macOS 为视觉参考实现）。
 GO_COLORS = {
-    "panelBg": "#F6F6F8F6", "panelBorder": "#0000001A", "text": "#1D1D1FFF",
-    "highlightBg": "#007AFFFF", "highlightText": "#FFFFFFFF",
+    "panelBg": "#FFFFFFFA", "panelBorder": "#0000001A", "text": "#1D1D1FFF",
+    "highlightBg": "#0066EBFF", "highlightText": "#FFFFFFFF",
     "chipBg": "#FFFFFFFF", "chipBorder": "#0000003C", "chipDigit": "#1D1D1FFF",
-    "highlightChipBg": "#FFFFFF45", "pageColor": "#8E8E93D0",
-    "userMark": "#34C759FF", "divider": "#00000014", "chevron": "#8E8E93D0",
+    "highlightChipBg": "#FFFFFFFF", "pageColor": "#636366F0",
+    "userMark": "#248A3DFF", "divider": "#00000012", "chevron": "#7C7C82F0",
 }
 GO_COLORS_DARK = {
     # 深色 = 深海军蓝家族：panelBg=统一设置中心 cardBg、chipBg=controlBg、
-    # text/chipDigit=textPrimary、page/chevron=textTertiary；描边/分隔线白 alpha。
+    # text/chipDigit=textPrimary；page/chevron 为可读次级色，描边/分隔线白 alpha。
     "panelBg": "#1A2740F5", "panelBorder": "#FFFFFF24", "text": "#F2F6FCFF",
     "highlightBg": "#0066EBFF", "highlightText": "#FFFFFFFF",
-    "chipBg": "#223353FF", "chipBorder": "#FFFFFF40", "chipDigit": "#F2F6FCFF",
-    "highlightChipBg": "#FFFFFF45", "pageColor": "#7E90ACB8",
-    "userMark": "#30D158FF", "divider": "#FFFFFF1E", "chevron": "#7E90ACB8",
+    "chipBg": "#223353FF", "chipBorder": "#FFFFFF33", "chipDigit": "#F2F6FCFF",
+    "highlightChipBg": "#FFFFFFFF", "pageColor": "#9AB0CEF0",
+    "userMark": "#30D158FF", "divider": "#FFFFFF1E", "chevron": "#8EA2C0D0",
 }
 # Toast 配色（浅/深 #RRGGBBAA，docs/ui-parity.md「Toast 配色」）：mac 经
 # ModeToastView.palette 导出；Windows 预混合常量由 checkuiparity「Toast 配色」
 # 组锁住（两端任一改一端都会 FAIL）。
 GO_TOAST_LIGHT = {
-    "bg": "#F6F6F8F2", "text": "#262628FF", "stroke": "#0000001A",
+    "bg": "#FFFFFFF2", "text": "#1D1D1FFF", "stroke": "#0000001A",
 }
 GO_TOAST_DARK = {
     "bg": "#1A2740EB", "text": "#F2F6FCFF", "stroke": "#FFFFFF24",
@@ -135,38 +135,38 @@ layout_expect = {
     # 参考值（改动必须同时更新这里 + docs/ui-parity.md + 另外两端）。
     "lineSpacing": 4,
     "maxWidth": 720,
-    "cornerRadius": 8,  # Swift 导出名（对应 Layout.panelRadius）
-    "indexFontSize": 12,
-    "firstPadLeft": 9,
-    "itemPadX": 7,
-    "gap": 11,
+    "cornerRadius": 10,  # Swift 导出名（对应 Layout.panelRadius）
+    "indexFontSize": 11,
+    "firstPadLeft": 10,
+    "itemPadX": 8,
+    "gap": 12,
     "chipPadX": 4,
     "chipPadY": 2,
-    "chipRadius": 3,
-    "chevronBoxW": 36,
-    "gearBoxW": 26,
+    "chipRadius": 4,
+    "chevronBoxW": 40,
+    "gearBoxW": 28,
     "pillMargin": 2,
     "maxRows": 3,
     "textH": 21,
-    "minWidth": 84,
+    "minWidth": 92,
 }
 for k, want in layout_expect.items():
     expect(f"layout.{k}", sw["skin"].get(k), want)
 
 # divider：CandidatePanel.draw 用 textH*55/100 且垂直居中；期望值由
 # 排版参数表推导（textH=21 → 11.55；单行面板高 = padding*2+lineH-lineSpacing
-# = 14+25-4 = 35 → y=(35-11.55)/2=11.725）。
+# = 16+25-4 = 37 → y=(37-11.55)/2=12.725）。
 div = sw.get("divider", {})
 if abs(div.get("height", -1) - 11.55) < 1e-9:
     print(f"ok   divider.height: {div.get('height')}")
 else:
     fails.append(("divider.height", 11.55, div.get("height")))
     print(f"FAIL divider.height: 期望 11.55  Swift={div.get('height')}")
-if abs(div.get("y", -1) - 11.725) < 1e-9:
+if abs(div.get("y", -1) - 12.725) < 1e-9:
     print(f"ok   divider.y: {div.get('y')}")
 else:
-    fails.append(("divider.y", 11.725, div.get("y")))
-    print(f"FAIL divider.y: 期望 11.725（单行面板高 35pt 垂直居中）  Swift={div.get('y')}")
+    fails.append(("divider.y", 12.725, div.get("y")))
+    print(f"FAIL divider.y: 期望 12.725（单行面板高 37pt 垂直居中）  Swift={div.get('y')}")
 
 print()
 print("== D. 色值对比（浅色 + 深色，Go skin ↔ Swift CandidateTheme）==")
@@ -209,10 +209,10 @@ PY
 
 note ""
 note "== E. 折叠区双箭头与预选高亮契约（源码级，issue#2）=="
-# 期望值来源：docs/ui-parity.md「折叠区几何」+ issue#2 用户要求。
-# 多页：首页只画下箭头、末页只画上箭头、中间页两枚都画；两枚箭头命中区分开
+# 期望值来源：docs/ui-parity.md「折叠区几何」+ 2026-12 翻页器重做。
+# 两枚箭头始终绘制：可用方向高亮、不可用方向置灰（dim）；命中区分开
 # （-2 翻上一页 / -1 翻下一页）；高亮 pill 跟随页内预选（不再固定第一项）。
-# 单页没有翻页动作：两枚置灰且不注册命中区。
+# 单页显示 1/1 + 两枚置灰、不注册命中区。
 VIEW=src/CandidatePanelView.swift
 CTRL=src/CandidatePanel.swift
 fail_e=0
@@ -224,9 +224,9 @@ expect_src() {
     fail_e=1
   fi
 }
-expect_src "$VIEW" "if hasPrev {" "上箭头绘制分支"
-expect_src "$VIEW" "color: theme.chevron, dirDown: false" "多页上箭头（⌃）"
-expect_src "$VIEW" "color: theme.chevron, dirDown: true" "多页下箭头（⌄）"
+expect_src "$VIEW" "color: hasPrev ? theme.chevron : dimColor, dirDown: false" "上箭头（不可用置灰 / 可用次级色）"
+expect_src "$VIEW" "color: hasNext ? theme.chevron : dimColor, dirDown: true" "下箭头（不可用置灰 / 可用次级色）"
+expect_src "$VIEW" "let pageH: CGFloat = pageCount > 0 ? 16 : 0" "页码槽 16pt（单页显示 1/1）"
 expect_src "$VIEW" "height: half), -2" "上箭头独立命中区（-2 翻上一页）"
 expect_src "$VIEW" "height: blockH - half), -1" "下箭头独立命中区（-1 翻下一页）"
 expect_src "$VIEW" "frame.index == selectedIndex" "高亮 pill 跟随页内预选"

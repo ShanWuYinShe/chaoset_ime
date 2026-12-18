@@ -175,8 +175,8 @@ private:
     int targetLineHeight_ = 20;
 
     std::vector<ItemPos> items_;
-    // 页内预选序号（当前页切片内 0 起）与翻页块页码高（layoutAndPosition
-    // 测量、onPaint 复用，保证绘制与命中区几何一致）。
+    // 页内预选序号（当前页切片内 0 起）与翻页页码槽高（固定 16pt，单页也显示 1/1；
+    // layoutAndPosition 设置、onPaint 复用，保证绘制与命中区几何一致）。
     int selectedIndex_ = 0;
     int flipPageH_ = 0;
     // 两枚翻页箭头各自的命中矩形：只有该方向**可用**时才非空

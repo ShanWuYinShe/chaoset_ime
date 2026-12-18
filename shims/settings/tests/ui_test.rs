@@ -97,16 +97,16 @@ fn test_ui_parity_geometric_tokens() {
     init_test_backend();
     let window = MainWindow::new().unwrap();
     let theme = Theme::get(&window);
-    assert_eq!(theme.get_card_radius(), 14.0);
-    assert_eq!(theme.get_card_pad(), 18.0);
-    assert_eq!(theme.get_card_gap(), 16.0);
-    assert_eq!(theme.get_row_height(), 36.0);
+    assert_eq!(theme.get_card_radius(), 16.0);
+    assert_eq!(theme.get_card_pad(), 16.0);
+    assert_eq!(theme.get_card_gap(), 8.0);
+    assert_eq!(theme.get_row_height(), 30.0);
     assert_eq!(theme.get_nav_width(), 148.0);
     assert_eq!(theme.get_switch_width(), 38.0);
     assert_eq!(theme.get_switch_height(), 22.0);
     assert_eq!(theme.get_button_height(), 32.0);
-    assert_eq!(theme.get_control_radius(), 9.0);
-    assert_eq!(theme.get_nav_item_radius(), 10.0);
+    assert_eq!(theme.get_control_radius(), 10.0);
+    assert_eq!(theme.get_nav_item_radius(), 12.0);
 }
 
 #[test]

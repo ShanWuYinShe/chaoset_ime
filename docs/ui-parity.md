@@ -23,18 +23,18 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 
 | 参数 | 96dpi | 120dpi | 144dpi | 192dpi |
 | :--- | ---: | ---: | ---: | ---: |
-| padding 7 | 9 | 12 | 14 | 19 |
-| firstPadLeft 9 | 12 | 15 | 18 | 24 |
-| itemPadX 7 | 9 | 12 | 14 | 19 |
-| gap 11 | 15 | 18 | 22 | 29 |
+| padding 8 | 11 | 13 | 16 | 21 |
+| firstPadLeft 10 | 13 | 17 | 20 | 27 |
+| itemPadX 8 | 11 | 13 | 16 | 21 |
+| gap 12 | 16 | 20 | 24 | 32 |
 | chipPadX/Y 4/2 | 5/3 | 7/3 | 8/4 | 11/5 |
 | pillMargin 2 | 3 | 3 | 4 | 5 |
-| chevronBoxW 36 | 48 | 60 | 72 | 96 |
-| gearBoxW 26 | 35 | 43 | 52 | 69 |
-| panelRadius 8（直径 16） | 21 | 27 | 32 | 43 |
+| chevronBoxW 40 | 53 | 67 | 80 | 107 |
+| gearBoxW 28 | 37 | 47 | 56 | 75 |
+| panelRadius 10（直径 20） | 27 | 33 | 40 | 53 |
 | textH 21 | 28 | 35 | 42 | 56 |
 | maxWidth 720 | 960 | 1200 | 1440 | 1920 |
-| minWidth 84 | 112 | 140 | 168 | 224 |
+| minWidth 92 | 123 | 153 | 184 | 245 |
 | caretGap 6 | 8 | 10 | 12 | 16 |
 
 窗宽另有显示器工作区钳制，面板不会溢出屏幕。
@@ -43,20 +43,22 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 
 | 项 | macOS | Windows |
 | :--- | :--- | :--- |
-| 正文字号 | 15pt | pt(15) |
-| 序号字号 | 12pt | pt(12) |
-| 面板内边距 | 7pt | pt(7) |
-| 首项左内边距 | 9pt | pt(9) |
-| 候选内边距 | 7pt | pt(7) |
-| 候选间距 | 11pt | pt(11) |
+| 正文字号 | 15pt（常规） | pt(15) |
+| 序号字号 | 11pt（中等字重） | pt(11) FW_MEDIUM |
+| 面板内边距 | 8pt | pt(8) |
+| 首项左内边距 | 10pt | pt(10) |
+| 候选内边距 | 8pt | pt(8) |
+| 候选间距 | 12pt | pt(12) |
 | 行高 | textH=21pt + lineSpacing=4pt | pt(21) + pt(4) |
 | 光标下间距 | 6pt | pt(6) |
-| 键帽 | 序号胶囊，圆角 3pt | pt(3) 圆角 |
-| 折叠区 | chevron 36pt | pt(36) |
-| 齿轮区 | 26pt | pt(26) |
-| 内容最大宽 | 638pt | pt(638) |
+| 键帽 | 序号胶囊，圆角 4pt；不透明白键帽 + 蓝序号（选中） | pt(4) 圆角，FW_MEDIUM |
+| 分页器 | 页码槽 16pt + 上下箭头槽各 9pt（整块垂直居中；单页显示 1/1） | pt(16) + pt(9)×2 |
+| 面板圆角 | 10pt | pt(10) 圆角（RoundRect 传直径 20pt） |
+| 折叠区 | chevron 40pt | pt(40) |
+| 齿轮区 | 28pt | pt(28) |
+| 内容最大宽 | 630pt | pt(630) |
 | 窗宽上限 | 720pt | 内容 + pad×2 + 折叠/齿轮区，≤720pt |
-| 最小窗宽 | 84pt | pad*2 + chevronBoxW + gearBoxW + pt(8) |
+| 最小窗宽 | 92pt | pad*2 + chevronBoxW + gearBoxW + pt(8) |
 | 最大行数 | 3 行折行 | 3 行折行（同一纯布局函数） |
 | 首项超长 | 截断加「…」 | 截断加「…」 |
 | 描边线宽 | 1pt | max(1, pt(1)) |
@@ -66,16 +68,21 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 
 ## 折叠区几何
 
-- 齿轮区：gearX = width - chevronBoxW - gearBoxW；分隔线 dividerX = gearX + 2；
+- 设置图标区：gearX = width - chevronBoxW - gearBoxW；分隔线 dividerX = gearX + 2；
+  图标中心 = dividerX + gearBoxW / 2，颜色用 pageColor（次级色，不抢候选文字焦点）；
 - 翻页/页码区：flipZoneX = dividerX + gearBoxW，chevX = flipZoneX + (width - flipZoneX) / 2；
-- 翻页块（双箭头，issue#2）：多页时 blockH = 6pt 上箭头块 + 页码高 + 6pt 下箭头块，
-  blockTop = (height - blockH) / 2（整块垂直居中）：首页只绘制/启用下箭头、末页只
-  绘制/启用上箭头、中间页两枚都绘制/启用；单页没有翻页动作：两枚箭头置灰、
-  不注册命中区（无页码，blockH = 2×6pt，两枚箭头以面板中线对称绘制）；
+- 分页器（2026-12 重做）：去掉小胶囊底框，页码（medium 11pt、pageColor）直接排在两枚
+  箭头之间；页码槽 16pt、上下箭头槽各 9pt，blockH = 9 + 16 + 9 = 34pt，
+  blockTop = (height - blockH) / 2（整块垂直居中）。两枚箭头始终绘制：可用方向用
+  chevron、不可用方向向底色淡化（mac alpha/3；Windows fadeToward 85）；只有可用方向
+  注册命中区（首页上箭头置灰只有下箭头可点、末页相反、中间页两枚可点）；单页显示
+  「1/1」+ 双箭头置灰且不注册命中区；loading（pageCount=0）不画分页器；
 - 两枚箭头命中区上下分开（各占翻页块一半）：上箭头 = 翻上一页、下箭头 = 翻下一页，
   左键仍遵守「按下只记录、抬起仍在同一命中区才触发」的 mouseUp 契约；
 - 分隔线高 = textH * 55%，垂直居中；
-- 齿轮 = 圆环 + 8 齿矢量算法，macOS/Windows 同几何参数、同色值；Linux 无齿轮；
+- 设置图标 = 双滑杆矢量（两条圆头横轨 + 两个空心旋钮，12×10.6pt）：半宽 6pt、轨距 3pt、
+  旋钮半径 2.2pt、旋钮位移 1.5pt、线宽 1.6pt，颜色 pageColor；macOS/Windows 同几何参数、
+  同色值；Linux 无设置图标（旧「圆环 + 8 辐条」小尺寸像太阳，2026-12 已替换）；
 - 左键动作（候选上屏 / 翻页 / 打开设置）统一在**鼠标抬起**（mouseUp/WM_LBUTTONUP）
   触发：按下（mouseDown/WM_LBUTTONDOWN）只记录命中目标，抬起点仍在同一目标上才
   执行；按下后拖走再松开不触发（2026-11-06 用户要求：鼠标抬起触发才符合常规
@@ -85,49 +92,67 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 ## 色值
 
 - 浅色/深色两套静态 sRGB 色，按系统 appearance 选择；不在绘制时临时混色；
-- 字段集合：background、text、secondaryText、selectionFill、selectionText、
-  keycapFill、keycapText、divider、border、gear、gearHover、mark、shadow；
+- 字段集合（13 项，两端字段名逐一对应）：panelBg、panelBorder、text、highlightBg、
+  highlightText、chipBg、chipBorder、chipDigit、highlightChipBg、pageColor、userMark、
+  divider、chevron；
 - Windows 静态契约要求字段名集合与 macOS 一致，具体色值以 visual-parity.sh 内联期望值为准。
 
 主色（macOS CandidateTheme 为视觉参考实现）：
 
 | 字段 | 浅色 | 深色 |
 | :--- | :--- | :--- |
-| panelBg | #F6F6F8（mac alpha F6） | #1A2740（mac alpha F5） |
+| panelBg | #FFFFFF（mac alpha FA） | #1A2740（mac alpha F5） |
+| panelBorder | #000000（alpha 1A） | #FFFFFF（alpha 24） |
 | text | #1D1D1F | #F2F6FC |
-| highlightBg | #007AFF | #0066EB |
+| highlightBg | #0066EB | #0066EB |
 | highlightText | #FFFFFF | #FFFFFF |
+| highlightChipBg | #FFFFFF（不透明） | #FFFFFF（不透明） |
 | chipBg | #FFFFFF | #223353 |
+| chipBorder | #000000（alpha 3C） | #FFFFFF（alpha 33） |
 | chipDigit | #1D1D1F | #F2F6FC |
-| userMark | #34C759 | #30D158 |
+| pageColor | #636366（alpha F0） | #9AB0CE（alpha F0） |
+| userMark | #248A3D | #30D158 |
+| divider | #000000（alpha 12） | #FFFFFF（alpha 1E） |
+| chevron | #7C7C82（alpha F0） | #8EA2C0（alpha D0） |
 
-深色板 = **深海军蓝家族**（与设置窗深色视觉令牌同族，不再用中性灰）：
-panelBg=设置窗 cardBg #1A2740、chipBg=controlBg #223353、text/chipDigit=textPrimary
-#F2F6FC、page/chevron=textTertiary #7E90AC；Toast 深色同用 #1A2740 面板底 + 白 alpha
-描边（描边与候选窗同款）。高亮蓝与学习标记绿为语义色，两版深浅都不变；浅色板不变。
+浅色板 = **白玻璃家族**（与设置窗 cardBg 同白）：panelBg 白 #FFFFFF（alpha FA）、
+chipBg 白、高亮蓝 #0066EB；选中项 = 品牌蓝胶囊 + 不透明白键帽 + 品牌蓝序号
+（白键帽蓝字对比度 5.1:1，白候选文字对比度 5.1:1）。
+深色板 = **深海军蓝家族**（与设置窗深色视觉令牌同族）：panelBg=cardBg #1A2740、
+chipBg=controlBg #223353、text/chipDigit=textPrimary #F2F6FC；Toast 深色同用 #1A2740
+面板底 + 白 alpha 描边（描边与候选窗同款）。高亮蓝 #0066EB 两版统一；学习标记绿为语义色
+（浅色 #248A3D 白底 4.4:1 / 深色 #30D158），选中项内改用 highlightText 白以避免绿压蓝底。
 
 macOS 使用带 alpha 的 NSColor 与底色实时混合；GDI 无逐字形 alpha，Windows
 按 round(bg*(1-a)+fg*a) 预混合成不透明常量。常用派生有效值：
 
 | 派生色 | 浅色 | 深色 |
 | :--- | :--- | :--- |
-| panelBorder | #DDDDDF | #3A455B |
-| chipBorder | #C3C3C3 | #59667E |
-| page/chevron | #A1A1A6 | #62738E |
-| divider | #E2E2E4 | #354056 |
+| panelBorder | #E5E5E5 | #3A455B |
+| chipBorder | #C3C3C3 | #4E5C75 |
+| page（页码） | #6C6C6F | #93A9C7 |
+| chevron（翻页箭头） | #848489 | #798BA8 |
+| divider | #EDEDED | #354056 |
 
-Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1pt 描边 + 系统阴影。
+Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明白玻璃/海军蓝底 + 1pt 描边 + 系统阴影。
 
 ## Toast 配色（macOS ModeToastView / Windows mode_toast，两端同值）
 
 | 字段 | light | dark |
 | :--- | :--- | :--- |
-| bg | #F6F6F8（mac alpha 0.95，Windows 不透明） | #1A2740（mac alpha 0.92，Windows 不透明） |
-| 描边 | 黑 alpha 1A（有效 #DDDDDF，同候选窗浅色描边；Windows 直接用 #DDDDDF 画笔） | 白 alpha 24（有效 #3A455B，同候选窗深色描边） |
-| text | #262628 | #F2F6FC |
+| bg | #FFFFFF（mac alpha F2≈0.95，Windows 不透明） | #1A2740（mac alpha EB≈0.92，Windows 不透明） |
+| 描边 | 黑 alpha 1A（有效 #E5E5E5，同候选窗浅色描边；Windows 直接用 #E5E5E5 画笔） | 白 alpha 24（有效 #3A455B，同候选窗深色描边） |
+| text | #1D1D1F | #F2F6FC |
 
-- 底色/描边族与候选窗面板完全同族（浅=蓝白浅面板、深=深海军蓝面板）；圆角 10pt
-  （Windows GDI 画直径 pt(10)*2；Win11 由 DWM 抗锯齿圆角呈现，见「已知功能差异·面板质感」）。
+- 底色/描边族与候选窗面板完全同族（浅=白玻璃面板、深=深海军蓝面板）；2026-12 视觉重做：
+  高 36pt、圆角 12pt、正文 13pt semibold（Windows GDI 画直径 pt(12)*2；Win11 由 DWM
+  抗锯齿圆角呈现，见「已知功能差异·面板质感」）。
+- 模式类提示（中文模式 / 英文模式 / 全角标点 / 半角标点）采用「22×22 状态徽章 + 文案」
+  布局：徽章圆角 7pt，字形 11pt semibold；中文模式与全角标点 = 品牌蓝 `#0066EB` 徽章 +
+  白字，英文模式与半角标点 = 中性徽章（蓝白控件家族：controlBg 底 + controlBorder 1pt 描边 +
+  主文字色，浅 #F0F5FB/#C9D9EB、深 #223353/#3A5074，不再用偏灰的描边色当底）；
+  其余错误/状态提示无徽章，文案居中、左右各 14pt。macOS/Windows 同一映射与尺寸公式
+  （宽 = 8 + 22 + 8 + 文本宽 + 14；纯文本 = 文本宽 + 28）。
 - 不用 calibratedWhite / white 灰阶（其 sRGB 有效值与本表不符，见两端源码注释）；
   改动本表必须两端同步。
 - Linux：ibus 面板没有独立 Toast 层（模式反馈由 ibus/桌面指示器承担），本表不适用。
@@ -135,7 +160,8 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
   `shims/macos/tests/visual-parity.sh` F 段逐色断言（panel_metrics 导出
   toastLight/toastDark）；Windows 预混合常量由 `make check-uiparity`「Toast 配色」
   组以 mode_toast.cpp 的整行三元片段锁住（单色值与候选窗 theme.hpp 共享，
-  无法唯一定位到 Toast）。任一端改配色不更新本表都会 FAIL。
+  无法唯一定位到 Toast）；同一组还锁住高度 36pt / 圆角 12pt、模式徽章映射与品牌蓝
+  #0066EB 徽章色（macOS/Windows 两端源码）。任一端改配色/结构不更新本表都会 FAIL。
 
 ## 托盘键帽配色（Windows UiTray；macOS 不适用）
 
@@ -143,11 +169,11 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
 
 | 模式 | 底 | 边框阴影 | 顶边高光 | 文字 |
 | :--- | :--- | :--- | :--- | :--- |
-| 中文 | `#007AFF` | `#005ABE` | `#5AAAFF` | `#FFFFFF` |
-| 英文 | `#F6F6F8` | `#DDDDDF` | `#FFFFFF` | `#262628` |
+| 中文 | `#0066EB` | `#0052BE` | `#5A9EFF` | `#FFFFFF` |
+| 英文 | `#FFFFFF` | `#E5E5E5` | `#FFFFFF` | `#1D1D1F` |
 
-- 中文底色与候选窗浅色高亮蓝/设置窗 accent 同值；英文模式并入蓝白浮窗浅色族
-  （底/描边/文字与候选窗、Toast 浅色面板同值）。此前英文模式是暖陶配色残留
+- 中文底色与候选窗高亮蓝同值 `#0066EB`；英文模式并入白玻璃浅色族
+  （底/描边/文字与候选窗、Toast 浅色面板同值 `#FFFFFF`/`#E5E5E5`/`#1D1D1F`）。此前英文模式是暖陶配色残留
   （`#F6F3EE` 底 / `#C8C3B9` 边 / `#1E1B18` 字）。
 - 顶边高光是键帽立体造型语义（与 macOS 输入源图标同理念的 keycap），随键帽
   底色自然选取，不进令牌表。
@@ -159,7 +185,8 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
 ## 学习标记与按词删除
 
 - 学习标记：macOS/Windows 原生候选窗在候选文本后绘制 *，宽度
-  markW = 字符宽 + pt(2)；ibus 面板没有独立装饰层，不追加 *（学习加权仍生效）。
+  markW = 字符宽 + pt(2)；未选中项为学习绿（浅 #248A3D / 深 #30D158），选中项内改用
+  highlightText（白）保证蓝底对比；ibus 面板没有独立装饰层，不追加 *（学习加权仍生效）。
 - 学习数据按词删除：macOS/Windows 候选行右键 →「删除该词」，经 IPC userDelete
   删除本机学习记录，不上屏、不结束组词；Linux ibus 面板没有右键菜单回调，
   替代入口为 `chaosetctl userdict delete`（安装包内软链 `chaoset-userdict` 等价）。
@@ -209,7 +236,7 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明底 + 1p
 | 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认 GDI 自绘（通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
 | 齿轮 hover | 无 | 无 | 刻意不做随输入变色 |
 | 齿轮触发时机 | mouseDown 只记录命中，mouseUp 仍在齿轮区才打开设置窗 | 同左（gearPressed_） | 不适用（ibus 面板无齿轮） | 同一条 mouseup 契约也适用于候选词点选/翻页：按下只记录、抬起才执行，按下后拖走不触发（2026-11-06 用户要求） |
-| 翻页箭头显示 | 双箭头：首页只有下箭头、末页只有上箭头、中间页都有；单页两枚置灰不可点 | 同左（同几何：6pt 箭头块 + 页码） | ibus 面板自绘，壳拿不到箭头绘制/命中回调，无法控制箭头显隐（按键语义一致） | Windows 像素效果需真机验收 |
+| 翻页箭头显示 | 两枚箭头始终绘制：可用方向高亮、不可用方向置灰；单页显示 1/1 且两枚置灰不可点 | 同左（同几何：9pt 箭头槽 + 16pt 页码槽 + 9pt 箭头槽，无底框） | ibus 面板自绘，壳拿不到箭头绘制/命中回调，无法控制箭头显隐（按键语义一致） | Windows 像素效果需真机验收 |
 | 设置中心 | Slint 统一设置中心：640×560、148pt 导航、三页卡片、页脚版本号；深浅主题跟随系统或用户选择；唯一 UI 实现 | 同左（同一份 Slint UI） | 同左（同一份 Slint UI） | 三端不再各自绘制；入口见「设置入口」行 |
 
 ## 非激活与托盘可见性（2026-11-07 用户要求）
@@ -358,9 +385,12 @@ TSF 只在**有文本输入焦点**时把按键投递给输入法：桌面、资
 失败时只明确报错，**不回退**旧原生窗口。随包位置：macOS app `Contents/Resources/`、
 Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接失败。
 
-- 尺寸与骨架：客户区 640×560；左侧导航列宽 148（三项「输入 / 词库 / 关于」，
-  选中项 accentSoft 软胶囊 + accentText 半粗字）；内容区顶部避开标题栏；页脚固定
-  高，**所有页**左下显示「Chaoset 版本 x.y.z」。Slint 自绘，无平台窗口差异。
+- 尺寸与骨架：客户区 640×560；左侧导航列宽 148（品牌头「app.svg + Chaoset / 设置中心」+
+  三项「输入 / 词库 / 关于」，选中项 accentSoft 软胶囊 + 左侧 3×18 accent 指示条 + accentText
+  半粗字）；右侧内容区 = 顶部 PageHeader（20px 粗体标题 + 同行次级副标题）+ 纵向卡片流，
+  三页在 560 高度内完整呈现、不出现裁切；右上角一层极淡的品牌蓝径向柔光作氛围。页脚固定高，
+  **所有页**左下显示「Chaoset 版本 x.y.z」（9.5px、自动折行，长版本号完整可见，不溢出 148px 侧栏）。
+  Slint 自绘，无平台窗口差异。
 - 主题：跟随系统/浅色/深色三档，浅深两套令牌见下表；设置中心自身即时切换。
 - 视觉令牌（**单一事实源**；Slint `ui/tokens.slint` 逐值引用，浅色/深色两套 sRGB）：
 
@@ -374,8 +404,8 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   | textPrimary | #14213D | #F2F6FC | 主文字（深海军蓝/白） |
   | textSecondary | #4A5A70 | #AFBFD6 | 次文字（说明/卡片标题/页脚） |
   | textTertiary | #7A8899 | #7E90AC | 仅装饰/弱提示 |
-  | accent | #007AFF | #0066EB | 开关开启轨道/焦点环（与候选窗高亮蓝同值） |
-  | accentStrong | #0066EB | #007AFF | 主按钮底 |
+  | accent | #007AFF | #0066EB | 开关开启轨道/选中描边/导航指示条（品牌蓝） |
+  | accentStrong | #0066EB | #007AFF | 主按钮底（浅色与候选窗选中蓝 #0066EB 同值） |
   | accentPressed | #0052BE | #4DA3FF | 主按钮按下/hover |
   | accentSoft | #E5F1FF | #16345C | 选中/悬停软底 |
   | accentText | #0066EB | #7FB4FF | 软底上的强调文字 |
@@ -389,29 +419,33 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   | shadow | #1B4A80 | #000000 | 卡片阴影（浅 12% / 深 38% 透明度） |
 
   由 tools/checkuiparity 的「设置窗视觉令牌」组逐值断言（Slint 是唯一被断言的实现）。
-- 几何：卡片圆角 14、内边距 18、卡片间距 16；行高 36；开关轨道 38×22（滑钮 16）；
-  choice 胶囊高 30、圆角 9；按钮高 32、圆角 9；说明 11；页脚 11。
+- 几何：卡片圆角 16、内边距 16、卡片内间距 8；开关行高 30；开关轨道 38×22（滑钮 16）；
+  choice 胶囊高 30、圆角 10；按钮高 32、圆角 10；说明 11；页脚 9.5。
   文字与底色对比：正文 ≥4.5:1、大字号 ≥3:1；不引入纯黑纯白。
 - 控件形态（Slint `components.slint`）：`Card` / `ChaosSwitch` / `ChoicePill` /
-  `ChaosButton`：开关标签左/开关右；二选一与双拼四选一用软胶囊；主按钮
-  accentStrong 实底 + onAccent 文字，次按钮 controlBg + controlBorder（清空文字 danger）；
-  导航选中 accentSoft 胶囊 + accentText。
+  `ChaosButton` / `SwitchRow` / `NavItem` / `PageHeader` / `ShortcutRow`：
+  卡片标题带 24×24 accentSoft 圆角图标砖（13px 图标 accentText 着色）+ 13px 半粗主文字；
+  开关标签左/开关右；二选一与双拼四选一用软胶囊（选中 accentSoft + 1.5px accent 描边 +
+  accentText 半粗字）；主按钮 accentStrong 实底 + onAccent 文字 + 轻投影，次按钮 controlBg
+  + controlBorder（清空文字 danger）；导航选中 accentSoft 胶囊 + accentText。
 - 图标规范：页面图标只用 **SVG**（`shims/settings/ui/icons/*.svg`，`Image` 的 `colorize` 跟随主题令牌着色），
   **禁止用 emoji/Unicode 符号当图标**（导航、卡片标题、候选预览箭头/齿轮、关于页品牌图同一口径）；
   `tools/checkuiparity`「图标规范」组机器断言 Slint 页面不含 emoji、引用的 SVG 均存在。
-- 关于页：应用图标（品牌 `app.svg`）+「Chaoset 输入法」+ 平台副标题 + 「常用快捷键」
-  帮助区（Shift / Shift+空格 / Ctrl+空格 / 方向键 / 空格/回车 / 数字 / Esc）+
-  「检查更新」「项目主页」按钮（经系统浏览器打开 Release/仓库）+ 许可证
-  「代码 MIT · 词库 CC BY-SA 4.0」+「设置项会随版本持续补充」+ 仓库地址
-  `https://github.com/ShanWuYinShe/chaoset_ime`；**版本号只在页脚**，关于卡片不放。
+- 关于页：首张卡片为品牌 Hero（44px 品牌 `app.svg` +「Chaoset 拼音输入法」+「跨平台中文输入法」+
+  右侧「检查更新」「项目主页」按钮，经系统浏览器打开 Release/仓库）；「常用快捷键」卡片用键帽式
+  按键标签（86×21 圆角 6）列出 Shift / Shift+空格 / Ctrl+空格 / 方向键 / 空格/回车 / 数字 / Esc；
+  底部元信息行含许可证「代码 MIT · 词库 CC BY-SA 4.0」、仓库地址
+  `https://github.com/ShanWuYinShe/chaoset_ime` 与「设置项会随版本持续补充」；**版本号只在页脚**，
+  关于卡片不放。
 - 页面与文案：
   - 输入页「输入行为」：词组联想开关、模糊音开关、双拼方案四选一胶囊
     「全拼 / 自然码 / 微软 / 小鹤」（修改后自动重启 daemon 生效）；
   - 输入页「中英状态」：二选一「全局共享 / 每进程独立」；
-  - 输入页「外观主题」：三选一「跟随系统 / 浅色 / 深色」+ 候选窗微预览；预览与真实候选窗同构（序号键帽、蓝色预选胶囊、学习绿星、齿轮/页码/上下箭头，不画预编辑），深浅配色对齐 `CandidateTheme`；
-  - 词库页「学习数据」：统计行 + 清空（二次确认）/导出按钮；
+  - 输入页「外观主题」：三选一「跟随系统 / 浅色 / 深色」+ 候选窗微预览；预览与真实候选窗同构（白玻璃/海军蓝面板、品牌蓝 #0066EB 预选胶囊、不透明白键帽 + 蓝序号、学习星选中白/未选中绿、次级色双滑杆设置图标、无底框页码与上下箭头（不可用方向置灰），不画预编辑），深浅配色对齐 `CandidateTheme`；
+  - 词库页「学习数据」：统计信息显示在 controlBg 圆角信息条内 + 清空（二次确认）/导出按钮；
   - 词库页「词库」：导入按钮 + 说明「支持 dict.yaml / CC-CEDICT txt / TSV；导入后自动重启输入法。」；
-  - 关于页「关于」：跨平台中文输入法、常用快捷键帮助、检查更新/项目主页按钮、许可证、仓库链接。
+  - 关于页「关于」：品牌 Hero（跨平台中文输入法、检查更新/项目主页按钮）、键帽式常用快捷键帮助、许可证、仓库链接；
+  - 所有页面顶部有 PageHeader（输入 / 词库 / 关于 + 同行副标题），保持统一阅读起点。
 - 交互契约：单实例（`src/single_instance.rs`：Unix 本地 socket / Windows 命名互斥体 +
   `FindWindowW` 前置已有窗口），重复启动只转发页号或前置窗口；导入成功/模糊音/双拼
   修改后自动重启 daemon；清空学习数据先二次确认。

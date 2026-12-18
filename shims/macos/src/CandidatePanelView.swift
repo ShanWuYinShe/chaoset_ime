@@ -38,7 +38,7 @@ final class CandidatePanelView: NSView {
     var onDismiss: (() -> Void)?
 
     private let textFont = NSFont.systemFont(ofSize: Layout.fontSize)
-    private let indexFont = NSFont.systemFont(ofSize: Layout.indexFontSize)
+    private let indexFont = NSFont.systemFont(ofSize: Layout.indexFontSize, weight: .medium)
 
     // 每项的命中区域（候选索引，0 起），draw 布局时更新
     private var hitAreas: [(rect: NSRect, index: Int)] = []
@@ -277,11 +277,12 @@ final class CandidatePanelView: NSView {
                 let padX = p ? Layout.firstPadLeft : Layout.itemPadX
                 var curX = frame.rect.minX + padX
 
-                // 序号键帽：双层填充（外边框色 + 内缩底色），数字高亮时用半透白
+                // 序号键帽：未选中为白/深蓝键帽 + 细描边；选中项在蓝胶囊内用
+                // 不透明白键帽 + 品牌蓝数字（对比度 5.1:1，避免半透明白字发虚）。
                 let idxText = String(frame.index + 1)
                 let idxAttrs: [NSAttributedString.Key: Any] = [
                     .font: indexFont,
-                    .foregroundColor: p ? theme.highlightText : theme.chipDigit,
+                    .foregroundColor: p ? theme.highlightBg : theme.chipDigit,
                 ]
                 let idxSize = (idxText as NSString).size(withAttributes: [.font: indexFont])
                 let idxW = ceil(idxSize.width)
@@ -290,7 +291,7 @@ final class CandidatePanelView: NSView {
                 let chipRect = NSRect(x: curX, y: chipTop, width: idxW + Layout.chipPadX * 2, height: idxH + Layout.chipPadY * 2)
                 let chipBg = p ? theme.highlightChipBg : theme.chipBg
                 if p {
-                    // 蓝胶囊内：单层半透白键帽，无边框
+                    // 蓝胶囊内：不透明白键帽，无边框（与品牌蓝数字形成清晰反差）
                     let path = NSBezierPath(roundedRect: chipRect, xRadius: Layout.chipRadius, yRadius: Layout.chipRadius)
                     chipBg.setFill()
                     path.fill()
@@ -324,7 +325,8 @@ final class CandidatePanelView: NSView {
                 if item.fromUser {
                     (("*" as NSString).draw(at: NSPoint(x: curX + 1, y: y + (textH - textLineH) / 2), withAttributes: [
                         .font: textFont,
-                        .foregroundColor: theme.userMark,
+                        // 选中项在蓝底上改用白色（绿色压蓝底对比不足）；未选中保持学习绿
+                        .foregroundColor: p ? theme.highlightText : theme.userMark,
                     ]))
                     curX += ceil(("*" as NSString).size(withAttributes: [.font: textFont]).width) + 2
                 }
@@ -353,45 +355,39 @@ final class CandidatePanelView: NSView {
         // 差分见 tests/visual-parity.sh。
         NSRect(x: dividerX, y: (bounds.height - divH) / 2, width: 1, height: divH).fill()
 
-        // 折叠区内容整体垂直居中：上箭头 / 页码 / 下箭头（issue#2：两枚
-        // 箭头分别反映上一页/下一页是否可用）。divider 右侧依次为齿轮区 →
-        // 翻页区，箭头与页码以翻页子区的中点居中（此前误用「divider 到右缘」
-        // 的中点，正好落回齿轮位置——齿轮与翻页箭头/页码重叠，2026-10-28 实机确认）。
+        // 折叠区内容整体垂直居中：上箭头 / 页码 / 下箭头。divider 右侧依次为
+        // 设置图标 → 翻页区，分页器以翻页子区中点居中。
         let flipZoneX = dividerX + SettingsGear.boxW
         let chevX = flipZoneX + (width - flipZoneX) / 2
-        let pageText = pageCount > 1 ? "\(page + 1)/\(pageCount)" : nil
+        let hasPrev = page > 0
+        let hasNext = page + 1 < pageCount
+        let pageText = pageCount > 0 ? "\(page + 1)/\(pageCount)" : nil
         let pageAttrs: [NSAttributedString.Key: Any] = [.font: indexFont, .foregroundColor: theme.pageColor]
         let pageSize = pageText.map { ($0 as NSString).size(withAttributes: pageAttrs) }
-        let pageH = pageSize.map { ceil($0.height) } ?? 0
-        // 上/下箭头块各 6pt，页码夹在中间；整块垂直居中。单页没有页码，
-        // 但仍按「两枚箭头合计 12pt」居中（blockH=12），两枚箭头以面板中线对称。
-        let arrowH: CGFloat = 6
-        let blockH = pageCount > 1 ? arrowH * 2 + pageH : arrowH * 2
+        let pageLineH = ceil(indexFont.ascender - indexFont.descender)
+        // 分页器（2026-12 视觉重做）：去掉小胶囊徽章底框，页码用中等字重
+        // pageColor 直接排在两枚箭头之间，更轻更干净；两枚箭头始终在位，
+        // 不可用方向置灰、只有可用方向注册命中区（单页显示 1/1 + 双箭头置灰）。
+        // 页码槽 16pt、箭头槽各 9pt（留足呼吸间距，避免箭头贴字）。
+        let pageH: CGFloat = pageCount > 0 ? 16 : 0
+        let arrowH: CGFloat = 9
+        let blockH = arrowH * 2 + pageH
         let blockTop = (bounds.height - blockH) / 2
-        let hasNext = page + 1 < pageCount
-        let hasPrev = page > 0
         if pageCount == 0 {
-            // loading 占位（layoutLoading 的 pageCount=0）：不画箭头，与 Windows
-            // loading 分支清空 chevronUpRect_/chevronDownRect_ 同语义——否则单页
-            // 置灰双箭头在 pageH=0 时上下叠成菱形（2026-11-28 截图走查发现）。
-        } else if pageCount == 1 {
-            // 单页：没有上一页/下一页，两枚箭头置灰（不可点，保留控制区形态）。
-            let dimColor = theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)
-            drawChevron(x: chevX, y: blockTop + arrowH / 2, arm: 3, color: dimColor, dirDown: false)
-            drawChevron(x: chevX, y: blockTop + arrowH + arrowH / 2, arm: 3, color: dimColor, dirDown: true)
+            // loading 占位：不画分页器（与 Windows loading 分支清空矩形同语义）。
         } else {
-            // 多页：首页只画下箭头、末页只画上箭头、中间页两枚都画——正是
-            // issue#2 用户要求（此前只画一枚，中间页看不到上箭头）。
-            if hasPrev {
-                drawChevron(x: chevX, y: blockTop + arrowH / 2, arm: 3, color: theme.chevron, dirDown: false)
-            }
             if let pageText, let pageSize {
                 let pageW = ceil(pageSize.width)
-                (pageText as NSString).draw(at: NSPoint(x: chevX - pageW / 2, y: blockTop + arrowH), withAttributes: pageAttrs)
+                (pageText as NSString).draw(
+                    at: NSPoint(x: chevX - pageW / 2,
+                                y: blockTop + arrowH + (pageH - pageLineH) / 2),
+                    withAttributes: pageAttrs)
             }
-            if hasNext {
-                drawChevron(x: chevX, y: blockTop + arrowH + pageH + arrowH / 2, arm: 3, color: theme.chevron, dirDown: true)
-            }
+            let dimColor = theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)
+            drawChevron(x: chevX, y: blockTop + arrowH / 2, arm: 3,
+                        color: hasPrev ? theme.chevron : dimColor, dirDown: false)
+            drawChevron(x: chevX, y: blockTop + arrowH + pageH + arrowH / 2, arm: 3,
+                        color: hasNext ? theme.chevron : dimColor, dirDown: true)
         }
 
         // 两枚箭头各自的命中区（只有可用方向可点）：上箭头 -2 翻上一页、
@@ -406,39 +402,47 @@ final class CandidatePanelView: NSView {
             }
         }
 
-        // 设置齿轮：手绘矢量（见 drawGear），hitArea -3 由 mouseDown 记录、
-        // mouseUp 且仍在齿轮区才转发 onSettings（设置入口不用按下触发，理由
-        // 见 mouseDown/mouseUp 处注释）。颜色固定用 chipDigit（浅色深黑/
-        // 深色纯白），不随 hover/输入内容变色。
+        // 设置入口：拖杆设置图标（见 drawGear），hitArea -3 由 mouseDown 记录、
+        // mouseUp 仍在设置区才转发 onSettings（设置入口不用按下触发）。颜色用
+        // pageColor 次级色，安静不抢候选文字焦点。
         let gearRect = NSRect(x: dividerX, y: 0, width: SettingsGear.boxW, height: bounds.height)
-        // 齿轮用**手绘矢量路径**（中心圆环 + 8 齿辐条）：SF Symbol 模板图
-        // 在离屏/PDF 上下文的着色不可靠（tint.set 无效；蒙版填色在 PDF
-        // 渲染下成实心方块——panel_preview 实测），手绘路径颜色完全受控。
-        // 颜色 chipDigit：浅色深黑/深色纯白，两套主题对比度都足够。
-        drawGear(center: NSPoint(x: gearRect.midX, y: bounds.height / 2),
-                 color: theme.chipDigit)
+        drawGear(center: NSPoint(x: dividerX + SettingsGear.boxW / 2, y: bounds.height / 2),
+                 color: theme.pageColor)
         hitAreas.append((gearRect, -3))
     }
 
-    /// 设置齿轮（矢量手绘）：中心圆环 + 8 齿辐条，约 15pt。SF Symbol
-    /// 模板图在离屏/PDF 上下文的着色不可靠（多轮颜色改不动、蒙版填色在
-    /// PDF 渲染下成实心方块——panel_preview 实测），手绘路径颜色完全受控。
+    /// 设置图标（矢量手绘）：双滑杆（两条圆头横轨 + 两个空心旋钮），约 12×10.6pt。
+    /// 旧版「圆环 + 8 齿辐条」在 14pt 下像太阳/亮度符号，2026-12 视觉复审改为
+    /// 滑杆设置图标；SF Symbol 模板图在离屏/PDF 着色不可靠，继续手绘矢量。
     private func drawGear(center: NSPoint, color: NSColor) {
+        let lw: CGFloat = 1.6
+        let halfW: CGFloat = 6.0
+        let railY: CGFloat = 3.0
+        let knobR: CGFloat = 2.2
+        let knobShift: CGFloat = 1.5
         color.setStroke()
-        let ring = NSBezierPath(
-            ovalIn: NSRect(x: center.x - 3.4, y: center.y - 3.4, width: 6.8, height: 6.8))
-        ring.lineWidth = 1.8
-        ring.stroke()
-        let spokes = NSBezierPath()
-        spokes.lineCapStyle = .round
-        spokes.lineWidth = 2
-        for i in 0..<8 {
-            let angle = CGFloat(i) * .pi / 4
-            let dx = cos(angle), dy = sin(angle)
-            spokes.move(to: NSPoint(x: center.x + dx * 4.6, y: center.y + dy * 4.6))
-            spokes.line(to: NSPoint(x: center.x + dx * 7.2, y: center.y + dy * 7.2))
+        let rails = NSBezierPath()
+        rails.lineWidth = lw
+        rails.lineCapStyle = .round
+        // 上轨（滑钮在右）与下轨（滑钮在左）在滑钮两侧断开，空心圆环不压线。
+        rails.move(to: NSPoint(x: center.x - halfW, y: center.y - railY))
+        rails.line(to: NSPoint(x: center.x + knobShift - knobR, y: center.y - railY))
+        rails.move(to: NSPoint(x: center.x + knobShift + knobR, y: center.y - railY))
+        rails.line(to: NSPoint(x: center.x + halfW, y: center.y - railY))
+        rails.move(to: NSPoint(x: center.x - halfW, y: center.y + railY))
+        rails.line(to: NSPoint(x: center.x - knobShift - knobR, y: center.y + railY))
+        rails.move(to: NSPoint(x: center.x - knobShift + knobR, y: center.y + railY))
+        rails.line(to: NSPoint(x: center.x + halfW, y: center.y + railY))
+        rails.stroke()
+        let knobYs: [CGFloat] = [center.y - railY, center.y + railY]
+        for i in 0..<2 {
+            let cy = knobYs[i]
+            let cx = i == 0 ? center.x + knobShift : center.x - knobShift
+            let ring = NSBezierPath(
+                ovalIn: NSRect(x: cx - knobR, y: cy - knobR, width: knobR * 2, height: knobR * 2))
+            ring.lineWidth = lw
+            ring.stroke()
         }
-        spokes.stroke()
     }
 
     /// 折叠指示箭头：dirDown=true 画 ⌄（翻下页），false 画 ⌃（翻上页）。

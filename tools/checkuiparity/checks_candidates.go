@@ -36,16 +36,17 @@ var layoutContracts = []numericContract{
 	{"行距", `static let lineSpacing: CGFloat = ([0-9.]+)`, `const int lineSpacing = pt\(([0-9.]+), dpi\);`},
 }
 
-// 齿轮矢量参数（2026-10-28 用户拍板：两端同算法同几何同色）。
+// 设置图标矢量参数（2026-12 视觉重做：双滑杆，两端同算法同几何同色；旧「圆环 +
+// 8 辐条」在 14pt 下像太阳/亮度符号，已替换）。
 var gearContracts = []numericContract{
-	{"圆环半径", `center\.x - ([0-9.]+)`, `const double rr = ([0-9.]+) \* u;`},
-	{"圆环线宽", `ring\.lineWidth = ([0-9.]+)`, `CreatePen\(PS_SOLID, static_cast<int>\(([0-9.]+) \* u \+ 0\.5\), gearColor\)`},
-	// Windows 侧锚定齿轮绘制块：拆分后 winShell 是聚合文本，别的模块也有
+	{"滑杆线宽", `let lw: CGFloat = ([0-9.]+)`, `createRoundCapPen\(static_cast<int>\(([0-9.]+) \* u \+ 0\.5\), gearColor\)`},
+	{"滑杆半宽", `let halfW: CGFloat = ([0-9.]+)`, `const double halfW = ([0-9.]+) \* u;`},
+	{"滑轨偏移", `let railY: CGFloat = ([0-9.]+)`, `const double railY = ([0-9.]+) \* u;`},
+	{"旋钮半径", `let knobR: CGFloat = ([0-9.]+)`, `const double knobR = ([0-9.]+) \* u;`},
+	{"旋钮位移", `let knobShift: CGFloat = ([0-9.]+)`, `const double knobShift = ([0-9.]+) \* u;`},
+	// Windows 侧锚定设置图标绘制块：拆分后 winShell 是聚合文本，别的模块也有
 	// for (int i = 0; i < N; ++i)（如 daemon 重试 40 次），不能取全文第一个。
-	{"辐条数", `for i in 0\.\.<([0-9]+)`, `(?s)const COLORREF gearColor = theme\.chipDigit;.*?for \(int i = 0; i < ([0-9]+); \+\+i\)`},
-	{"辐条内半径", `spokes\.move\(to: NSPoint\(x: center\.x \+ dx \* ([0-9.]+)`, `(?s)MoveToEx\(memDC,\s*static_cast<int>\(cx \+ dx \* ([0-9.]+) \* u`},
-	{"辐条外半径", `spokes\.line\(to: NSPoint\(x: center\.x \+ dx \* ([0-9.]+)`, `(?s)LineTo\(memDC,\s*static_cast<int>\(cx \+ dx \* ([0-9.]+) \* u`},
-	{"辐条线宽", `spokes\.lineWidth = ([0-9.]+)`, `createRoundCapPen\(static_cast<int>\(([0-9.]+) \* u \+ 0\.5\), gearColor\)`},
+	{"旋钮数", `for i in 0\.\.<([0-9]+)`, `(?s)const COLORREF gearColor = theme\.pageColor;.*?for \(int i = 0; i < ([0-9]+); \+\+i\)`},
 }
 
 // checkNumericContracts 对比 mac/Windows 两端的同名 pt 常量，返回成功提取的值。
@@ -469,11 +470,11 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 		"uiautomationcore", "静态导入")
 }
 
-// checkCandidateGearGeometry 齿轮矢量参数（圆环/8 齿半径/线宽）与颜色绑定两端一致。
+// checkCandidateGearGeometry 设置图标矢量参数（双滑杆半宽/轨距/旋钮半径与位移/线宽）与颜色绑定两端一致。
 func checkCandidateGearGeometry(fsys fs.FS, problems *[]string) {
 	checkNumericContracts(fsys, problems, groupCandidateGear, gearContracts)
-	checkContains(fsys, problems, groupCandidateGear, macPanel, "color: theme.chipDigit")
-	checkContains(fsys, problems, groupCandidateGear, winShell, "const COLORREF gearColor = theme.chipDigit;")
+	checkContains(fsys, problems, groupCandidateGear, macPanel, "color: theme.pageColor")
+	checkContains(fsys, problems, groupCandidateGear, winShell, "const COLORREF gearColor = theme.pageColor;")
 }
 
 // checkCandidateDivider 候选窗分割线位置两端一致（textH * 55 / 100）。
@@ -490,9 +491,32 @@ func checkCandidateDivider(fsys fs.FS, problems *[]string) {
 // 改任一端配色必须 Windows + macOS + 文档表三处同步。
 func checkToastColors(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, groupToastTheme, winShell,
-		"CreateSolidBrush(dark ? RGB(0x1A, 0x27, 0x40) : RGB(0xF6, 0xF6, 0xF8))",
-		"dark ? RGB(0x3A, 0x45, 0x5B) : RGB(0xDD, 0xDD, 0xDF)",
-		"SetTextColor(dc, dark ? RGB(0xF2, 0xF6, 0xFC) : RGB(0x26, 0x26, 0x28))",
+		"CreateSolidBrush(dark ? RGB(0x1A, 0x27, 0x40) : RGB(0xFF, 0xFF, 0xFF))",
+		"dark ? RGB(0x3A, 0x45, 0x5B) : RGB(0xE5, 0xE5, 0xE5)",
+		"SetTextColor(dc, dark ? RGB(0xF2, 0xF6, 0xFC) : RGB(0x1D, 0x1D, 0x1F))",
+		// 2026-12 重做：高 36pt、圆角 12pt；模式类提示带 22pt 状态徽章
+		// （中文/全角 = 品牌蓝 RGB(0,102,235) + 白字；英文/半角 = 中性底）。
+		"h_ = pt(36);",
+		"RoundRect(dc, 0, 0, w_, h_, pt(12) * 2, pt(12) * 2);",
+		"toastBadgeFor(text_, &glyph, &accent)",
+		"const COLORREF badgeFill = accent ? RGB(0, 102, 235)",
+		"const COLORREF badgeBorder = accent ? RGB(0, 102, 235)",
+		"dark ? RGB(0x22, 0x33, 0x53) : RGB(0xF0, 0xF5, 0xFB)",
+		"dark ? RGB(0x3A, 0x50, 0x74) : RGB(0xC9, 0xD9, 0xEB)",
+		"RoundRect(dc, bx, by, bx + badge, by + badge, pt(14), pt(14));",
+	)
+	checkContains(fsys, problems, groupToastTheme, macPanel,
+		"static let height: CGFloat = 36",
+		"NSBezierPath(roundedRect: bounds, xRadius: 12, yRadius: 12)",
+		"static let accentBadge = NSColor(srgbRed: 0x00 / 255.0, green: 0x66 / 255.0, blue: 0xEB / 255.0, alpha: 1)",
+		"static let neutralBadgeLight = NSColor(srgbRed: 0xF0 / 255.0, green: 0xF5 / 255.0, blue: 0xFB / 255.0, alpha: 1)",
+		"static let neutralBadgeDark = NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1)",
+		"case \"中文模式\": return Badge(glyph: \"中\", accent: true)",
+		"case \"英文模式\": return Badge(glyph: \"英\", accent: false)",
+		"case \"全角标点\": return Badge(glyph: \"全\", accent: true)",
+		"case \"半角标点\": return Badge(glyph: \"半\", accent: false)",
+		"let badgeRect = NSRect(x: 8, y: (bounds.height - ModeToastView.badgeSize) / 2,",
+		"badgePath.lineWidth = 1",
 	)
 }
 
@@ -587,24 +611,29 @@ func checkCandidatePageSize(fsys fs.FS, problems *[]string) {
 		"matched == 0 || cand.typo_fix || exact_letters")
 }
 
-// checkCandidatePageArrows 双翻页箭头契约（issue#2，2026-11-12）：
-//  1. 首页只显示/可用下箭头、末页只显示/可用上箭头、中间页两枚都有；
-//     单页没有翻页动作（mac/Windows 都画置灰双箭头且不注册命中区）；
-//  2. 两枚箭头命中区分开：Windows chevronUpRect_/chevronDownRect_，
+// checkCandidatePageArrows 翻页器契约（2026-12 视觉重做；保留 issue#2 双方向语义）：
+//  1. 两枚箭头始终绘制：可用方向 theme.chevron、不可用方向淡化（dim）；
+//     只有可用方向注册命中区；单页显示 1/1 + 双箭头置灰、无命中区；
+//  2. 页码槽 16pt + 上下箭头槽各 9pt（macOS/Windows 同公式，整块垂直居中）；
+//     loading（pageCount==0）不画分页器；
+//  3. 两枚箭头命中区分开：Windows chevronUpRect_/chevronDownRect_，
 //     macOS hitAreas -2（上）/ -1（下），点击分别翻上一页/下一页；
-//  3. 禁止退回旧「单箭头 dirDown = hasNext || !hasPrev 二选一」实现——
-//     那正是用户抱怨「中间页看不到上箭头」的根因。
+//  4. 禁止退回单个或单方向箭头实现（旧 dirDown = hasNext || !hasPrev 二选一）。
 //
 // 像素级渲染仍需真机；这里锁住可用性判断被删、命中区合并、单箭头回归。
 func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 	const group = groupCandidatePageArrows
-	// Windows：双箭头命中矩形 + 可用性条件 + 两方向分别绘制。
+	// Windows：双箭头命中矩形 + 可用性条件 + 两方向分别绘制（不可用方向 dim）。
 	checkContains(fsys, problems, group, winShell,
 		"chevronUpRect_", "chevronDownRect_",
-		"if (hasPrev) drawChevron(false, upCy);",
-		"if (hasNext) drawChevron(true, downCy);",
+		"drawChevronWith(false, upCy, hasPrev ? theme.chevron : dimColor);",
+		"drawChevronWith(true, downCy, hasNext ? theme.chevron : dimColor);",
 		"comp_.page > 0", "comp_.page + 1 < comp_.pageCount",
 		"chevronPressed_ = -1", "chevronPressed_ = 1",
+		"const int arrowH = pt(9, dpi);",
+		"*blockH = arrowH * 2 + flipPageH_;",
+		"if (comp_.pageCount > 0) pageH = pt(16, dpi);",
+		"CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85)",
 	)
 	// Windows：onLButtonUp 必须按记录的箭头方向翻页，不能又合并成单方向。
 	if data, err := fs.ReadFile(fsys, winShell); err == nil {
@@ -621,48 +650,36 @@ func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 				"%s：%s 缺少 CandidateWindow::onLButtonUp", group, winShell))
 		}
 	}
-	// macOS：两枚箭头 + 可用性 + 分开的命中区（-2 上 / -1 下）。
+	// macOS：两枚箭头 + 可用性 + 分开的命中区（-2 上 / -1 下）+ 1/1 单页文案。
 	checkContains(fsys, problems, group, macPanel,
-		"if hasPrev {", "if hasNext {",
-		// 多页分支两枚箭头必须一上一下（单页置灰分支用 dimColor，不参与）。
-		"color: theme.chevron, dirDown: false",
-		"color: theme.chevron, dirDown: true",
+		"color: hasPrev ? theme.chevron : dimColor, dirDown: false",
+		"color: hasNext ? theme.chevron : dimColor, dirDown: true",
+		"theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)",
 		"height: half), -2", "height: blockH - half), -1",
+		"let pageH: CGFloat = pageCount > 0 ? 16 : 0",
+		"let arrowH: CGFloat = 9",
+		"let blockH = arrowH * 2 + pageH",
+		"pageCount > 0 ? \"\\(page + 1)/\\(pageCount)\" : nil",
+		"if pageCount == 0 {",
 	)
-	// 旧单箭头实现不得回归（两端都查）。
+	// 旧单箭头 / 单方向实现不得回归（两端都查）。
 	checkExcludes(fsys, problems, group, winShell, "dirDown = hasNext || !hasPrev")
 	checkExcludes(fsys, problems, group, macPanel, "let dirDown = hasNext || !hasPrev")
-	// 单页必须显式处理（两端都要有分支，不允许「单页也画可点箭头」）。
-	checkContains(fsys, problems, group, winShell, "pageCount <= 1")
-	// macOS：单页置灰双箭头显式分支 + loading 占位（pageCount==0）不画箭头
-	//（与 Windows loading 分支清空 chevron rect 同语义；pageH=0 时置灰双箭头
-	// 会上下叠成菱形，2026-11-28 截图走查发现）。
-	checkContains(fsys, problems, group, macPanel, "pageCount == 1", "pageCount == 0")
 	// Linux 用 ibus 原生面板，不自绘箭头：README 必须记录「双箭头可用性不可控」
 	// 与方向键语义，禁止假装三端自绘一致。
 	checkContains(fsys, problems, group, linuxReadme,
 		"双箭头可用性", "ibus 面板", "方向键预选")
-	// 独立 review 加固（M2）：只查「dirDown: true/false 字符串存在」会漏掉首页/末页
-	// 语义反转（把 if hasPrev 改成 if hasNext 仍能通过）。这里断言箭头绘制与可用性
-	// 守卫的**关联**：上箭头由 hasPrev 守卫且 dirDown:false；下箭头由 hasNext 守卫且
-	// dirDown:true。
+	// 关联断言：上/下箭头必须分别由 hasPrev / hasNext 决定高亮或置灰，
+	// 单页/末页语义反转会被抓。
 	if data, err := fs.ReadFile(fsys, macPanel); err == nil {
 		text := string(data)
-		upArrow := regexp.MustCompile(`(?s)if hasPrev \{\s*drawChevron\([^\n]*dirDown: false`)
-		downArrow := regexp.MustCompile(`(?s)if hasNext \{\s*drawChevron\([^\n]*dirDown: true`)
+		upArrow := regexp.MustCompile(`(?s)color: hasPrev \? theme\.chevron : dimColor, dirDown: false`)
+		downArrow := regexp.MustCompile(`(?s)color: hasNext \? theme\.chevron : dimColor, dirDown: true`)
 		if !upArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 上箭头必须由 hasPrev 守卫且 dirDown: false（首页只有下箭头、末页只有上箭头，语义反转/删除会被抓）")
+			*problems = append(*problems, group+"：macOS 上箭头必须由 hasPrev 决定高亮/置灰且 dirDown: false（首页上箭头置灰、其余页可用）")
 		}
 		if !downArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 下箭头必须由 hasNext 守卫且 dirDown: true（首页只有下箭头、末页只有上箭头）")
-		}
-		if !strings.Contains(text, "? arrowH * 2 + pageH : arrowH * 2") {
-			*problems = append(*problems, group+"：macOS 单页也须按两枚箭头合计 12pt 居中（blockH 单页分支为 arrowH * 2，与 Windows 同公式）")
-		}
-	}
-	if data, err := fs.ReadFile(fsys, winShell); err == nil {
-		if !strings.Contains(string(data), "? arrowH * 2 + flipPageH_ : arrowH * 2") {
-			*problems = append(*problems, group+"：Windows 单页也须按两枚箭头合计 12pt 居中（flipBlockMetrics 单页分支为 arrowH * 2，与 macOS 同公式）")
+			*problems = append(*problems, group+"：macOS 下箭头必须由 hasNext 决定高亮/置灰且 dirDown: true（末页下箭头置灰）")
 		}
 	}
 }
