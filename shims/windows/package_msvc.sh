@@ -28,9 +28,6 @@ VBUILD=$(echo "$QUAD" | cut -d. -f4)
 # chaoset-settings 都由 build.rs 负责，本脚本不再手写 rc/编译 res）。
 export CHAOSET_BUILD_VERSION="$VERSION"
 export CHAOSET_VERSION_QUAD="$QUAD"
-# MSVC rc.exe 参数用 /c /l /i /fo，受 MSYS2_ARG_CONV_EXCL 影响会报 RC1107：
-# 仅对 rc.exe 禁用 MSYS 参数转换，保留 cp 等 POSIX 路径转换。
-export MSYS2_ARG_CONV_EXCL="rc.exe"
 
 # Git Bash 自带的 /usr/bin/link.exe（GNU coreutils 的 link）会遮蔽 MSVC 的
 # link.exe：cargo 链接 Rust 产物时按 PATH 找 linker，会调用 GNU link 并报
@@ -89,8 +86,8 @@ gen_rc "$OUTDIR/chaoset64.rc" "Chaoset 拼音输入法 TSF 前端（64 位）" "
 gen_rc "$OUTDIR/chaoset32.rc" "Chaoset 拼音输入法 TSF 前端（32 位）" "ChaosetIME32" "ChaosetIME32.dll" 2 ""
 gen_rc "$OUTDIR/chaoset-ui.rc" "Chaoset 拼音输入法 UI 宿主（托盘中英状态 + 设置中心入口）" "chaoset-ui" "chaoset-ui.exe" 1 '1 24 "chaoset-ui.manifest"'
 
-# 用 cygpath -w 转成 Windows 路径并直接调用 rc.exe；避免 MSYS 参数转换差异
-# 导致 rc.exe 报 RC1107（Windows CI 实测）。
+# 用 cygpath -w 转成 Windows 路径；将 rc.exe 调用写进临时 .bat 由 cmd.exe 执行，
+# 完全绕开 Git Bash/MSYS 对 /c /l /i /fo 参数的转换差异（RC1107）。
 RC_I_WIN=$(cygpath -w shims/windows/resources)
 RC64_RC=$(cygpath -w "$OUTDIR/chaoset64.rc")
 RC32_RC=$(cygpath -w "$OUTDIR/chaoset32.rc")
@@ -98,9 +95,15 @@ RCUI_RC=$(cygpath -w "$OUTDIR/chaoset-ui.rc")
 RC64_RES=$(cygpath -w "$OUTDIR/chaoset64.res")
 RC32_RES=$(cygpath -w "$OUTDIR/chaoset32.res")
 RCUI_RES=$(cygpath -w "$OUTDIR/chaoset-ui.res")
-rc.exe /c 65001 /l 0x0804 /i "$RC_I_WIN" /fo "$RC64_RES" "$RC64_RC"
-rc.exe /c 65001 /l 0x0804 /i "$RC_I_WIN" /fo "$RC32_RES" "$RC32_RC"
-rc.exe /c 65001 /l 0x0804 /i "$RC_I_WIN" /fo "$RCUI_RES" "$RCUI_RC"
+cat > build32.bat <<'BAT'
+@echo off
+rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RC64_RES%" "%RC64_RC%"
+rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RC32_RES%" "%RC32_RC%"
+rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RCUI_RES%" "%RCUI_RC%"
+BAT
+export RC_I_WIN RC64_RES RC64_RC RC32_RES RC32_RC RCUI_RES RCUI_RC
+cmd.exe /c build32.bat || { echo "错误：rc.exe 编译 Windows 资源失败" >&2; exit 1; }
+rm -f build32.bat
 
 # 4. 编译二进制：chaosetctl.exe（Rust 全能 CLI）+ chaosetd.exe（Rust daemon）
 #    两者都由 crates/*/build.rs 注入图标与 VS_VERSION_INFO（读取上面 export 的
