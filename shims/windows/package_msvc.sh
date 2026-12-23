@@ -28,6 +28,9 @@ VBUILD=$(echo "$QUAD" | cut -d. -f4)
 # chaoset-settings 都由 build.rs 负责，本脚本不再手写 rc/编译 res）。
 export CHAOSET_BUILD_VERSION="$VERSION"
 export CHAOSET_VERSION_QUAD="$QUAD"
+# MSVC rc.exe 参数用 /c /l /i /fo，受 MSYS2_ARG_CONV_EXCL 影响会报 RC1107：
+# 仅对 rc.exe 禁用 MSYS 参数转换，保留 cp 等 POSIX 路径转换。
+export MSYS2_ARG_CONV_EXCL="rc.exe"
 
 # Git Bash 自带的 /usr/bin/link.exe（GNU coreutils 的 link）会遮蔽 MSVC 的
 # link.exe：cargo 链接 Rust 产物时按 PATH 找 linker，会调用 GNU link 并报
