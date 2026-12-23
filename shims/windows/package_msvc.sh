@@ -117,7 +117,9 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     -o "$SLINT_CPP_DIR/installer.exe" || { echo "错误：下载 Slint-cpp 失败" >&2; exit 1; }
   echo "==> 安装 Slint-cpp 到 $SLINT_CPP_DIR"
   "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")" || { echo "错误：Slint-cpp 安装器失败" >&2; exit 1; }
+  echo "==> 检查 Slint-cpp 安装结果..."
   find "$SLINT_CPP_DIR" -maxdepth 3 -type f | head -30
+  echo "==> 检查 slint_cpp.lib..."
   if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
