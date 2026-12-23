@@ -105,18 +105,6 @@ cp crates/target/release/chaosetctl.exe "$OUTDIR/chaosetctl.exe"
 cargo build --release --bin chaosetd --manifest-path crates/Cargo.toml
 cp crates/target/release/chaosetd.exe "$OUTDIR/chaosetd.exe"
 
-# 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
-#    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
-#    打包失败——壳里已删除原生设置窗，不存在任何回退窗口。
-SETTINGS_SRC="shims/settings/target/release/chaoset-settings.exe"
-if [ ! -f "$SETTINGS_SRC" ]; then
-  SETTINGS_SRC="shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe"
-fi
-if [ ! -f "$SETTINGS_SRC" ]; then
-  echo "错误：找不到统一设置中心产物 chaoset-settings.exe（Windows 唯一设置 UI）。" >&2
-  echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
-  exit 1
-fi
 # 候选窗 Slint C++ 运行时（与 build.sh 同版本）：candidate.h 由 shims/settings/build.rs
 # 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
@@ -134,17 +122,31 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
   fi
-  ( unset MSYS2_ARG_CONV_EXCL; cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll" )
+  ( unset MSYS2_ARG_CONV_EXCL; cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll" ) || {
+    echo "错误：复制 Slint-cpp DLL 失败" >&2
+    exit 1
+  }
+fi
+
+
+# 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
+#    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
+#    打包失败——壳里已删除原生设置窗，不存在任何回退窗口。
+SETTINGS_SRC="shims/settings/target/release/chaoset-settings.exe"
+if [ ! -f "$SETTINGS_SRC" ]; then
+  SETTINGS_SRC="shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe"
+fi
+if [ ! -f "$SETTINGS_SRC" ]; then
+  echo "错误：找不到统一设置中心产物 chaoset-settings.exe（Windows 唯一设置 UI）。" >&2
+  echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
+  exit 1
 fi
 SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
 SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done)"
 
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
 echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
-cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" 2>&1 || {
-  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
-  exit 1
-}
+cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
