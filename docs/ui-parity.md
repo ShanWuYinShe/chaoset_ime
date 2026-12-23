@@ -12,7 +12,8 @@
 - **窗口系统的硬边界**：Slint 保证 SVG 图标与圆角在自身渲染层内矢量抗锯齿，
   但不能跨 OS 保证所有像素 100% 相同（字体 hinting/亚像素渲染、系统窗口边框、
   Win11 DWM 圆角/Win10 区域裁剪、Linux ibus 原生面板由各平台控制）；
-  macOS/Windows 候选窗由 Slint 原生层 + 平台弹窗宿主两层组成，`CandidateWindow`
+  Windows 32 位 WOW64 DLL 使用 `candidate_window_x86.cpp` 的传统 GDI 回退（Slint-cpp 官方 1.19.0 无 x86 运行时）；macOS x86_64 切片使用无 Slint 符号的空桥接，arm64 才提供完整 Slint 候选窗；
+  macOS/Windows 64 位候选窗由 Slint 原生层 + 平台弹窗宿主两层组成，`CandidateWindow`
   创建前调用 `slint_ensure_backend()` 初始化 Slint 自带 winit + FemtoVG/Skia 后端
   （**不得覆盖 `Platform::create_window_adapter` 为 `nullptr`**）；**两层的坐标与
   alpha 合成仍必须在 macOS/Windows 真机联调确认**，不能仅凭 Linux 静态检查宣称已验收；

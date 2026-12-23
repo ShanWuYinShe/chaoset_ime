@@ -160,6 +160,7 @@ DLL_NO_SLINT_SRCS=""
 for f in $DLL_SRCS; do
   [ "$f" = "shims/windows/src/candidate_window.cpp" ] || DLL_NO_SLINT_SRCS="$DLL_NO_SLINT_SRCS $f"
 done
+DLL_NO_SLINT_SRCS="$DLL_NO_SLINT_SRCS shims/windows/src/candidate_window_x86.cpp"
 
 # 7. MSVC 编译 64 位 ChaosetIME.dll
 #    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
