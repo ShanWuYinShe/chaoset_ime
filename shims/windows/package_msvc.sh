@@ -141,7 +141,8 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   exit 1
 fi
 SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
-SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done)"
+SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib"
+echo "==> SLINT_CPP_LIB=${SLINT_CPP_LIB}"
 
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
 echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
