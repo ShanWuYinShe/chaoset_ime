@@ -134,12 +134,15 @@ DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 # 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
 SLINT_CPP_DIR=build/slint-cpp-msvc
+echo "==> 准备 Slint-cpp 运行时 ($SLINT_CPP_VERSION)..."
 if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
   mkdir -p "$SLINT_CPP_DIR"
   curl -fsSL --retry 2 \
     "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe" \
-    -o "$SLINT_CPP_DIR/installer.exe"
-  "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")"
+    -o "$SLINT_CPP_DIR/installer.exe" || { echo "错误：下载 Slint-cpp 失败" >&2; exit 1; }
+  echo "==> 安装 Slint-cpp 到 $SLINT_CPP_DIR"
+  "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")" || { echo "错误：Slint-cpp 安装器失败" >&2; exit 1; }
+  find "$SLINT_CPP_DIR" -maxdepth 3 -type f | head -30
   if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
