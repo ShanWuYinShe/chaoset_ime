@@ -129,24 +129,41 @@ for f in shims/windows/src/*.cpp; do
 done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 
+# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：下载官方 NSIS 自解压包，
+# 安静安装到 build/slint-cpp-msvc；candidate_window.cpp 编译进 DLL 时
+# include shims/settings/generated/candidate.h 并链接 slint_cpp.lib。
+SLINT_CPP_VERSION=1.19.0
+SLINT_CPP_DIR=build/slint-cpp-msvc
+if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
+  mkdir -p "$SLINT_CPP_DIR"
+  curl -fsSL --retry 2     "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe"     -o "$SLINT_CPP_DIR/installer.exe"
+  "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")"
+  if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
+    echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
+    exit 1
+  fi
+fi
+SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
+SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done)"
+
 # 7. MSVC 编译 64 位 ChaosetIME.dll
 #    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
 #    污染工作树、还得靠 .gitignore 兜底。路径用正斜杠收尾而不是尾反斜杠——
 #    build32.bat 里 `\\"` 会被 cl 的 argv 解析当作转义引号，参数就断了。
 echo "==> MSVC 编译 64 位 ChaosetIME.dll..."
-cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 \
+cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
   /Ishims/windows/src /Ishims/common/ipc \
   /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/ChaosetIME.dll" \
-  $DLL_SRCS "$OUTDIR/chaoset64.res" \
+  $DLL_SRCS "$OUTDIR/chaoset64.res" "$SLINT_CPP_LIB" \
   /link /DEF:shims/windows/resources/ChaosetIME.def \
   ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 
 # 8. MSVC 编译 64 位单例 UI 宿主 chaoset-ui.exe
 echo "==> MSVC 编译 64 位单例 UI 宿主 chaoset-ui.exe..."
-cl.exe /nologo /std:c++17 /O2 /W4 /EHsc /utf-8 \
+cl.exe /nologo /std:c++20 /O2 /W4 /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
   /Ishims/windows/src /Ishims/common/ipc \
@@ -184,7 +201,7 @@ if errorlevel 1 (
   echo Error: vcvars failed
   exit /b 1
 )
-cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
+cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" "$SLINT_CPP_LIB" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 if errorlevel 1 (
   echo Error: 32-bit cl.exe failed
   exit /b 1

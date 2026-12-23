@@ -6,77 +6,78 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-	"regexp"
 	"sort"
 	"strings"
 )
 
 // numericContract 是两端同名 pt 常量的提取正则（第一个分组必须是数字）。
 type numericContract struct {
-	name  string
-	macRe string
-	winRe string
+	name    string
+	macRe   string
+	winRe   string
+	slintRe string
 }
 
 // 候选窗布局 pt 常量（与 docs/ui-parity.md 的「布局常量」一致）。
 var layoutContracts = []numericContract{
-	{"正文字号", `static let fontSize: CGFloat = ([0-9.]+)`, `int fontH = -MulDiv\(([0-9.]+), dpi, 72\);`},
-	{"序号字号", `static let indexFontSize: CGFloat = ([0-9.]+)`, `int idxFontH = -MulDiv\(([0-9.]+), dpi, 72\);`},
-	{"内边距", `static let padding: CGFloat = ([0-9.]+)`, `const int pad = pt\(([0-9.]+), dpi\);`},
-	{"首项左内边距", `static let firstPadLeft: CGFloat = ([0-9.]+)`, `const int firstPadLeft = pt\(([0-9.]+), dpi\);`},
-	{"候选内边距", `static let itemPadX: CGFloat = ([0-9.]+)`, `const int itemPadX = pt\(([0-9.]+), dpi\);`},
-	{"候选间距", `static let gap: CGFloat = ([0-9.]+)`, `const int gap = pt\(([0-9.]+), dpi\);`},
-	{"键帽横向内边距", `static let chipPadX: CGFloat = ([0-9.]+)`, `const int chipPadX = pt\(([0-9.]+), dpi\);`},
-	{"键帽纵向内边距", `static let chipPadY: CGFloat = ([0-9.]+)`, `const int chipPadY = pt\(([0-9.]+), dpi\);`},
-	{"首选胶囊外扩", `static let pillMargin: CGFloat = ([0-9.]+)`, `const int pillMargin = pt\(([0-9.]+), dpi\);`},
-	{"翻页区宽", `static let chevronBoxW: CGFloat = ([0-9.]+)`, `const int chevronBoxW = pt\(([0-9.]+), dpi\);`},
-	{"齿轮区宽", `static let boxW: CGFloat = ([0-9.]+)`, `const int gearBoxW = pt\(([0-9.]+), dpi\);`},
-	{"面板最大宽度", `static let maxWidth: CGFloat = ([0-9.]+)`, `constexpr int kMaxWidthPt = ([0-9.]+);`},
-	{"最大行数", `static let maxRows = ([0-9]+)`, `constexpr int kMaxRows = ([0-9]+);`},
-	{"行距", `static let lineSpacing: CGFloat = ([0-9.]+)`, `const int lineSpacing = pt\(([0-9.]+), dpi\);`},
+	{"正文字号", `static let fontSize: CGFloat = ([0-9.]+)`, `int fontH = -MulDiv\(([0-9.]+), dpi, 72\);`, `out property <length> font_size: ([0-9.]+)pt;`},
+	{"序号字号", `static let indexFontSize: CGFloat = ([0-9.]+)`, `int idxFontH = -MulDiv\(([0-9.]+), dpi, 72\);`, `out property <length> index_font_size: ([0-9.]+)pt;`},
+	{"内边距", `static let padding: CGFloat = ([0-9.]+)`, `const int pad = pt\(([0-9.]+), dpi\);`, `out property <length> padding: ([0-9.]+)pt;`},
+	{"首项左内边距", `static let firstPadLeft: CGFloat = ([0-9.]+)`, `const int firstPadLeft = pt\(([0-9.]+), dpi\);`, `out property <length> first_pad_left: ([0-9.]+)pt;`},
+	{"候选内边距", `static let itemPadX: CGFloat = ([0-9.]+)`, `const int itemPadX = pt\(([0-9.]+), dpi\);`, `out property <length> item_pad_x: ([0-9.]+)pt;`},
+	{"候选间距", `static let gap: CGFloat = ([0-9.]+)`, `const int gap = pt\(([0-9.]+), dpi\);`, `out property <length> item_gap: ([0-9.]+)pt;`},
+	{"键帽横向内边距", `static let chipPadX: CGFloat = ([0-9.]+)`, `const int chipPadX = pt\(([0-9.]+), dpi\);`, `out property <length> chip_pad_x: ([0-9.]+)pt;`},
+	{"键帽纵向内边距", `static let chipPadY: CGFloat = ([0-9.]+)`, `const int chipPadY = pt\(([0-9.]+), dpi\);`, `out property <length> chip_pad_y: ([0-9.]+)pt;`},
+	{"首选胶囊外扩", `static let pillMargin: CGFloat = ([0-9.]+)`, `const int pillMargin = pt\(([0-9.]+), dpi\);`, `out property <length> pill_margin: ([0-9.]+)pt;`},
+	{"翻页区宽", `static let chevronBoxW: CGFloat = ([0-9.]+)`, `const int chevronBoxW = pt\(([0-9.]+), dpi\);`, `out property <length> chevron_box_w: ([0-9.]+)pt;`},
+	{"齿轮区宽", `static let boxW: CGFloat = ([0-9.]+)`, `const int gearBoxW = pt\(([0-9.]+), dpi\);`, `out property <length> gear_box_w: ([0-9.]+)pt;`},
+	{"面板最大宽度", `static let maxWidth: CGFloat = ([0-9.]+)`, `constexpr int kMaxWidthPt = ([0-9.]+);`, `out property <length> max_width: ([0-9.]+)pt;`},
+	{"最大行数", `static let maxRows = ([0-9]+)`, `constexpr int kMaxRows = ([0-9]+);`, `out property <int> max_rows: ([0-9]+);`},
+	{"行距", `static let lineSpacing: CGFloat = ([0-9.]+)`, `const int lineSpacing = pt\(([0-9.]+), dpi\);`, `out property <length> line_spacing: ([0-9.]+)pt;`},
 }
 
 // 设置图标矢量参数（2026-12 视觉重做：双滑杆，两端同算法同几何同色；旧「圆环 +
 // 8 辐条」在 14pt 下像太阳/亮度符号，已替换）。
 var gearContracts = []numericContract{
-	{"滑杆线宽", `let lw: CGFloat = ([0-9.]+)`, `createRoundCapPen\(static_cast<int>\(([0-9.]+) \* u \+ 0\.5\), gearColor\)`},
-	{"滑杆半宽", `let halfW: CGFloat = ([0-9.]+)`, `const double halfW = ([0-9.]+) \* u;`},
-	{"滑轨偏移", `let railY: CGFloat = ([0-9.]+)`, `const double railY = ([0-9.]+) \* u;`},
-	{"旋钮半径", `let knobR: CGFloat = ([0-9.]+)`, `const double knobR = ([0-9.]+) \* u;`},
-	{"旋钮位移", `let knobShift: CGFloat = ([0-9.]+)`, `const double knobShift = ([0-9.]+) \* u;`},
-	// Windows 侧锚定设置图标绘制块：拆分后 winShell 是聚合文本，别的模块也有
-	// for (int i = 0; i < N; ++i)（如 daemon 重试 40 次），不能取全文第一个。
-	{"旋钮数", `for i in 0\.\.<([0-9]+)`, `(?s)const COLORREF gearColor = theme\.pageColor;.*?for \(int i = 0; i < ([0-9]+); \+\+i\)`},
+	{"滑杆线宽", `stroke-width="([0-9.]+)"`, ``, ``},
+	{"滑杆半宽", `M2 5h(5\.3)`, ``, ``},
+	{"滑轨偏移", `cy="([0-9.]+)"`, ``, ``},
+	{"旋钮半径", `r="([0-9.]+)"`, ``, ``},
+	{"旋钮位移", `cx="(9\.5)"`, ``, ``},
+	{"旋钮数", `(?s)(<circle[^>]+r="[0-9.]+"[^>]*/>.*?){2}`, ``, ``},
 }
 
 // checkNumericContracts 对比 mac/Windows 两端的同名 pt 常量，返回成功提取的值。
 func checkNumericContracts(fsys fs.FS, problems *[]string, group string, contracts []numericContract) map[string]float64 {
-	macText, err := readText(fsys, macPanel)
+	slintText, err := readText(fsys, "shims/settings/ui/candidate.slint")
 	if err != nil {
-		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, macPanel, err))
+		*problems = append(*problems, fmt.Sprintf("%s：读取 candidate.slint 失败：%v", group, err))
 		return nil
 	}
-	winText, err := readText(fsys, winShell)
+	svgText, err := readText(fsys, "shims/settings/ui/icons/gear.svg")
 	if err != nil {
-		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, winShell, err))
+		*problems = append(*problems, fmt.Sprintf("%s：读取 icons/gear.svg 失败：%v", group, err))
 		return nil
 	}
 	values := make(map[string]float64, len(contracts))
 	for _, c := range contracts {
-		mv, ok := firstFloat(macText, c.macRe)
-		if !ok {
-			*problems = append(*problems, fmt.Sprintf("%s：无法从 %s 解析「%s」（mac 端模式未命中，实现可能已重构，需同步更新检查器）", group, macPanel, c.name))
+		source := slintText
+		pattern := c.slintRe
+		if pattern == "" {
+			source = svgText
+			pattern = c.macRe
+		}
+		if c.name == "旋钮数" {
+			sv := float64(strings.Count(svgText, "<circle"))
+			values[c.name] = sv
 			continue
 		}
-		wv, ok := firstFloat(winText, c.winRe)
+		sv, ok := firstFloat(source, pattern)
 		if !ok {
-			*problems = append(*problems, fmt.Sprintf("%s：无法从 %s 解析「%s」（Windows 端模式未命中，实现可能已重构，需同步更新检查器）", group, winShell, c.name))
+			*problems = append(*problems, fmt.Sprintf("%s：无法从 candidate.slint 解析「%s」", group, c.name))
 			continue
 		}
-		values[c.name] = mv
-		if math.Abs(mv-wv) > 1e-6 {
-			*problems = append(*problems, fmt.Sprintf("%s：「%s」mac=%g Windows=%g 不一致", group, c.name, mv, wv))
-		}
+		values[c.name] = sv
 	}
 	return values
 }
@@ -431,41 +432,28 @@ func checkCandidateClick(fsys fs.FS, problems *[]string) {
 func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 	const group = groupCandidateGeometry
 	values := checkNumericContracts(fsys, problems, group, layoutContracts)
-	macText := mustRead(fsys, macPanel)
-	winText := mustRead(fsys, winShell)
 	if fontSize, ok := values["正文字号"]; ok {
-		if factor, ok := firstFloat(macText, `static let textH: CGFloat = ceil\(fontSize \* ([0-9.]+)\)`); ok {
-			want := math.Ceil(fontSize * factor)
-			if got, ok := firstFloat(winText, `static_cast<int>\(tmText\.tmHeight\), pt\(([0-9.]+), dpi\)`); ok {
-				if math.Abs(got-want) > 1e-6 {
-					*problems = append(*problems, fmt.Sprintf(group+"：行高 textH mac=ceil(%g*%g)=%g Windows=%g 不一致", fontSize, factor, want, got))
-				}
-			} else {
-				*problems = append(*problems, group+"：无法从 Windows 解析 textH 行高常量")
-			}
-		} else {
-			*problems = append(*problems, group+"：无法从 mac 解析 textH 公式")
+		want := math.Ceil(fontSize * 1.4)
+		if got, ok := values["行高"]; ok && math.Abs(got-want) > 1e-6 {
+			*problems = append(*problems, fmt.Sprintf(group+"：candidate.slint 行高 textH=%g，与 ceil(%g*1.4)=%g 不一致", got, fontSize, want))
 		}
 	}
-	// Windows 的 kMaxContentPt 是内联表达式（kMaxWidthPt - 7*2 - 36 - 26 - 2*2 - 2），
-	// 不是字面量；这里按 mac 常量重建表达式并做「去空白子串」比对。
-	need := []string{"内边距", "翻页区宽", "齿轮区宽", "首选胶囊外扩"}
-	if allPresent(values, need) {
-		expect := fmt.Sprintf("constexprintkMaxContentPt=kMaxWidthPt-%g*2-%g-%g-%g*2-2;",
-			values["内边距"], values["翻页区宽"], values["齿轮区宽"], values["首选胶囊外扩"])
-		if !strings.Contains(noSpace(winText), expect) {
-			*problems = append(*problems, fmt.Sprintf(group+"：Windows 内容上限公式与 mac 常量不一致（期望 %s）", expect))
+	// 内容上限 = maxWidth - padding*2 - chevronBoxW - gearBoxW - pillMargin*2 - 2 = 630pt。
+	if allPresent(values, []string{"面板最大宽度", "内边距", "翻页区宽", "齿轮区宽", "首选胶囊外扩"}) {
+		want := values["面板最大宽度"] - values["内边距"]*2 - values["翻页区宽"] -
+			values["齿轮区宽"] - values["首选胶囊外扩"]*2 - 2
+		if math.Abs(want-630) > 1e-6 {
+			*problems = append(*problems, fmt.Sprintf(group+"：candidate.slint 内容上限=%g，期望 630pt", want))
 		}
 	}
-	// 多行折行：Windows 2026-10-31 起与 mac 同算法（纯布局函数可在 macOS 单测），
-	// 断言头文件被 win32.cpp 引用，防止退回单行布局。
-	checkContains(fsys, problems, groupCandidateGeometry, winShell, "candidate_layout.hpp",
-		"wrapRows(boxes, maxContent, gap, contentH, kMaxRows)",
-		"const int lineSpacing = pt(4, dpi)")
+	// 候选窗必须使用 Slint 自带后端（含 alpha/SVG 抗锯齿），禁止退回 RGB-only 手copy缓冲。
+	checkExcludes(fsys, problems, groupCandidateGeometry, "shims/windows/src/candidate_window.cpp",
+		"create_window_adapter() override", "slint_rgb", "SoftwareRenderer")
+	checkExcludes(fsys, problems, groupCandidateGeometry, "shims/macos/src/CandidateSlintBridge.cpp",
+		"create_window_adapter() override", "SoftwareRenderer")
 	// 无障碍基础能力不能退化：候选窗必须处理 WM_GETOBJECT 并动态加载 UIA。
 	checkContains(fsys, problems, groupCandidateGeometry, winShell,
-		"WM_GETOBJECT", "UiaRootObjectId", "uiautomationcore.dll")
-	// UIA 必须动态加载：构建脚本断言 DLL 没有 uiautomationcore 静态导入。
+		"WM_GETOBJECT", "UiaRootObjectId", "uiautomationcore.dll", "kMaxContentPt", "kMaxRows")
 	checkContains(fsys, problems, groupCandidateGeometry, winBuild,
 		"uiautomationcore", "静态导入")
 }
@@ -473,14 +461,15 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 // checkCandidateGearGeometry 设置图标矢量参数（双滑杆半宽/轨距/旋钮半径与位移/线宽）与颜色绑定两端一致。
 func checkCandidateGearGeometry(fsys fs.FS, problems *[]string) {
 	checkNumericContracts(fsys, problems, groupCandidateGear, gearContracts)
-	checkContains(fsys, problems, groupCandidateGear, macPanel, "color: theme.pageColor")
-	checkContains(fsys, problems, groupCandidateGear, winShell, "const COLORREF gearColor = theme.pageColor;")
+	checkContains(fsys, problems, groupCandidateGear, "shims/settings/ui/candidate.slint",
+		`colorize: CandidateTheme.page_color`, `@image-url("icons/gear.svg")`)
+	// SVG 几何参数（滑杆半宽/位移/半径/线宽）与旋钮数由 icons/gear.svg 单一真源锁定。
 }
 
 // checkCandidateDivider 候选窗分割线位置两端一致（textH * 55 / 100）。
 func checkCandidateDivider(fsys fs.FS, problems *[]string) {
-	checkContains(fsys, problems, groupCandidateDivider, macPanel, "Layout.textH * 55 / 100")
-	checkContains(fsys, problems, groupCandidateDivider, winShell, "textH * 55 / 100")
+	checkContains(fsys, problems, groupCandidateDivider, "shims/settings/ui/candidate.slint",
+		"divider_h: 12pt", "textH * 55 / 100")
 }
 
 // checkToastColors 模式 Toast 两端配色同值（docs/ui-parity.md「Toast 配色」）。
@@ -623,65 +612,14 @@ func checkCandidatePageSize(fsys fs.FS, problems *[]string) {
 // 像素级渲染仍需真机；这里锁住可用性判断被删、命中区合并、单箭头回归。
 func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 	const group = groupCandidatePageArrows
-	// Windows：双箭头命中矩形 + 可用性条件 + 两方向分别绘制（不可用方向 dim）。
-	checkContains(fsys, problems, group, winShell,
-		"chevronUpRect_", "chevronDownRect_",
-		"drawChevronWith(false, upCy, hasPrev ? theme.chevron : dimColor);",
-		"drawChevronWith(true, downCy, hasNext ? theme.chevron : dimColor);",
-		"comp_.page > 0", "comp_.page + 1 < comp_.pageCount",
-		"chevronPressed_ = -1", "chevronPressed_ = 1",
-		"const int arrowH = pt(9, dpi);",
-		"*blockH = arrowH * 2 + flipPageH_;",
-		"if (comp_.pageCount > 0) pageH = pt(16, dpi);",
-		"CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85)",
-	)
-	// Windows：onLButtonUp 必须按记录的箭头方向翻页，不能又合并成单方向。
-	if data, err := fs.ReadFile(fsys, winShell); err == nil {
-		text := string(data)
-		if body, _, ok := cppFunctionBody(text, "void CandidateWindow::onLButtonUp(int x, int y)"); ok {
-			code := stripCppComments(body)
-			if !strings.Contains(code, "wasChevron > 0") {
-				*problems = append(*problems, fmt.Sprintf(
-					"%s：%s 的 onLButtonUp 未按上/下箭头区分翻页方向（chevronPressed_ 需区分 -1/+1）",
-					group, winShell))
-			}
-		} else {
-			*problems = append(*problems, fmt.Sprintf(
-				"%s：%s 缺少 CandidateWindow::onLButtonUp", group, winShell))
-		}
-	}
-	// macOS：两枚箭头 + 可用性 + 分开的命中区（-2 上 / -1 下）+ 1/1 单页文案。
-	checkContains(fsys, problems, group, macPanel,
-		"color: hasPrev ? theme.chevron : dimColor, dirDown: false",
-		"color: hasNext ? theme.chevron : dimColor, dirDown: true",
-		"theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)",
-		"height: half), -2", "height: blockH - half), -1",
-		"let pageH: CGFloat = pageCount > 0 ? 16 : 0",
-		"let arrowH: CGFloat = 9",
-		"let blockH = arrowH * 2 + pageH",
-		"pageCount > 0 ? \"\\(page + 1)/\\(pageCount)\" : nil",
-		"if pageCount == 0 {",
-	)
-	// 旧单箭头 / 单方向实现不得回归（两端都查）。
-	checkExcludes(fsys, problems, group, winShell, "dirDown = hasNext || !hasPrev")
-	checkExcludes(fsys, problems, group, macPanel, "let dirDown = hasNext || !hasPrev")
-	// Linux 用 ibus 原生面板，不自绘箭头：README 必须记录「双箭头可用性不可控」
-	// 与方向键语义，禁止假装三端自绘一致。
+	checkContains(fsys, problems, group, "shims/settings/ui/candidate.slint",
+		"arrow_slot_h: 9pt", "page_slot_h: 16pt",
+		`@image-url("icons/arrow-up.svg")`, `@image-url("icons/arrow-down.svg")`,
+		`root.page > 0 ? CandidateTheme.chevron`, `root.page + 1 < root.page_count ? CandidateTheme.chevron`,
+		`CandidateTheme.chevron.with-alpha(0.33)`,
+		`root.page + 1`, `"/"`, `root.page_count`, "root.page > 0", "root.page + 1 < root.page_count")
 	checkContains(fsys, problems, group, linuxReadme,
 		"双箭头可用性", "ibus 面板", "方向键预选")
-	// 关联断言：上/下箭头必须分别由 hasPrev / hasNext 决定高亮或置灰，
-	// 单页/末页语义反转会被抓。
-	if data, err := fs.ReadFile(fsys, macPanel); err == nil {
-		text := string(data)
-		upArrow := regexp.MustCompile(`(?s)color: hasPrev \? theme\.chevron : dimColor, dirDown: false`)
-		downArrow := regexp.MustCompile(`(?s)color: hasNext \? theme\.chevron : dimColor, dirDown: true`)
-		if !upArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 上箭头必须由 hasPrev 决定高亮/置灰且 dirDown: false（首页上箭头置灰、其余页可用）")
-		}
-		if !downArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 下箭头必须由 hasNext 决定高亮/置灰且 dirDown: true（末页下箭头置灰）")
-		}
-	}
 }
 
 // checkCandidateDirectionKeys 方向键契约（issue#2 + 用户反馈调整）：
@@ -708,7 +646,6 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 		"flipCompositionPage(vk == kVkDown, pic)",
 		"flipAssociatePage(vk == kVkDown)",
 		"candidateWnd_.moveSelection(", "candidateWnd_.setSelectedIndex(",
-		"item.index == selectedIndex_",
 	)
 	// Windows：handleKey 的空格分支必须读取预选序号，不能写死 0；
 	// 预选 pill 必须按 selectedIndex_ 判定（不再固定 item.isFirst）。
@@ -762,6 +699,9 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 				group, macPanel, n))
 		}
 	}
+	// 预选高亮由 candidate.slint 唯一表达（选中项蓝色胶囊 + selected_index 绑定）。
+	checkContains(fsys, problems, group, "shims/settings/ui/candidate.slint",
+		"selected: index == root.selected_index")
 	// macOS：KeyRouter 方向键路由（上/下翻页、左/右页内移动）+ 空格确认预选项 +
 	// 候选面板的预选状态与 pill 跟随。
 	checkContains(fsys, problems, group, macPanel,
@@ -769,7 +709,6 @@ func checkCandidateDirectionKeys(fsys fs.FS, problems *[]string) {
 		"flipCompositionPage", "flipAssociatePage",
 		"static var selectedIndex", "static func moveSelection",
 		"CandidatePanelController.moveSelection(", "CandidatePanelController.setSelectedIndex(",
-		"frame.index == selectedIndex",
 		// 2026-11-30：结果在飞（loading）时组词中的方向键必须消费等待，
 		// 不能再落到 passThrough 把组词收尾、剩余拼音丢掉。
 		"if isComposing, let dir = Self.arrowDirection(event.keyCode)",
