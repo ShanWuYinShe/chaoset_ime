@@ -151,7 +151,7 @@ cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
 for f in shims/windows/src/*.cpp; do
-  if [ "$f" != "shims/windows/src/ui_main.cpp" ]; then
+  if [ "$f" != "shims/windows/src/ui_main.cpp" ] && [ "$f" != "shims/windows/src/candidate_window_x86.cpp" ]; then
     DLL_SRCS="$DLL_SRCS $f"
   fi
 done
