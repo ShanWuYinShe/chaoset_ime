@@ -120,7 +120,15 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   exit 1
 fi
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
-cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
+echo "    SETTINGS_SRC=$SETTINGS_SRC  OUTDIR=$OUTDIR"
+if [ ! -f "$SETTINGS_SRC" ]; then
+  echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
+  exit 1
+fi
+cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
+  echo "错误：cp 设置中心失败（$SETTINGS_SRC -> $OUTDIR/chaoset-settings.exe）" >&2
+  exit 1
+}
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
