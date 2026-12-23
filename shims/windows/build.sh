@@ -132,6 +132,7 @@ done
 "$CXXWIN" -std=c++20 -O2 -Wall -Wextra -shared -static -Wl,--export-all-symbols \
   -Isrc -I../common/ipc -I../settings/generated -I"$SLINT_CPP_DIR/include/slint" \
   -I"$SLINT_CPP_DIR/include" \
+  -DCHAOSET_WIN_SLINT_CANDIDATE \
   -DCHAOSET_VERSION="\"$VERSION\"" \
   -o build/ChaosetIME.dll \
   $DLL_SRCS ../common/ipc/core.cpp build/chaoset_rc.o "$SLINT_CPP_DIR/lib/slint_cpp.lib" \

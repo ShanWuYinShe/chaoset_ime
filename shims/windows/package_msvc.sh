@@ -109,24 +109,17 @@ cp crates/target/release/chaosetd.exe "$OUTDIR/chaosetd.exe"
 # 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
 SLINT_CPP_DIR=build/slint-cpp-msvc
-echo "==> 准备 Slint-cpp 运行时 ($SLINT_CPP_VERSION)..."
 if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
   mkdir -p "$SLINT_CPP_DIR"
   curl -fsSL --retry 2 \
     "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe" \
     -o "$SLINT_CPP_DIR/installer.exe" || { echo "错误：下载 Slint-cpp 失败" >&2; exit 1; }
-  echo "==> 安装 Slint-cpp 到 $SLINT_CPP_DIR"
   "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")" || { echo "错误：Slint-cpp 安装器失败" >&2; exit 1; }
-  echo "==> 检查 Slint-cpp 安装结果..."
-  find "$SLINT_CPP_DIR" -maxdepth 3 -type f | head -30
-  echo "==> 检查 slint_cpp.lib..."
   if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
   fi
 fi
-echo "==> Slint-cpp 预检完成"
-
 
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
 #    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
@@ -142,10 +135,8 @@ if [ ! -f "$SETTINGS_SRC" ]; then
 fi
 SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
 SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib"
-echo "==> SLINT_CPP_LIB=${SLINT_CPP_LIB}"
 
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
-echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
 cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
@@ -208,7 +199,6 @@ if [ -z "$VCVARS32" ] && [ -n "${VSINSTALLDIR:-}" ]; then
     VCVARS32="${VSINSTALLDIR}VC\\Auxiliary\\Build\\vcvars32.bat"
   fi
 fi
-echo "==> 32 位编译环境脚本: $VCVARS32"
 
 cat << EOF > build32.bat
 @echo off
