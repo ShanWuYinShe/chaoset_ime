@@ -8,8 +8,9 @@ set -euo pipefail
 trap 'rm -f build32.bat' EXIT
 
 # 1. 确定版本号（单一真源 scripts/version.sh）
-# 注意：本脚本所有 cp 都依赖 Git Bash 的 POSIX→Windows 路径转换，因此
-# 绝不设置 MSYS2_ARG_CONV_EXCL="*"；MSVC cl.exe 参数用 /Fo 等 MSYS 可识别形式给出。
+# 注意：这一步必须在设置 MSYS2_ARG_CONV_EXCL 之前——该变量会阻止 MSYS 把
+# `/d/a/...` 形式路径转换成 Windows 路径，导致原生 git.exe 读不到 -C 目录，
+# version.sh 误判为 nogit（Windows CI 实际踩坑）。
 if [ -z "${VERSION:-}" ]; then
   VERSION=$(sh scripts/version.sh)
 fi
@@ -28,6 +29,10 @@ VBUILD=$(echo "$QUAD" | cut -d. -f4)
 # chaoset-settings 都由 build.rs 负责，本脚本不再手写 rc/编译 res）。
 export CHAOSET_BUILD_VERSION="$VERSION"
 export CHAOSET_VERSION_QUAD="$QUAD"
+
+# 防止 Git Bash / MSYS2 将 Windows 编译器参数（如 /O2 /LD /DEF:...）转为 Unix 路径。
+# 版本探测完成后再开启（见上方注释）。
+export MSYS2_ARG_CONV_EXCL="*"
 
 # Git Bash 自带的 /usr/bin/link.exe（GNU coreutils 的 link）会遮蔽 MSVC 的
 # link.exe：cargo 链接 Rust 产物时按 PATH 找 linker，会调用 GNU link 并报
@@ -86,24 +91,9 @@ gen_rc "$OUTDIR/chaoset64.rc" "Chaoset 拼音输入法 TSF 前端（64 位）" "
 gen_rc "$OUTDIR/chaoset32.rc" "Chaoset 拼音输入法 TSF 前端（32 位）" "ChaosetIME32" "ChaosetIME32.dll" 2 ""
 gen_rc "$OUTDIR/chaoset-ui.rc" "Chaoset 拼音输入法 UI 宿主（托盘中英状态 + 设置中心入口）" "chaoset-ui" "chaoset-ui.exe" 1 '1 24 "chaoset-ui.manifest"'
 
-# 用 cygpath -w 转成 Windows 路径；将 rc.exe 调用写进临时 .bat 由 cmd.exe 执行，
-# 完全绕开 Git Bash/MSYS 对 /c /l /i /fo 参数的转换差异（RC1107）。
-RC_I_WIN=$(cygpath -w shims/windows/resources)
-RC64_RC=$(cygpath -w "$OUTDIR/chaoset64.rc")
-RC32_RC=$(cygpath -w "$OUTDIR/chaoset32.rc")
-RCUI_RC=$(cygpath -w "$OUTDIR/chaoset-ui.rc")
-RC64_RES=$(cygpath -w "$OUTDIR/chaoset64.res")
-RC32_RES=$(cygpath -w "$OUTDIR/chaoset32.res")
-RCUI_RES=$(cygpath -w "$OUTDIR/chaoset-ui.res")
-cat > build32.bat <<'BAT'
-@echo off
-rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RC64_RES%" "%RC64_RC%"
-rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RC32_RES%" "%RC32_RC%"
-rc.exe /c 65001 /l 0x0804 /i "%RC_I_WIN%" /fo "%RCUI_RES%" "%RCUI_RC%"
-BAT
-export RC_I_WIN RC64_RES RC64_RC RC32_RES RC32_RC RCUI_RES RCUI_RC
-cmd.exe /c build32.bat || { echo "错误：rc.exe 编译 Windows 资源失败" >&2; exit 1; }
-rm -f build32.bat
+rc.exe /c 65001 /l 0x0804 /i shims/windows/resources /fo "$OUTDIR/chaoset64.res" "$OUTDIR/chaoset64.rc"
+rc.exe /c 65001 /l 0x0804 /i shims/windows/resources /fo "$OUTDIR/chaoset32.res" "$OUTDIR/chaoset32.rc"
+rc.exe /c 65001 /l 0x0804 /i shims/windows/resources /fo "$OUTDIR/chaoset-ui.res" "$OUTDIR/chaoset-ui.rc"
 
 # 4. 编译二进制：chaosetctl.exe（Rust 全能 CLI）+ chaosetd.exe（Rust daemon）
 #    两者都由 crates/*/build.rs 注入图标与 VS_VERSION_INFO（读取上面 export 的
@@ -118,28 +108,17 @@ cp crates/target/release/chaosetd.exe "$OUTDIR/chaosetd.exe"
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
 #    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
 #    打包失败——壳里已删除原生设置窗，不存在任何回退窗口。
-# Windows runner 上 make build-settings-windows 默认产出 host 目标
-# shims/settings/target/release/chaoset-settings.exe；交叉构建时为 target/<triple>/release。
-SETTINGS_SRC=""
-for cand in shims/settings/target/release/chaoset-settings.exe             shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe; do
-  if [ -f "$cand" ]; then SETTINGS_SRC="$cand"; break; fi
-done
+SETTINGS_SRC="shims/settings/target/release/chaoset-settings.exe"
+if [ ! -f "$SETTINGS_SRC" ]; then
+  SETTINGS_SRC="shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe"
+fi
 if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找不到统一设置中心产物 chaoset-settings.exe（Windows 唯一设置 UI）。" >&2
   echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
   exit 1
 fi
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
-echo "    SETTINGS_SRC=$SETTINGS_SRC  OUTDIR=$OUTDIR"
-if [ ! -f "$SETTINGS_SRC" ]; then
-  echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
-  exit 1
-fi
-# 使用与上方 cargo 复制 chaosetctl.exe/chaosetd.exe 完全相同的机制。
-cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
-  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
-  exit 1
-}
+cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
@@ -150,14 +129,15 @@ for f in shims/windows/src/*.cpp; do
 done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 
-# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：下载官方 NSIS 自解压包，
-# 安静安装到 build/slint-cpp-msvc；candidate_window.cpp 编译进 DLL 时
-# include shims/settings/generated/candidate.h 并链接 slint_cpp.lib。
+# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：只新增这一段，保持原有
+# MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
 SLINT_CPP_DIR=build/slint-cpp-msvc
 if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
   mkdir -p "$SLINT_CPP_DIR"
-  curl -fsSL --retry 2     "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe"     -o "$SLINT_CPP_DIR/installer.exe"
+  curl -fsSL --retry 2 \
+    "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe" \
+    -o "$SLINT_CPP_DIR/installer.exe"
   "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")"
   if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
@@ -175,7 +155,7 @@ echo "==> MSVC 编译 64 位 ChaosetIME.dll..."
 cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
-  /Ishims/windows/src /Ishims/common/ipc \
+  /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE \
   /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/ChaosetIME.dll" \
   $DLL_SRCS "$OUTDIR/chaoset64.res" "$SLINT_CPP_LIB" \
@@ -184,7 +164,7 @@ cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 \
 
 # 8. MSVC 编译 64 位单例 UI 宿主 chaoset-ui.exe
 echo "==> MSVC 编译 64 位单例 UI 宿主 chaoset-ui.exe..."
-cl.exe /nologo /std:c++20 /O2 /W4 /EHsc /utf-8 \
+cl.exe /nologo /std:c++17 /O2 /W4 /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
   /Ishims/windows/src /Ishims/common/ipc \
