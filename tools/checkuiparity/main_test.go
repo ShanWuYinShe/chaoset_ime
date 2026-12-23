@@ -72,9 +72,9 @@ func TestCheckCandidateWindow(t *testing.T) {
 	}
 	problems = nil
 	checkCandidateWindow(fstest.MapFS{
-		macPanel: &fstest.MapFile{Data: []byte(macText)},
-		winShell: &fstest.MapFile{Data: []byte(mutated)},
-		winBuild: &fstest.MapFile{Data: buildText},
+		macPanel:                            &fstest.MapFile{Data: []byte(macText)},
+		winShell:                            &fstest.MapFile{Data: []byte(mutated)},
+		winBuild:                            &fstest.MapFile{Data: buildText},
 		"shims/settings/ui/candidate.slint": &fstest.MapFile{Data: []byte(strings.Replace(string(readRepo(t, "shims/settings/ui/candidate.slint")), "divider_h: 12pt", "divider_h: 14pt", 1))},
 	}, &problems)
 	if len(problems) == 0 {
