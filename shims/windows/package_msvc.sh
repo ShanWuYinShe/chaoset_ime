@@ -125,6 +125,7 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     exit 1
   fi
 fi
+echo "==> Slint-cpp 预检完成"
 
 
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
