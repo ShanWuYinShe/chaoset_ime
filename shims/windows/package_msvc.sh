@@ -125,19 +125,11 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
   exit 1
 fi
-# Git Bash 的 cp 在 MSYS2_ARG_CONV_EXCL="*" 下无法转换 POSIX 路径；
-# 使用 /usr/bin/cp（MSYS2 原生 cp）显式复制，避免依赖参数转换。
-if [ -x /usr/bin/cp ]; then
-  /usr/bin/cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
-    echo "错误：/usr/bin/cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
-    exit 1
-  }
-else
-  cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
-    echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
-    exit 1
-  }
-fi
+# 使用 PowerShell 原生 Copy-Item（完全绕开 MSYS2_ARG_CONV_EXCL 与 Git Bash 路径转换）。
+powershell.exe -NoProfile -Command "Copy-Item -Force -LiteralPath '${SETTINGS_SRC}' -Destination '${OUTDIR}/chaoset-settings.exe'" || {
+  echo "错误：PowerShell 复制设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+  exit 1
+}
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
