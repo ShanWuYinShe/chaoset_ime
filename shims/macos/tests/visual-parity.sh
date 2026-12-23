@@ -45,9 +45,16 @@ note "== A. 导出 Swift 端度量 =="
 # macOS 的 CI runner 是 arm64，本地开发机也可能有 Intel；target 按 uname 选择，
 # 避免把 x86_64 机器上写死的 arm64 target 当成「唯一正确」。
 case "$(uname -m)" in
-  arm64) SWIFT_TARGET=arm64-apple-macos15.0 ;;
-  *)     SWIFT_TARGET=x86_64-apple-macos15.0 ;;
+  arm64) SWIFT_TARGET=arm64-apple-macos15.0; SLINT_ARCH=arm64 ;;
+  *)     SWIFT_TARGET=x86_64-apple-macos15.0; SLINT_ARCH=x86_64 ;;
 esac
+# 候选窗 Slint 桥接：CandidatePanelView 引用 chaoset_slint_*，与 build.sh 同口径
+# 按架构链接——arm64 用真实 Slint-cpp 运行时与桥接对象，x86_64 用空桩对象。
+SLINT_LINK="build/CandidateSlintBridge.${SLINT_ARCH}.o"
+SLINT_LINK="$SLINT_LINK build/slint-cpp/lib/libslint_cpp.dylib -lc++ -Xlinker -rpath -Xlinker $PWD/build/slint-cpp/lib"
+if [ "$SLINT_ARCH" != "arm64" ]; then
+  SLINT_LINK="build/CandidateSlintBridge.${SLINT_ARCH}.o"
+fi
 # 2026-11-06 架构拆分：候选窗拆成 CandidateTheme（色值/布局常量/齿轮参数）+
 # CandidatePanelView（视图实现）。2026-11-18 起加导出 Toast 配色
 # （ModeToastView.palette，CandidatePanel.swift + 其依赖 CandidatePanelWindow.swift）。
@@ -55,6 +62,7 @@ if ! swiftc -O -module-cache-path build/modulecache \
       -target "$SWIFT_TARGET" -framework AppKit \
       src/CandidateTheme.swift src/CandidatePanelView.swift \
       src/CandidatePanelWindow.swift src/CandidatePanel.swift \
+      $SLINT_LINK \
       tools/panel_metrics.swift -o "$OUT/panel_metrics" 2>"$OUT/swift.err"; then
   note "FAIL 无法构建 Swift 度量工具："
   cat "$OUT/swift.err" | sed 's/^/     /' | head -20
@@ -153,20 +161,20 @@ layout_expect = {
 for k, want in layout_expect.items():
     expect(f"layout.{k}", sw["skin"].get(k), want)
 
-# divider：CandidatePanel.draw 用 textH*55/100 且垂直居中；期望值由
-# 排版参数表推导（textH=21 → 11.55；单行面板高 = padding*2+lineH-lineSpacing
-# = 16+25-4 = 37 → y=(37-11.55)/2=12.725）。
+# divider：Slint 候选窗（candidate.slint）用 divider_h=12pt（=ceil(textH*55/100)）
+# 且垂直居中；期望值由排版参数表推导（textH=21 → 12；单行面板高 = padding*2 +
+# textH + pillMargin*2 = 16+21+4 = 41 → y=(41-12)/2=14.5）。
 div = sw.get("divider", {})
-if abs(div.get("height", -1) - 11.55) < 1e-9:
+if abs(div.get("height", -1) - 12) < 1e-9:
     print(f"ok   divider.height: {div.get('height')}")
 else:
-    fails.append(("divider.height", 11.55, div.get("height")))
-    print(f"FAIL divider.height: 期望 11.55  Swift={div.get('height')}")
-if abs(div.get("y", -1) - 12.725) < 1e-9:
+    fails.append(("divider.height", 12, div.get("height")))
+    print(f"FAIL divider.height: 期望 12  Swift={div.get('height')}")
+if abs(div.get("y", -1) - 14.5) < 1e-9:
     print(f"ok   divider.y: {div.get('y')}")
 else:
-    fails.append(("divider.y", 12.725, div.get("y")))
-    print(f"FAIL divider.y: 期望 12.725（单行面板高 37pt 垂直居中）  Swift={div.get('y')}")
+    fails.append(("divider.y", 14.5, div.get("y")))
+    print(f"FAIL divider.y: 期望 14.5（单行面板高 41pt 垂直居中）  Swift={div.get('y')}")
 
 print()
 print("== D. 色值对比（浅色 + 深色，Go skin ↔ Swift CandidateTheme）==")
@@ -215,6 +223,7 @@ note "== E. 折叠区双箭头与预选高亮契约（源码级，issue#2）=="
 # 单页显示 1/1 + 两枚置灰、不注册命中区。
 VIEW=src/CandidatePanelView.swift
 CTRL=src/CandidatePanel.swift
+SLINT=../settings/ui/candidate.slint
 fail_e=0
 expect_src() {
   if grep -qF -- "$2" "$1"; then
@@ -224,12 +233,12 @@ expect_src() {
     fail_e=1
   fi
 }
-expect_src "$VIEW" "color: hasPrev ? theme.chevron : dimColor, dirDown: false" "上箭头（不可用置灰 / 可用次级色）"
-expect_src "$VIEW" "color: hasNext ? theme.chevron : dimColor, dirDown: true" "下箭头（不可用置灰 / 可用次级色）"
+expect_src "$SLINT" "colorize: root.page > 0 ? CandidateTheme.chevron" "上箭头（不可用置灰 / 可用次级色）"
+expect_src "$SLINT" "colorize: root.page + 1 < root.page_count ? CandidateTheme.chevron" "下箭头（不可用置灰 / 可用次级色）"
 expect_src "$VIEW" "let pageH: CGFloat = pageCount > 0 ? 16 : 0" "页码槽 16pt（单页显示 1/1）"
 expect_src "$VIEW" "height: half), -2" "上箭头独立命中区（-2 翻上一页）"
 expect_src "$VIEW" "height: blockH - half), -1" "下箭头独立命中区（-1 翻下一页）"
-expect_src "$VIEW" "frame.index == selectedIndex" "高亮 pill 跟随页内预选"
+expect_src "$SLINT" "selected: index == root.selected_index" "高亮 pill 跟随页内预选"
 expect_src "$CTRL" "static var selectedIndex" "候选面板页内预选状态"
 expect_src "$CTRL" "static func moveSelection" "页内预选移动 API"
 if [ "$fail_e" -ne 0 ]; then
