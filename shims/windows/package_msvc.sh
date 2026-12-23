@@ -125,21 +125,12 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
   exit 1
 fi
-# MSYS2_ARG_CONV_EXCL="*" 会让 cp 把 POSIX 路径原样传给原生工具；这里用
-# cygpath -w 转成 Windows 路径并加 cmd //c 执行，避免 "No such file or directory"。
-if command -v cygpath >/dev/null 2>&1 && command -v cmd.exe >/dev/null 2>&1; then
-  WIN_SRC=$(cygpath -w "$SETTINGS_SRC")
-  WIN_DST=$(cygpath -w "$OUTDIR/chaoset-settings.exe")
-  if ! cmd.exe //c "copy /Y \"${WIN_SRC}\" \"${WIN_DST}\""; then
-    echo "错误：cmd copy 设置中心失败（${WIN_SRC} -> ${WIN_DST}）" >&2
-    exit 1
-  fi
-else
-  cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
-    echo "错误：cp 设置中心失败（$SETTINGS_SRC -> $OUTDIR/chaoset-settings.exe）" >&2
-    exit 1
-  }
-fi
+# MSYS2_ARG_CONV_EXCL="*" 会让 cp 把 POSIX 路径原样传给原生工具而失败；
+# 这里临时清空该变量，使 Git Bash 的 cp 正常做 POSIX→Windows 路径转换。
+( unset MSYS2_ARG_CONV_EXCL; cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" ) || {
+  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+  exit 1
+}
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
