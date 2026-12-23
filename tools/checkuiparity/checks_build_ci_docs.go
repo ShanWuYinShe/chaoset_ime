@@ -122,6 +122,7 @@ var shimModuleBudgets = []shimModuleBudget{
 	{"shims/macos/src/CandidatePanelView.swift", 500},
 	{"shims/settings/generated/candidate.h", 4000},
 	{"shims/macos/src/CandidateSlintBridge.cpp", 250},
+	{"shims/macos/src/CandidateSlintStub.cpp", 60},
 	{"shims/macos/src/CandidatePanelWindow.swift", 400},
 	{"shims/macos/src/CandidateTheme.swift", 500},
 	{"shims/macos/src/CandidateSettings.swift", 200},

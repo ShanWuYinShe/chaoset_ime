@@ -169,7 +169,7 @@ echo "==> MSVC 编译 64 位 ChaosetIME.dll..."
 cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
-  /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE \
+  /DCHAOSET_WIN_SLINT_CANDIDATE /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE \
   /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/ChaosetIME.dll" \
   $DLL_SRCS "$OUTDIR/chaoset64.res" "$SLINT_CPP_LIB" \

@@ -24,11 +24,13 @@
 #include <vector>
 
 #include "core.hpp"
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
 #include <slint.h>
 #include <candidate.h>
 // 生成的 Slint 组件与 Win32 宿主同名：在 chaoset::win 命名空间内引入别名，
 // 宿主类仍名 CandidateWindow，Slint 组件以 SlintCandidateUi 区分。
 using SlintCandidateUi = ::CandidateWindow;
+#endif
 
 namespace chaoset::win {
 
@@ -160,8 +162,10 @@ private:
     void layoutAndPosition();
     void onPaint(HWND hwnd);
     void flipFromSlint(bool next);
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     // Slint 原生窗口（由自带 winit 后端做矢量/SVG 抗锯齿渲染）。
     std::optional<slint::ComponentHandle<SlintCandidateUi>> slintWindow_;
+#endif
     // 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
     // 避免两处各自实现导致命中区与绘制漂移）。单页 blockH=0。
     void flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH, int* upCy,

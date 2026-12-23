@@ -154,38 +154,38 @@ for arch in $ARCHS; do
     x86_64) carch="x86_64" ;;
     *) echo "未知架构: $arch" >&2; exit 1 ;;
   esac
-  clang++ -O2 -std=c++20 -arch "$carch" -mmacosx-version-min=$MIN_MACOS \
-    -I"$SLINT_CPP_DIR/include/slint" -I"$SLINT_CPP_DIR/include" -I../settings/generated \
-    -c src/CandidateSlintBridge.cpp -o "build/CandidateSlintBridge.$arch.o"
+  if [ "$arch" = "arm64" ]; then
+    clang++ -O2 -std=c++20 -arch "$carch" -mmacosx-version-min=$MIN_MACOS \
+      -I"$SLINT_CPP_DIR/include/slint" -I"$SLINT_CPP_DIR/include" -I../settings/generated \
+      -c src/CandidateSlintBridge.cpp -o "build/CandidateSlintBridge.$arch.o"
+  else
+    clang++ -O2 -std=c++20 -arch "$carch" -mmacosx-version-min=$MIN_MACOS \
+      -c src/CandidateSlintStub.cpp -o "build/CandidateSlintBridge.$arch.o"
+  fi
 done
-if [ $(echo $ARCHS | wc -w) -gt 1 ]; then
-  lipo -create build/CandidateSlintBridge.*.o -o build/CandidateSlintBridge.o
-else
-  mv "build/CandidateSlintBridge.$ARCHS.o" build/CandidateSlintBridge.o
-fi
-# Slint C++ 桥接和运行时仅 arm64（官方 Slint-cpp 1.19.0 Darwin 包只有 arm64），
-# 主壳先只链接 arm64；随后把 x86_64 空壳与 arm64 合并为 universal 时保留
-# Intel 兼容性（x86_64 在运行时不会走 Slint 候选窗，仅 arm64 提供矢量候选窗）。
+cp "build/CandidateSlintBridge.arm64.o" build/CandidateSlintBridge.o
+# Slint C++ 官方 Darwin 1.19.0 运行时只有 arm64；因此主壳分步构建：
+#   - arm64：完整 Swift + Slint C++ 桥接 + libslint_cpp.dylib
+#   - x86_64：相同 Swift 壳但不含 Slint C++ 桥接对象/库
+# 两片 lipo 合成 universal，满足架构自检；Intel Mac 的候选窗由原生回退渲染。
 SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/libslint_cpp.dylib"
-swift_universal "$APP/Contents/MacOS/ChaosetIME" InputMethodKit AppKit -- src/*.swift build/CandidateSlintBridge.o "$SLINT_CPP_LIB"
-# Slint C++ 动态库随 ChaosetIME.app 安装并 ad-hoc 签名，确保 IMK 进程能 dlopen。
+rm -f "$APP/Contents/MacOS/ChaosetIME"
+swiftc -O -module-cache-path "$MODCACHE" -target "arm64-apple-macos$MIN_MACOS" \
+  -framework InputMethodKit -framework AppKit \
+  src/*.swift build/CandidateSlintBridge.o "$SLINT_CPP_LIB" -lc++ \
+  -o "$APP/Contents/MacOS/ChaosetIME.arm64"
+swiftc -O -module-cache-path "$MODCACHE" -target "x86_64-apple-macos$MIN_MACOS" \
+  -framework InputMethodKit -framework AppKit src/*.swift build/CandidateSlintBridge.x86_64.o \
+  -o "$APP/Contents/MacOS/ChaosetIME.x86_64"
+lipo -create "$APP/Contents/MacOS/ChaosetIME.arm64" "$APP/Contents/MacOS/ChaosetIME.x86_64" \
+  -output "$APP/Contents/MacOS/ChaosetIME"
+rm -f "$APP/Contents/MacOS/ChaosetIME.arm64" "$APP/Contents/MacOS/ChaosetIME.x86_64"
+# Slint C++ 动态库随 ChaosetIME.app 安装并 ad-hoc 签名，确保 arm64 IMK 进程能 dlopen。
 mkdir -p "$APP/Contents/Frameworks"
 cp "$SLINT_CPP_LIB" "$APP/Contents/Frameworks/"
 install_name_tool -change "@rpath/libslint_cpp.dylib" \
   "@executable_path/../Frameworks/libslint_cpp.dylib" "$APP/Contents/MacOS/ChaosetIME" || true
 codesign --force -s - "$APP/Contents/Frameworks/libslint_cpp.dylib"
-# 合并 x86_64 相同入口壳（无 Slint C++ 符号），使主壳保持 universal 架构。
-if [ "$ARCHS" = "arm64 x86_64" ]; then
-  x86_stub=$(mktemp -d)/ChaosetIME.x86_64
-  clang++ -O2 -std=c++20 -arch x86_64 -mmacosx-version-min=$MIN_MACOS \
-    -framework InputMethodKit -framework AppKit -framework Cocoa -x c++ - -o "$x86_stub" <<'CPP'
-#import <InputMethodKit/InputMethodKit.h>
-int main(int argc, const char *argv[]) { @autoreleasepool { return NSApplicationMain(argc, argv); } }
-CPP
-  lipo -create "$APP/Contents/MacOS/ChaosetIME" "$x86_stub" \
-    -output "$APP/Contents/MacOS/ChaosetIME.universal"
-  mv "$APP/Contents/MacOS/ChaosetIME.universal" "$APP/Contents/MacOS/ChaosetIME"
-fi
 # README 的两步核验都用这两个工具，随构建一起产出：
 #   tis   —— 注册/枚举 TIS 输入源（判断系统是否收录本输入法）
 #   smoke —— 与 daemon 的 IPC 全链路自检（需要先跑起 daemon）
