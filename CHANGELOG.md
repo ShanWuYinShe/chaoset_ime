@@ -2,6 +2,12 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
+## v0.7.10（2026-12-23）
+
+- **改进(三端/候选窗)：候选窗视觉统一到 Slint 矢量渲染**：新增三端共用的 `shims/settings/ui/candidate.slint`（13 项浅/深主题色与几何基准、蓝色预选胶囊、学习标记、双滑杆 SVG 设置图标、上下双箭头分页器），由 `build.rs` 生成 `generated/candidate.h`；macOS（`CandidatePanelView.swift` + `CandidateSlintBridge.cpp`）与 Windows 64 位（`candidate_window.cpp`）不再各自手绘 AppKit/GDI 文本与图标，改经 Slint-cpp 1.19.0 原生矢量抗锯齿渲染，窗口层级/焦点守卫/右键删除/UIA/VoiceOver 契约不变。Slint 官方 Darwin 运行时仅提供 arm64：macOS 主壳保持 universal（arm64 链接随包 `Contents/Frameworks/libslint_cpp.dylib`，x86_64 切片使用空桥接）；Windows 32 位 WOW64 DLL 保留独立 GDI 回退 `candidate_window_x86.cpp`。`shims/settings/tests/candidate_test.rs` 逐值锁住主题色与几何；`tools/checkuiparity` 的候选窗几何/齿轮/分割线/翻页箭头/配色断言切到 `candidate.slint` + `icons/*.svg` 单一真源。
+- **修复(设置中心/排版)：宽窗缩放时卡片、候选窗微预览与快捷键行不再被拉伸错位**：`Card` 按内容自然高度呈现、页面底部 spacer 吸收多余高度；候选窗微预览拆出 `candidate_preview.slint` 并整体垂直居中；`ShortcutRow` 右侧用弹性空白占位保持对齐。`docs/ui-parity.md`、`docs/architecture.md` 同步。
+- **修复(macOS/测试)：Slint 候选窗迁移同步 macOS 回归测试**：`key_routing` 与 `visual-parity` 编译 Swift 测试时链接 `CandidateSlintBridge` 对象与 Slint-cpp 运行时（x86_64 走空桩）；`panel_metrics` 按 Slint 基准（divider 12pt、单行面板高 41pt）推导分栏线几何，双箭头配色/页内预选断言指向 `candidate.slint`；本地 `make package-macos`、`key_routing` 101 项、`associate`、`equivalence`（含 `visual-parity`）与 `shims/settings` cargo test 全部通过。
+
 ## v0.7.9（2026-12-18）
 
 - **改进(UI)：三端视觉升级——候选窗、模式提示框与设置中心统一蓝白设计语言**：① 候选窗（macOS `CandidatePanelView.swift` / Windows `candidate_window.cpp`，两端同几何同色值）：浅色改白玻璃面板 `#FFFFFF`、深色保持深海军蓝 `#1A2740`；选中项改品牌蓝胶囊 `#0066EB` + 不透明白键帽 + 品牌蓝序号（白字/蓝字对比度 5.1:1）；学习标记浅色改用可访问绿 `#248A3D`、选中项内改白色；布局内边距 8 / 间距 12 / 面板圆角 10 / 键帽圆角 4 / 序号 11pt 中等字重，设置图标区 28pt、翻页区 40pt。右侧控制区重做：旧「圆环 + 8 辐条」设置齿轮（小尺寸像太阳）换为双滑杆设置图标（`pageColor` 次级色）；页码去掉小胶囊底框，改干净的纵向分页器（9pt 上箭头槽 + 16pt 页码槽 + 9pt 下箭头槽，两枚箭头始终显示、不可用方向置灰，只有可用方向可点；单页显示 1/1 且双箭头置灰；loading 占位不画分页器）；修正 Windows 齿轮相对 mac 偏移 2pt。② 中英文/全半角模式提示框（macOS `ModeToastView` / Windows `mode_toast.cpp`）：高 36pt、圆角 12pt、13pt semibold 胶囊 + 22pt 状态徽章——中文·全角 = 品牌蓝 `#0066EB` 徽章 + 白字，英文·半角 = 中性徽章（蓝白控件家族 controlBg 底 `#F0F5FB`/`#223353` + controlBorder `#C9D9EB`/`#3A5074` 1pt 描边 + 主文字色）；错误/状态文本保持无徽章居中。③ Slint 设置中心（`shims/settings/ui/`）：左侧栏加品牌头与选中指示条，页脚版本号 9.5px 自动折行不溢出；每页加 PageHeader 大标题 + 副标题；卡片标题升级为 24×24 圆角图标砖 + 主文字、投影层次优化；控件统一圆角/描边/悬停；词库页统计信息改为自适应高度信息条（长文本/错误提示完整换行）；关于页改品牌 Hero + 键帽式快捷键表 + 居中两行底栏；候选窗微预览对齐新视觉并修正垂直居中、对比度与分页箭头可见性；设置中心三页在 640×560 内完整呈现无裁切。④ 契约同步：`docs/ui-parity.md`、`AGENTS.md`、`shims/macos/tests/visual-parity.sh`、`tools/checkuiparity`（设置图标几何参数、翻页器、Toast 徽章配色与尺寸、设置几何令牌）、`shims/settings/tests/ui_test.rs`。
