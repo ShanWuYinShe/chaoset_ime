@@ -118,6 +118,7 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   exit 1
 fi
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
+echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
 cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
