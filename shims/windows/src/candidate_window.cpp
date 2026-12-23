@@ -615,7 +615,7 @@ void CandidateWindow::onLButtonUp(int x, int y) {
                 tip_->flipPage(wasChevron > 0);
             }
         }
-        return;
+        return;  // 翻页命中后不得落到空白区 hide()（否则刚翻出的候选窗被收起）。
     }
     hide();
 }
