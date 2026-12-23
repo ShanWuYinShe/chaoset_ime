@@ -123,10 +123,8 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     exit 1
   fi
 fi
-cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll" || {
-  echo "错误：cp Slint-cpp DLL 失败" >&2
-  exit 1
-}
+echo "==> 复制 Slint-cpp DLL..."
+cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll"
 
 
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
