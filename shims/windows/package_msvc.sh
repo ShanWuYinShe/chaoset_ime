@@ -8,9 +8,8 @@ set -euo pipefail
 trap 'rm -f build32.bat' EXIT
 
 # 1. 确定版本号（单一真源 scripts/version.sh）
-# 注意：这一步必须在设置 MSYS2_ARG_CONV_EXCL 之前——该变量会阻止 MSYS 把
-# `/d/a/...` 形式路径转换成 Windows 路径，导致原生 git.exe 读不到 -C 目录，
-# version.sh 误判为 nogit（Windows CI 实际踩坑）。
+# 注意：本脚本所有 cp 都依赖 Git Bash 的 POSIX→Windows 路径转换，因此
+# 绝不设置 MSYS2_ARG_CONV_EXCL="*"；MSVC cl.exe 参数用 /Fo 等 MSYS 可识别形式给出。
 if [ -z "${VERSION:-}" ]; then
   VERSION=$(sh scripts/version.sh)
 fi
@@ -29,10 +28,6 @@ VBUILD=$(echo "$QUAD" | cut -d. -f4)
 # chaoset-settings 都由 build.rs 负责，本脚本不再手写 rc/编译 res）。
 export CHAOSET_BUILD_VERSION="$VERSION"
 export CHAOSET_VERSION_QUAD="$QUAD"
-
-# 防止 Git Bash / MSYS2 将 Windows 编译器参数（如 /O2 /LD /DEF:...）转为 Unix 路径。
-# 版本探测完成后再开启（见上方注释）。
-export MSYS2_ARG_CONV_EXCL="*"
 
 # Git Bash 自带的 /usr/bin/link.exe（GNU coreutils 的 link）会遮蔽 MSVC 的
 # link.exe：cargo 链接 Rust 产物时按 PATH 找 linker，会调用 GNU link 并报
@@ -125,9 +120,9 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
   exit 1
 fi
-# 使用 PowerShell 原生 Copy-Item（完全绕开 MSYS2_ARG_CONV_EXCL 与 Git Bash 路径转换）。
-powershell.exe -NoProfile -Command "Copy-Item -Force -LiteralPath '${SETTINGS_SRC}' -Destination '${OUTDIR}/chaoset-settings.exe'" || {
-  echo "错误：PowerShell 复制设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+# 使用与上方 cargo 复制 chaosetctl.exe/chaosetd.exe 完全相同的机制。
+cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
+  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
   exit 1
 }
 
