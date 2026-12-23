@@ -21,9 +21,11 @@
 #include <string>
 #include <vector>
 
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
 #include <slint.h>
 #include <slint-platform.h>
 #include <candidate.h>
+#endif
 
 #include "candidate_window.hpp"
 #include "candidate_layout.hpp"
@@ -73,6 +75,7 @@ bool sameCandidateSet(const chaoset::Comp& a, const chaoset::Comp& b) {
 
 // Windows 候选窗使用 Slint 自带 winit 平台后端的矢量抗锯齿渲染（不覆盖平台）。
 // 视觉由 candidate.slint 单一真源提供；Win32 侧保留弹出窗口/焦点/右键菜单契约。
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
 void ensureSlintPlatform() {
     static bool registered = []() {
         ::slint::cbindgen_private::slint_ensure_backend();
@@ -81,6 +84,7 @@ void ensureSlintPlatform() {
     (void)registered;
 }
 
+#endif
 }  // namespace
 
 volatile LONG g_liveCandidateWindows = 0;
@@ -179,7 +183,9 @@ void CandidateWindow::hide() {
     loadingDotRect_ = {};
     lastWindowRect_ = {};
     items_.clear();
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     if (slintWindow_.has_value()) { slintWindow_.value()->set_loading(false); slintWindow_.value()->hide(); }
+#endif
     if (hwnd_ != nullptr && IsWindow(hwnd_)) ShowWindow(hwnd_, SW_HIDE);
 }
 
@@ -197,7 +203,9 @@ bool CandidateWindow::moveSelection(int delta) {
     const int next = selectedIndex_ + delta;
     if (next < 0 || next >= static_cast<int>(items_.size())) return false;
     selectedIndex_ = next;
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     if (slintWindow_.has_value()) slintWindow_.value()->set_selected_index(selectedIndex_);
+#endif
     if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
 }
@@ -209,7 +217,9 @@ void CandidateWindow::setSelectedIndex(int index) {
     if (clamped > last) clamped = last;
     if (clamped == selectedIndex_) return;
     selectedIndex_ = clamped;
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     if (slintWindow_.has_value()) slintWindow_.value()->set_selected_index(selectedIndex_);
+#endif
     if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
@@ -218,7 +228,9 @@ void CandidateWindow::destroy() {
     if (hwnd_ != nullptr) {
         if (!IsWindow(hwnd_) || !DestroyWindow(hwnd_)) onWindowDestroyed();
     }
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     slintWindow_.reset();
+#endif
     tip_ = nullptr;
 }
 
@@ -251,6 +263,7 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
         if (IsWindow(hwnd_)) return;
         onWindowDestroyed();
     }
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     ensureSlintPlatform();
     if (!slintWindow_.has_value()) {
         slintWindow_.emplace(SlintCandidateUi::create());
@@ -268,6 +281,7 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
         slintWindow_.value()->on_page_down_clicked([self]() { self->flipFromSlint(true); });
         slintWindow_.value()->on_dismiss([self]() { self->hide(); });
     }
+#endif
 
     const std::wstring cls = windowClassName(L"ChaosetCandidateWndClass", hinst);
     WNDCLASSEXW wc{};
@@ -298,6 +312,7 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
     }
 }
 
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
 void CandidateWindow::flipFromSlint(bool next) {
     if (tip_ == nullptr) return;
     if (tip_->isAssociatePanel()) tip_->flipAssociateFromPanel(next);
@@ -308,6 +323,13 @@ static void applySlintTheme(const slint::ComponentHandle<SlintCandidateUi>& ui, 
     ui->global<CandidateTheme>().set_is_dark(dark);
     ui->set_dark(dark);
 }
+#else
+void CandidateWindow::flipFromSlint(bool next) {
+    if (tip_ == nullptr) return;
+    if (tip_->isAssociatePanel()) tip_->flipAssociateFromPanel(next);
+    else tip_->flipPage(next);
+}
+#endif
 
 LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     CandidateWindow* self = reinterpret_cast<CandidateWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -394,17 +416,22 @@ void CandidateWindow::layoutAndPosition() {
 
     // 由 candidate.slint 计算自然尺寸（Slint 逻辑像素 → Win32 物理像素）。
     items_.clear();
-    std::vector<slint::SharedString> texts;
     std::vector<bool> learned;
     if (!loading_) {
-        texts.reserve(comp_.candidates.size());
         learned.reserve(comp_.candidates.size());
         for (std::size_t i = 0; i < comp_.candidates.size(); ++i) {
-            texts.emplace_back(comp_.candidates[i].text);
             learned.push_back(comp_.candidates[i].fromUser);
             ItemPos pos;
             pos.index = static_cast<int>(i);
             items_.push_back(std::move(pos));
+        }
+    }
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
+    std::vector<slint::SharedString> texts;
+    if (!loading_) {
+        texts.reserve(comp_.candidates.size());
+        for (std::size_t i = 0; i < comp_.candidates.size(); ++i) {
+            texts.emplace_back(comp_.candidates[i].text);
         }
     }
     if (slintWindow_.has_value()) {
@@ -417,9 +444,13 @@ void CandidateWindow::layoutAndPosition() {
         slintWindow_.value()->set_selected_index(loading_ ? 0 : selectedIndex_);
         slintWindow_.value()->set_loading(loading_);
     }
-
     const float naturalW = slintWindow_.has_value() ? slintWindow_.value()->get_natural_width() : 0.0f;
     const float naturalH = slintWindow_.has_value() ? slintWindow_.value()->get_natural_height() : 0.0f;
+#else
+    (void)dark; (void)learned;
+    const float naturalW = 0.0f;
+    const float naturalH = 0.0f;
+#endif
     // Slint 1pt = 96/72 逻辑像素；再按当前 DPI 换算为物理像素。
     const int logicalToPhys = MulDiv(72, dpi, 96);
     int winW = (std::max)(pt(92, dpi), static_cast<int>(naturalW * logicalToPhys + 0.5f));
@@ -553,12 +584,14 @@ void CandidateWindow::layoutAndPosition() {
                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     }
     // 同步 Slint 原生层内容尺寸与锚点位置；Win32 弹窗仍承载 TOPMOST/owner/z 序。
+#ifdef CHAOSET_WIN_SLINT_CANDIDATE
     if (slintWindow_.has_value()) {
         slintWindow_.value()->set_panel_width(winW * 72.0f / dpi);
         slintWindow_.value()->set_panel_height(winH * 72.0f / dpi);
         slintWindow_.value()->window().set_position(slint::LogicalPosition({winX * 72.0f / dpi, winY * 72.0f / dpi}));
         slintWindow_.value()->show();
     }
+#endif
     lastWindowRect_ = nextRc;
 }
 
