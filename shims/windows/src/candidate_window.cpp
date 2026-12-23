@@ -179,7 +179,7 @@ void CandidateWindow::hide() {
     loadingDotRect_ = {};
     lastWindowRect_ = {};
     items_.clear();
-    if (slintWindow_) { slintWindow_->set_loading(false); slintWindow_->hide(); }
+    if (slintWindow_.has_value()) { slintWindow_.value()->set_loading(false); slintWindow_.value()->hide(); }
     if (hwnd_ != nullptr && IsWindow(hwnd_)) ShowWindow(hwnd_, SW_HIDE);
 }
 
@@ -197,7 +197,7 @@ bool CandidateWindow::moveSelection(int delta) {
     const int next = selectedIndex_ + delta;
     if (next < 0 || next >= static_cast<int>(items_.size())) return false;
     selectedIndex_ = next;
-    if (slintWindow_) slintWindow_->set_selected_index(selectedIndex_);
+    if (slintWindow_.has_value()) slintWindow_.value()->set_selected_index(selectedIndex_);
     if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
     return true;
 }
@@ -209,7 +209,7 @@ void CandidateWindow::setSelectedIndex(int index) {
     if (clamped > last) clamped = last;
     if (clamped == selectedIndex_) return;
     selectedIndex_ = clamped;
-    if (slintWindow_) slintWindow_->set_selected_index(selectedIndex_);
+    if (slintWindow_.has_value()) slintWindow_.value()->set_selected_index(selectedIndex_);
     if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
@@ -252,21 +252,21 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
         onWindowDestroyed();
     }
     ensureSlintPlatform();
-    if (!slintWindow_) {
-        slintWindow_ = SlintCandidateUi::create();
+    if (!slintWindow_.has_value()) {
+        slintWindow_.emplace(SlintCandidateUi::create());
         auto* self = this;
-        slintWindow_->on_select_candidate([self](int i) {
+        slintWindow_.value()->on_select_candidate([self](int i) {
             if (self->tip_ != nullptr && i >= 0 && i < self->itemCount()) {
                 self->pressedItemIndex_ = i;
                 self->tip_->selectCandidateByIndex(i);
             }
         });
-        slintWindow_->on_settings_clicked([self]() {
+        slintWindow_.value()->on_settings_clicked([self]() {
             if (self->tip_ != nullptr) self->tip_->showSettingsWindow();
         });
-        slintWindow_->on_page_up_clicked([self]() { self->flipFromSlint(false); });
-        slintWindow_->on_page_down_clicked([self]() { self->flipFromSlint(true); });
-        slintWindow_->on_dismiss([self]() { self->hide(); });
+        slintWindow_.value()->on_page_up_clicked([self]() { self->flipFromSlint(false); });
+        slintWindow_.value()->on_page_down_clicked([self]() { self->flipFromSlint(true); });
+        slintWindow_.value()->on_dismiss([self]() { self->hide(); });
     }
 
     const std::wstring cls = windowClassName(L"ChaosetCandidateWndClass", hinst);
@@ -407,19 +407,19 @@ void CandidateWindow::layoutAndPosition() {
             items_.push_back(std::move(pos));
         }
     }
-    if (slintWindow_) {
-        applySlintTheme(slintWindow_, dark);
-        slintWindow_->set_candidates(
+    if (slintWindow_.has_value()) {
+        applySlintTheme(slintWindow_.value(), dark);
+        slintWindow_.value()->set_candidates(
             std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(texts)));
-        slintWindow_->set_learned(std::make_shared<slint::VectorModel<bool>>(std::move(learned)));
-        slintWindow_->set_page(loading_ ? 0 : comp_.page);
-        slintWindow_->set_page_count(loading_ ? 0 : comp_.pageCount);
-        slintWindow_->set_selected_index(loading_ ? 0 : selectedIndex_);
-        slintWindow_->set_loading(loading_);
+        slintWindow_.value()->set_learned(std::make_shared<slint::VectorModel<bool>>(std::move(learned)));
+        slintWindow_.value()->set_page(loading_ ? 0 : comp_.page);
+        slintWindow_.value()->set_page_count(loading_ ? 0 : comp_.pageCount);
+        slintWindow_.value()->set_selected_index(loading_ ? 0 : selectedIndex_);
+        slintWindow_.value()->set_loading(loading_);
     }
 
-    const float naturalW = slintWindow_ ? slintWindow_->get_natural_width() : 0.0f;
-    const float naturalH = slintWindow_ ? slintWindow_->get_natural_height() : 0.0f;
+    const float naturalW = slintWindow_.has_value() ? slintWindow_.value()->get_natural_width() : 0.0f;
+    const float naturalH = slintWindow_.has_value() ? slintWindow_.value()->get_natural_height() : 0.0f;
     // Slint 1pt = 96/72 逻辑像素；再按当前 DPI 换算为物理像素。
     const int logicalToPhys = MulDiv(72, dpi, 96);
     int winW = (std::max)(pt(92, dpi), static_cast<int>(naturalW * logicalToPhys + 0.5f));
@@ -553,11 +553,11 @@ void CandidateWindow::layoutAndPosition() {
                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     }
     // 同步 Slint 原生层内容尺寸与锚点位置；Win32 弹窗仍承载 TOPMOST/owner/z 序。
-    if (slintWindow_) {
-        slintWindow_->set_panel_width(winW * 72.0f / dpi);
-        slintWindow_->set_panel_height(winH * 72.0f / dpi);
-        slintWindow_->window().set_position(slint::LogicalPosition({winX * 72.0f / dpi, winY * 72.0f / dpi}));
-        slintWindow_->show();
+    if (slintWindow_.has_value()) {
+        slintWindow_.value()->set_panel_width(winW * 72.0f / dpi);
+        slintWindow_.value()->set_panel_height(winH * 72.0f / dpi);
+        slintWindow_.value()->window().set_position(slint::LogicalPosition({winX * 72.0f / dpi, winY * 72.0f / dpi}));
+        slintWindow_.value()->show();
     }
     lastWindowRect_ = nextRc;
 }
