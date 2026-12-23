@@ -5,10 +5,10 @@ package main
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
