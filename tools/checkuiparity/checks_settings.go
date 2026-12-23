@@ -25,6 +25,9 @@ func checkSettingsCenterContract(fsys fs.FS, problems *[]string) {
 	// Slint UI 契约（视觉/文案唯一实现）。
 	checkContains(fsys, problems, group, slintApp,
 		"preferred-width: 640px;", "preferred-height: 560px;", "width: 148px;",
+		// 缩放窗口时卡片/预览条按内容自然高度呈现，多余高度由底部 spacer 吸收，
+		// 不再把卡片拉成巨块或让空白间隔吞掉内容（用户反馈的宽窗错乱）。
+		"vertical-stretch: 1;",
 		`title: "关于"`, "root.version_text",
 		`title: "输入行为"`, `title: "中英状态"`, "学习数据", "词库扩展",
 	)
@@ -313,7 +316,28 @@ func checkSettingsVisualTokens(fsys fs.FS, problems *[]string) {
 		"button_height: 32px")
 	// 控件形态：卡片 + 开关 + 胶囊选择 + 主/次按钮（components.slint）。
 	checkContains(fsys, problems, group, slintComponents,
-		"Card", "ChaosSwitch", "ChoicePill", "ChaosButton")
+		"Card", "ChaosSwitch", "ChoicePill", "ChaosButton", "height: self.preferred-height;")
+	// 候选窗与设置中心共用 Slint 组件与 SVG 图标（唯一候选词渲染实现）。
+	checkContains(fsys, problems, group, "shims/settings/ui/candidate.slint",
+		"export component CandidateWindow inherits Window",
+		"export global CandidateTheme", "CandidateTheme.panel_bg")
+	// 候选窗 Slint 后端初始化必须通过自带 winit 后端，不得覆盖 create_window_adapter 为 nullptr。
+	checkContains(fsys, problems, group, "shims/macos/src/CandidateSlintBridge.cpp", "slint_ensure_backend")
+	checkContains(fsys, problems, group, "shims/windows/src/candidate_window.cpp", "slint_ensure_backend")
+	checkExcludes(fsys, problems, group, "shims/macos/src/CandidateSlintBridge.cpp",
+		"class CandidateSlintPlatform", "create_window_adapter() override")
+	checkExcludes(fsys, problems, group, "shims/windows/src/candidate_window.cpp",
+		"class CandidateSlintPlatform", "create_window_adapter() override")
+	checkContains(fsys, problems, group, "shims/settings/build.rs",
+		`compile_with_config("ui/candidate.slint"`, "generated")
+	checkExists(fsys, problems, group, "shims/settings/generated/candidate.h")
+	// macOS / Windows 壳使用 Slint C++ 运行时承载 candidate.slint（不再 GDI/AppKit 手绘）。
+	checkContains(fsys, problems, group, "shims/macos/build.sh",
+		"Slint-cpp", "slint_cpp", "candidate.h")
+	checkContains(fsys, problems, group, "shims/windows/build.sh",
+		"Slint-cpp", "slint_cpp", "candidate.h")
+	checkContains(fsys, problems, group, "shims/windows/package_msvc.sh",
+		"Slint-cpp", "slint_cpp", "candidate.h")
 	// 禁止色：系统蓝/冷灰/旧橙不得回到设置中心。
 	forbidden := []string{"0A84FF", "F5EFE6", "FFFCF7", "C9703F", "A85427", "E8DCCC", "F6E6D9", "D16B29", "994014"}
 	clean := strings.ToUpper(stripCppComments(slintText))

@@ -85,7 +85,7 @@ var shimModuleBudgets = []shimModuleBudget{
 	// engine_pump.cpp/.hpp：每 TIP 一个引擎线程（独占连接、FIFO、结果回投）。
 	{"shims/windows/src/engine_pump.cpp", 500},
 	{"shims/windows/src/engine_pump.hpp", 300},
-	{"shims/windows/src/candidate_window.cpp", 1200},
+	{"shims/windows/src/candidate_window.cpp", 800},
 	{"shims/windows/src/candidate_window.hpp", 300},
 	{"shims/windows/src/shell_worker.cpp", 600},
 	{"shims/windows/src/shell_worker.hpp", 250},
@@ -119,7 +119,9 @@ var shimModuleBudgets = []shimModuleBudget{
 	{"shims/macos/src/ChaosetController.swift", 900},
 	{"shims/macos/src/KeyRouter.swift", 700},
 	{"shims/macos/src/CandidatePanel.swift", 400},
-	{"shims/macos/src/CandidatePanelView.swift", 900},
+	{"shims/macos/src/CandidatePanelView.swift", 500},
+	{"shims/settings/generated/candidate.h", 4000},
+	{"shims/macos/src/CandidateSlintBridge.cpp", 250},
 	{"shims/macos/src/CandidatePanelWindow.swift", 400},
 	{"shims/macos/src/CandidateTheme.swift", 500},
 	{"shims/macos/src/CandidateSettings.swift", 200},
@@ -157,6 +159,8 @@ var shimModuleBudgets = []shimModuleBudget{
 	// Slint 跨平台设置中心（shims/settings/）：声明式 UI，三端令牌对齐。
 	{"shims/settings/ui/tokens.slint", 100},
 	{"shims/settings/ui/components.slint", 400},
+	{"shims/settings/ui/candidate_preview.slint", 160},
+	{"shims/settings/ui/candidate.slint", 320},
 	{"shims/settings/ui/app.slint", 500},
 	{"shims/settings/src/bridge.rs", 300},
 	{"shims/settings/src/open_url.rs", 60},

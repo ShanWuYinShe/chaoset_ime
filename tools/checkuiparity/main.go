@@ -40,7 +40,7 @@ const (
 )
 
 const (
-	macPanel         = "shims/macos/src/CandidatePanel.swift"
+	macPanel         = "shims/macos/src/CandidatePanelView.swift"
 	macEngine        = "shims/macos/src/EngineClient.swift"
 	macController    = "shims/macos/src/ChaosetController.swift"
 	macEngineClient  = "shims/macos/src/EngineClient.swift"
@@ -51,7 +51,7 @@ const (
 	macTis           = "shims/macos/tools/tis.swift"
 	macReregister    = "shims/macos/reregister.sh"
 	macReadme        = "shims/macos/README.md"
-	winShell         = "shims/windows/src/win32.cpp"
+	winShell         = "shims/windows/src/candidate_window.cpp"
 	winBuild         = "shims/windows/build.sh"
 	winInstaller     = "shims/windows/installer/chaoset.nsi"
 	archDoc          = "docs/architecture.md"

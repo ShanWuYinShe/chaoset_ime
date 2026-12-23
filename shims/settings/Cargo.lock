@@ -731,7 +731,9 @@ dependencies = [
 name = "chaoset-settings"
 version = "0.3.35"
 dependencies = [
+ "futures-lite",
  "i-slint-backend-testing",
+ "i-slint-compiler",
  "rfd",
  "serde",
  "serde_json",

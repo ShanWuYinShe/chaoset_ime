@@ -2,13 +2,28 @@
 
 本文件记录 macOS / Windows / Linux 三端的当前视觉与交互契约。权威实现：
 
+- 候选窗视觉（macOS/Windows 共用）：`shims/settings/ui/candidate.slint`
+  （Slint 声明式组件 + SVG 齿轮/上下箭头；编译产物 `shims/settings/generated/candidate.h`
+  经 slint-cpp 1.19.0 由 `CandidatePanelView.swift`（经 `CandidateSlintBridge.cpp` 使用
+  Slint 自带 winit + FemtoVG/Skia 原生抗锯齿窗口层）与 `candidate_window.cpp`
+  （Win32 弹窗 + Slint 原生同进程窗口层）共同承载；
+  13 项浅/深主题色与几何基准由 `shims/settings/tests/candidate_test.rs` 逐值锁住，
+  旧 AppKit/GDI 手绘图标与文本已移除）；
+- **窗口系统的硬边界**：Slint 保证 SVG 图标与圆角在自身渲染层内矢量抗锯齿，
+  但不能跨 OS 保证所有像素 100% 相同（字体 hinting/亚像素渲染、系统窗口边框、
+  Win11 DWM 圆角/Win10 区域裁剪、Linux ibus 原生面板由各平台控制）；
+  macOS/Windows 候选窗由 Slint 原生层 + 平台弹窗宿主两层组成，`CandidateWindow`
+  创建前调用 `slint_ensure_backend()` 初始化 Slint 自带 winit + FemtoVG/Skia 后端
+  （**不得覆盖 `Platform::create_window_adapter` 为 `nullptr`**）；**两层的坐标与
+  alpha 合成仍必须在 macOS/Windows 真机联调确认**，不能仅凭 Linux 静态检查宣称已验收；
 - 基准期望值（布局常量 + 浅/深各 13 色）：内联在 shims/macos/tests/visual-parity.sh；
-- macOS 渲染：shims/macos/src/CandidatePanelView.swift（视觉/布局/鼠标），
-  shims/macos/src/CandidatePanel.swift 为对外 controller，CandidateTheme.swift 为色值/几何；
-- Windows 渲染：shims/windows/src/candidate_window.cpp 与 shims/windows/src/candidate_layout.hpp；
+- macOS 窗口承载：shims/macos/src/CandidatePanel.swift（NSPanel 层级/焦点守卫）与
+  CandidatePanelView.swift（鼠标命中/右键删除/VoiceOver 宿主），CandidateTheme.swift 为色值/几何基准；
+- Windows 窗口承载：shims/windows/src/candidate_window.cpp（Win32 弹窗/锚点/右键菜单/UIA）
+  与 shims/windows/src/candidate_layout.hpp（纯布局数学）；
 - Linux：ibus 原生 LookupTable/Preedit，不自绘候选窗；
 - 机器校验：tools/checkuiparity、shims/macos/tests/visual-parity.sh、
-  shims/macos/tests/equivalence.sh。
+  shims/macos/tests/equivalence.sh、shims/settings/tests/candidate_test.rs。
 
 ## 单位
 
@@ -388,7 +403,7 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
 - 尺寸与骨架：客户区 640×560；左侧导航列宽 148（品牌头「app.svg + Chaoset / 设置中心」+
   三项「输入 / 词库 / 关于」，选中项 accentSoft 软胶囊 + 左侧 3×18 accent 指示条 + accentText
   半粗字）；右侧内容区 = 顶部 PageHeader（20px 粗体标题 + 同行次级副标题）+ 纵向卡片流，
-  三页在 560 高度内完整呈现、不出现裁切；右上角一层极淡的品牌蓝径向柔光作氛围。页脚固定高，
+  三页在 560 高度内以内容自然高度呈现、不出现裁切或宽窗拉伸错乱（多余高度由底部 spacer 吸收，卡片 `height: self.preferred-height`）；右上角一层极淡的品牌蓝径向柔光作氛围。页脚固定高，
   **所有页**左下显示「Chaoset 版本 x.y.z」（9.5px、自动折行，长版本号完整可见，不溢出 148px 侧栏）。
   Slint 自绘，无平台窗口差异。
 - 主题：跟随系统/浅色/深色三档，浅深两套令牌见下表；设置中心自身即时切换。

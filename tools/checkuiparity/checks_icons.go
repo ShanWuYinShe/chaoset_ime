@@ -27,7 +27,7 @@ func checkIconRules(fsys fs.FS, problems *[]string) {
 	const group = groupIconRules
 
 	// 1) Slint 页面不得把 emoji/符号当图标。
-	slintFiles := []string{slintApp, slintComponents, slintTokens}
+	slintFiles := []string{slintApp, slintComponents, slintTokens, "shims/settings/ui/candidate_preview.slint", "shims/settings/ui/candidate.slint"}
 	for _, f := range slintFiles {
 		data, err := fs.ReadFile(fsys, f)
 		if err != nil {
@@ -67,6 +67,9 @@ func checkIconRules(fsys fs.FS, problems *[]string) {
 	// 3) 关于页品牌图 = 真实 SVG，不是文字字母。
 	checkContains(fsys, problems, group, slintApp, `icon: @image-url("icons/app.svg")`)
 	checkContains(fsys, problems, group, slintApp, `source: @image-url("icons/app.svg")`)
+	// 候选窗与设置预览共用同一组矢量 SVG 图标（齿轮/上下箭头），不再有 GDI/手绘位图。
+	checkContains(fsys, problems, group, "shims/settings/ui/candidate.slint",
+		`@image-url("icons/gear.svg")`, `@image-url("icons/arrow-up.svg")`, `@image-url("icons/arrow-down.svg")`)
 
 	// 4) macOS：设置中心必须有独立 app bundle（Info.plist + icns），启动器指向 bundle。
 	checkContains(fsys, problems, group, macBuild,

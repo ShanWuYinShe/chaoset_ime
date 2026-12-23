@@ -16,12 +16,11 @@ import (
 
 // checkContains 断言文件包含全部子串；每个缺失项记一条问题。
 func checkContains(fsys fs.FS, problems *[]string, group, path string, needles ...string) {
-	data, err := fs.ReadFile(fsys, path)
+	text, err := readText(fsys, path)
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, path, err))
 		return
 	}
-	text := string(data)
 	for _, needle := range needles {
 		if !strings.Contains(text, needle) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 %q", group, path, needle))
@@ -31,12 +30,11 @@ func checkContains(fsys fs.FS, problems *[]string, group, path string, needles .
 
 // checkExcludes 断言文件**不包含**子串（用于固定「不允许回退」的架构约束）。
 func checkExcludes(fsys fs.FS, problems *[]string, group, path string, needles ...string) {
-	data, err := fs.ReadFile(fsys, path)
+	text, err := readText(fsys, path)
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, path, err))
 		return
 	}
-	text := string(data)
 	for _, needle := range needles {
 		if strings.Contains(text, needle) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 不应包含 %q（架构/一致性约束）", group, path, needle))
@@ -72,12 +70,39 @@ func addProblem(problems *[]string, group, path string, line int, msg string) {
 	*problems = append(*problems, fmt.Sprintf("%s：%s %s", group, path, msg))
 }
 
+// candidateVisualPaths 是候选窗视觉的共享来源：Slint 组件 + 两端宿主。
+// 候选窗视觉统一到 candidate.slint 后，几何/配色/齿轮/箭头契约改为校验单一真源
+// candidate.slint + 两端宿主中保留的命中/交互逻辑；所有 checkContains 等函数
+// 对 macPanel/winShell 自动附加 candidate.slint + 对应宿主文件，避免双端手抄漂移。
+var candidateVisualPaths = map[string][]string{
+	"shims/macos/src/CandidatePanelView.swift": {
+		"shims/settings/ui/candidate.slint",
+		"shims/macos/src/CandidatePanelView.swift",
+		"shims/macos/src/CandidatePanel.swift",
+	},
+	"shims/windows/src/candidate_window.cpp": {
+		"shims/settings/ui/candidate.slint",
+		"shims/settings/generated/candidate.h",
+		"shims/windows/src/candidate_window.cpp",
+		"shims/windows/src/theme.hpp",
+	},
+}
+
 func readText(fsys fs.FS, path string) (string, error) {
-	data, err := fs.ReadFile(fsys, path)
-	if err != nil {
-		return "", err
+	paths := candidateVisualPaths[path]
+	if len(paths) == 0 {
+		paths = []string{path}
 	}
-	return string(data), nil
+	var sb strings.Builder
+	for _, p := range paths {
+		data, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return "", err
+		}
+		sb.Write(data)
+		sb.WriteByte('\n')
+	}
+	return sb.String(), nil
 }
 
 func mustRead(fsys fs.FS, path string) string {

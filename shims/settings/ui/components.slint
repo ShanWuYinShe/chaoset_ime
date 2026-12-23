@@ -127,6 +127,7 @@ export component ShortcutRow {
     height: 24px;
     HorizontalLayout {
         spacing: 10px;
+        alignment: start;
         Rectangle {
             width: 86px;
             height: 21px;
@@ -151,6 +152,7 @@ export component ShortcutRow {
             color: Theme.text_secondary;
             vertical-alignment: center;
         }
+        Rectangle { horizontal-stretch: 1; }
     }
 }
 // ---- 侧栏导航项 ----
@@ -232,6 +234,9 @@ export component Card inherits Rectangle {
     in property <string> title: "";
     in property <image> icon;
     in property <string> hint: "";
+    // 卡片按内容自然高度呈现：绝不在宽/高窗口变化时把卡片拉成巨块，
+    // 也避免内层 VerticalLayout 把多余高度分给空白间隔造成内容错乱。
+    height: self.preferred-height;
     border-radius: Theme.card_radius;
     background: Theme.card_bg;
     border-width: 1px;
@@ -274,118 +279,6 @@ export component Card inherits Rectangle {
             font-size: 11px;
             color: Theme.text_secondary;
             wrap: word-wrap;
-        }
-    }
-}
-// ---- 候选窗实机微预览条 ----
-// 对齐 CandidateTheme.swift（2026-12 视觉）：白玻璃/深海军蓝面板、品牌蓝 #0066EB
-// 选中胶囊、白键帽 + 蓝序号、学习绿星（选中白）、右侧滑块设置图标/页码/双箭头
-// （中间页 3/12：两枚箭头都高亮；条目、滑块与分页器整体垂直居中）。
-export component CandidatePreviewItem inherits Rectangle {
-    in property <string> index: "";
-    in property <string> text: "";
-    in property <bool> selected: false;
-    in property <bool> learned: false;
-    height: 27px;
-    border-radius: 6px;
-    background: root.selected ? #0066EB : Colors.transparent;
-    HorizontalLayout {
-        padding-left: 5px;
-        padding-right: 5px;
-        spacing: 3px;
-        alignment: center;
-        Rectangle {
-            width: 17px;
-            height: 19px;
-            border-radius: 4px;
-            background: root.selected
-                ? #FFFFFF
-                : (Theme.is_dark ? #223353 : #FFFFFF);
-            border-width: root.selected ? 0px : 1px;
-            border-color: Theme.is_dark ? rgba(255, 255, 255, 0.20) : rgba(0, 0, 0, 0.235);
-            Text {
-                text: root.index;
-                width: 100%;
-                height: 100%;
-                color: root.selected ? #0066EB : (Theme.is_dark ? #F2F6FC : #1D1D1F);
-                font-size: 10px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-        }
-        Text {
-            text: root.text;
-            color: root.selected ? #FFFFFF : (Theme.is_dark ? #F2F6FC : #1D1D1F);
-            font-size: 12px;
-            vertical-alignment: center;
-        }
-        Text {
-            text: "*";
-            visible: root.learned;
-            color: root.selected ? #FFFFFF : (Theme.is_dark ? #30D158 : #248A3D);
-            font-size: 10.5px;
-            font-weight: 700;
-            vertical-alignment: center;
-        }
-    }
-}
-export component CandidatePreview inherits Rectangle {
-    height: 46px;
-    border-radius: 10px;
-    background: Theme.is_dark ? #1A2740 : #FFFFFF;
-    border-width: 1px;
-    border-color: Theme.is_dark ? rgba(255, 255, 255, 0.141) : rgba(0, 0, 0, 0.102);
-    drop-shadow-color: Theme.shadow;
-    drop-shadow-blur: 8px;
-    drop-shadow-offset-y: 2px;
-    HorizontalLayout {
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: 4px;
-        alignment: center;
-        CandidatePreviewItem { index: "1"; text: "真实"; selected: true; learned: true; }
-        CandidatePreviewItem { index: "2"; text: "真是"; learned: true; }
-        CandidatePreviewItem { index: "3"; text: "珍视"; }
-        CandidatePreviewItem { index: "4"; text: "阵式"; }
-        CandidatePreviewItem { index: "5"; text: "阵势"; }
-        Rectangle { horizontal-stretch: 1; }
-        Rectangle {
-            width: 1px;
-            height: 15px;
-            background: Theme.is_dark ? rgba(255, 255, 255, 0.118) : rgba(0, 0, 0, 0.071);
-        }
-        Image {
-            source: @image-url("icons/gear.svg");
-            width: 14px;
-            height: 14px;
-            colorize: Theme.is_dark ? #93A9C7 : #6C6C6F;
-        }
-        VerticalLayout {
-            spacing: 1px;
-            alignment: center;
-            Image {
-                source: @image-url("icons/arrow-up.svg");
-                width: 8px;
-                height: 8px;
-                colorize: Theme.is_dark ? #798BA8 : #848489;
-            }
-            Text {
-                text: "3/12";
-                width: 30px;
-                height: 13px;
-                color: Theme.is_dark ? #93A9C7 : #6C6C6F;
-                font-size: 9.5px;
-                font-weight: 600;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
-            Image {
-                source: @image-url("icons/arrow-down.svg");
-                width: 8px;
-                height: 8px;
-                colorize: Theme.is_dark ? #798BA8 : #848489;
-            }
         }
     }
 }
