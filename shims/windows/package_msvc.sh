@@ -125,12 +125,19 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找到的设置中心路径不存在：$SETTINGS_SRC" >&2
   exit 1
 fi
-# MSYS2_ARG_CONV_EXCL="*" 会让 cp 把 POSIX 路径原样传给原生工具而失败；
-# 这里临时清空该变量，使 Git Bash 的 cp 正常做 POSIX→Windows 路径转换。
-( unset MSYS2_ARG_CONV_EXCL; cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" ) || {
-  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
-  exit 1
-}
+# Git Bash 的 cp 在 MSYS2_ARG_CONV_EXCL="*" 下无法转换 POSIX 路径；
+# 使用 /usr/bin/cp（MSYS2 原生 cp）显式复制，避免依赖参数转换。
+if [ -x /usr/bin/cp ]; then
+  /usr/bin/cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
+    echo "错误：/usr/bin/cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+    exit 1
+  }
+else
+  cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" || {
+    echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+    exit 1
+  }
+fi
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
