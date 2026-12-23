@@ -19,6 +19,7 @@
 
 #include <windows.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -160,7 +161,7 @@ private:
     void onPaint(HWND hwnd);
     void flipFromSlint(bool next);
     // Slint 原生窗口（由自带 winit 后端做矢量/SVG 抗锯齿渲染）。
-    slint::ComponentHandle<SlintCandidateUi> slintWindow_;
+    std::optional<slint::ComponentHandle<SlintCandidateUi>> slintWindow_;
     // 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
     // 避免两处各自实现导致命中区与绘制漂移）。单页 blockH=0。
     void flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH, int* upCy,
