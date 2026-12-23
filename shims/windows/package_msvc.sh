@@ -108,10 +108,12 @@ cp crates/target/release/chaosetd.exe "$OUTDIR/chaosetd.exe"
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
 #    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
 #    打包失败——壳里已删除原生设置窗，不存在任何回退窗口。
-SETTINGS_SRC="shims/settings/target/release/chaoset-settings.exe"
-if [ ! -f "$SETTINGS_SRC" ]; then
-  SETTINGS_SRC="shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe"
-fi
+# Windows runner 上 make build-settings-windows 默认产出 host 目标
+# shims/settings/target/release/chaoset-settings.exe；交叉构建时为 target/<triple>/release。
+SETTINGS_SRC=""
+for cand in shims/settings/target/release/chaoset-settings.exe             shims/settings/target/x86_64-pc-windows-msvc/release/chaoset-settings.exe; do
+  if [ -f "$cand" ]; then SETTINGS_SRC="$cand"; break; fi
+done
 if [ ! -f "$SETTINGS_SRC" ]; then
   echo "错误：找不到统一设置中心产物 chaoset-settings.exe（Windows 唯一设置 UI）。" >&2
   echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
