@@ -156,6 +156,10 @@ for f in shims/windows/src/*.cpp; do
   fi
 done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
+DLL_NO_SLINT_SRCS=""
+for f in $DLL_SRCS; do
+  [ "$f" = "shims/windows/src/candidate_window.cpp" ] || DLL_NO_SLINT_SRCS="$DLL_NO_SLINT_SRCS $f"
+done
 
 # 7. MSVC 编译 64 位 ChaosetIME.dll
 #    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
@@ -212,7 +216,7 @@ if errorlevel 1 (
   echo Error: vcvars failed
   exit /b 1
 )
-cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" "$SLINT_CPP_LIB" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
+cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" "$DLL_NO_SLINT_SRCS" "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 if errorlevel 1 (
   echo Error: 32-bit cl.exe failed
   exit /b 1
