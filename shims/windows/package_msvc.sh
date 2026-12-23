@@ -129,8 +129,8 @@ for f in shims/windows/src/*.cpp; do
 done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 
-# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：只新增这一段，保持原有
-# MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
+# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：candidate.h 由 shims/settings/build.rs
+# 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
 SLINT_CPP_DIR=build/slint-cpp-msvc
 if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
