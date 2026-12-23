@@ -85,25 +85,6 @@ final class CandidatePanelView: NSView {
 
     var itemCount: Int { items.count }
 
-    // candidate.slint 的 pt 口径几何（Visual parity 基准导出用）。
-    enum Layout {
-        static let fontSize: CGFloat = 15
-        static let indexFontSize: CGFloat = 11
-        static let padding: CGFloat = 8
-        static let firstPadLeft: CGFloat = 10
-        static let itemPadX: CGFloat = 8
-        static let gap: CGFloat = 12
-        static let lineSpacing: CGFloat = 4
-        static let maxWidth: CGFloat = 720
-        static let maxRows = 3
-        static let textH: CGFloat = ceil(fontSize * 1.4)
-        static let chevronBoxW: CGFloat = 40
-        static let chipPadX: CGFloat = 4
-        static let chipPadY: CGFloat = 2
-        static let chipRadius: CGFloat = 4
-        static let panelRadius: CGFloat = 10
-        static let pillMargin: CGFloat = 2
-    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -166,8 +147,10 @@ final class CandidatePanelView: NSView {
         let height = ceil(max(naturalH, 20))
         contentHeight = height
         frame.size = NSSize(width: width, height: height)
-        let origin = window?.convertToScreen(convert(NSPoint(x: 0, y: 0), to: nil)) ?? NSPoint(x: 0, y: 0)
-        renderSlint(width: width, height: height, dark: dark, x: Float(origin.x), y: Float(origin.y))
+        let screenRect = window?.convertToScreen(convert(NSRect(x: 0, y: 0, width: 1, height: 1), to: nil))
+        let originX = screenRect?.minX ?? 0
+        let originY = screenRect?.minY ?? 0
+        renderSlint(width: width, height: height, dark: dark, x: Float(originX), y: Float(originY))
         rebuildHitAreas(width: width, height: height)
         needsDisplay = true
         return frame.size
@@ -217,11 +200,14 @@ final class CandidatePanelView: NSView {
         var visible = 0
         for (i, item) in items.enumerated() {
             let padX = i == 0 ? Layout.firstPadLeft : Layout.itemPadX
-            let idxW = ceil(String(i + 1).size(withAttributes: [.font: NSFont.systemFont(ofSize: Layout.indexFontSize)]).width) + Layout.chipPadX * 2
-            let gap = max(3, idxW * 45 / 100)
-            let markW = item.fromUser ? 6 : 0
-            let textW = ceil(item.text.size(withAttributes: [.font: NSFont.systemFont(ofSize: Layout.fontSize)]).width)
-            let boxW = padX * 2 + idxW + gap + textW + markW
+            let indexFont = NSFont.systemFont(ofSize: Layout.indexFontSize)
+            let textFont = NSFont.systemFont(ofSize: Layout.fontSize)
+            let idxTextWidth = ceil(String(i + 1).size(withAttributes: [.font: indexFont]).width)
+            let idxW: CGFloat = idxTextWidth + Layout.chipPadX * 2
+            let gap: CGFloat = max(3, idxW * 45 / 100)
+            let markW: CGFloat = item.fromUser ? 6 : 0
+            let textW: CGFloat = ceil(item.text.size(withAttributes: [.font: textFont]).width)
+            let boxW: CGFloat = padX * 2 + idxW + gap + textW + markW
             let add = (rowW == 0 ? 0 : Layout.gap) + boxW
             if rowW > 0, rowW + add > maxContent {
                 y += lineH
