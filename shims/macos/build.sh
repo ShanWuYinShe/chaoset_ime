@@ -81,7 +81,14 @@ swift_universal() {
       x86_64) target="x86_64-apple-macos$MIN_MACOS" ;;
       *) echo "未知架构: $arch" >&2; return 1 ;;
     esac
-    swiftc -O -module-cache-path "$MODCACHE" -target "$target" $fws "$@" -o "$out.$arch" || return 1
+    # 链接 C++ 桥接对象时同时链接 libc++（Slint 生成头依赖 std::*）。
+    local extra_ld=""
+    for arg in "$@"; do
+      case "$arg" in
+        *.o) extra_ld="-lc++" ;;
+      esac
+    done
+    swiftc -O -module-cache-path "$MODCACHE" -target "$target" $fws "$@" $extra_ld -o "$out.$arch" || return 1
   done
   if [ $(echo $ARCHS | wc -w) -gt 1 ]; then
     lipo -create "$out".* -output "$out"
