@@ -49,12 +49,12 @@ var gearContracts = []numericContract{
 
 // checkNumericContracts 对比 mac/Windows 两端的同名 pt 常量，返回成功提取的值。
 func checkNumericContracts(fsys fs.FS, problems *[]string, group string, contracts []numericContract) map[string]float64 {
-	slintText, err := readText(fsys, "shims/settings/ui/candidate.slint")
+	slintText, err := readVisualFileChecked(fsys, "shims/settings/ui/candidate.slint")
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 candidate.slint 失败：%v", group, err))
 		return nil
 	}
-	svgText, err := readText(fsys, "shims/settings/ui/icons/gear.svg")
+	svgText, err := readVisualFileChecked(fsys, "shims/settings/ui/icons/gear.svg")
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 icons/gear.svg 失败：%v", group, err))
 		return nil

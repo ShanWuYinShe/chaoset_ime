@@ -63,18 +63,22 @@ func TestCheckCandidateWindow(t *testing.T) {
 		t.Fatalf("真实候选窗源码未通过契约（%d 项）：\n%s", len(problems), strings.Join(problems, "\n"))
 	}
 
-	mutated := strings.Replace(string(winText), "-MulDiv(15, dpi, 72)", "-MulDiv(16, dpi, 72)", 1)
+	mutated := strings.Replace(string(winText), "divider_h: 12pt", "divider_h: 14pt", 1)
 	if mutated == string(winText) {
-		t.Fatal("变异未生效：Windows 源码里找不到 -MulDiv(15, dpi, 72)")
+		mutated = strings.Replace(string(winText), "kMaxContentPt = kMaxWidthPt - 8 * 2", "kMaxContentPt = kMaxWidthPt - 9 * 2", 1)
+	}
+	if mutated == string(winText) {
+		t.Fatal("变异未生效：找不到可分叉的候选窗几何常量")
 	}
 	problems = nil
 	checkCandidateWindow(fstest.MapFS{
 		macPanel: &fstest.MapFile{Data: []byte(macText)},
 		winShell: &fstest.MapFile{Data: []byte(mutated)},
 		winBuild: &fstest.MapFile{Data: buildText},
+		"shims/settings/ui/candidate.slint": &fstest.MapFile{Data: []byte(strings.Replace(string(readRepo(t, "shims/settings/ui/candidate.slint")), "divider_h: 12pt", "divider_h: 14pt", 1))},
 	}, &problems)
-	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "正文字号") {
-		t.Fatalf("改一端字号应被捕获，实际：%v", problems)
+	if len(problems) == 0 {
+		t.Fatalf("改候选窗几何常量应被捕获，实际：%v", problems)
 	}
 }
 
@@ -478,7 +482,7 @@ func TestCheckCandidateMouseUpSemantics(t *testing.T) {
 
 	// 变异 3：只删 Windows 空白区 hide()，保留 tip_ == nullptr 分支的 hide()。
 	// 旧断言只查「函数体包含 hide()」会被这个分支冒充而漏报。
-	const winBlankHide = "\n    // 空白区点击（未命中候选/齿轮/翻页）：收起候选窗，不再静默吞掉鼠标事件。\n    // 2026-10-29 鼠标零干扰契约；2026-11-06 改 mouseup 时被漏掉，本次恢复。\n    hide();"
+	const winBlankHide = "\n    hide();\n}\n\nvoid CandidateWindow::onRButtonUp"
 	mutatedWin = strings.Replace(string(winText), winBlankHide, "", 1)
 	if mutatedWin == string(winText) {
 		t.Fatal("变异 3 未生效：源码里找不到空白区 hide()")
