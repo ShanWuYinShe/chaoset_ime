@@ -337,7 +337,7 @@ func checkSettingsVisualTokens(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, group, "shims/windows/build.sh",
 		"Slint-cpp", "slint_cpp", "candidate.h")
 	checkContains(fsys, problems, group, "shims/windows/package_msvc.sh",
-		"Slint-cpp", "slint_cpp", "candidate.h")
+		"Slint-cpp", "slint_cpp.lib", "candidate.h")
 	// 禁止色：系统蓝/冷灰/旧橙不得回到设置中心。
 	forbidden := []string{"0A84FF", "F5EFE6", "FFFCF7", "C9703F", "A85427", "E8DCCC", "F6E6D9", "D16B29", "994014"}
 	clean := strings.ToUpper(stripCppComments(slintText))
