@@ -131,7 +131,7 @@ if command -v cygpath >/dev/null 2>&1 && command -v cmd.exe >/dev/null 2>&1; the
   WIN_SRC=$(cygpath -w "$SETTINGS_SRC")
   WIN_DST=$(cygpath -w "$OUTDIR/chaoset-settings.exe")
   cmd.exe //c copy /Y "$WIN_SRC" "$WIN_DST" >/dev/null || {
-    echo "错误：cmd copy 设置中心失败（$WIN_SRC -> $WIN_DST）" >&2
+    echo "错误：cmd copy 设置中心失败（${WIN_SRC} -> ${WIN_DST}）" >&2
     exit 1
   }
 else
