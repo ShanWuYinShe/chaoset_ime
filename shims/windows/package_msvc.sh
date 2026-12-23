@@ -117,19 +117,6 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
   exit 1
 fi
-echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
-echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
-cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
-
-# 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
-DLL_SRCS=""
-for f in shims/windows/src/*.cpp; do
-  if [ "$f" != "shims/windows/src/ui_main.cpp" ]; then
-    DLL_SRCS="$DLL_SRCS $f"
-  fi
-done
-DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
-
 # 候选窗 Slint C++ 运行时（与 build.sh 同版本）：candidate.h 由 shims/settings/build.rs
 # 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
 SLINT_CPP_VERSION=1.19.0
@@ -150,6 +137,22 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
 fi
 SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
 SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done)"
+
+echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
+echo "SETTINGS_SRC=$SETTINGS_SRC OUTDIR=$OUTDIR"
+cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe" 2>&1 || {
+  echo "错误：cp 设置中心失败（${SETTINGS_SRC} -> ${OUTDIR}/chaoset-settings.exe）" >&2
+  exit 1
+}
+
+# 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
+DLL_SRCS=""
+for f in shims/windows/src/*.cpp; do
+  if [ "$f" != "shims/windows/src/ui_main.cpp" ]; then
+    DLL_SRCS="$DLL_SRCS $f"
+  fi
+done
+DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
 
 # 7. MSVC 编译 64 位 ChaosetIME.dll
 #    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
