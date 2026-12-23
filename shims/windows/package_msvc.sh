@@ -122,11 +122,8 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
   fi
-  ( unset MSYS2_ARG_CONV_EXCL; cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll" ) || {
-    echo "错误：复制 Slint-cpp DLL 失败" >&2
-    exit 1
-  }
 fi
+cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll"
 
 
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
