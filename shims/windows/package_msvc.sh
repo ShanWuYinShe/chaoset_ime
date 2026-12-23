@@ -134,7 +134,7 @@ if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
     echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
     exit 1
   fi
-  cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll"
+  ( unset MSYS2_ARG_CONV_EXCL; cp "$SLINT_CPP_DIR/lib/slint_cpp.dll" "$OUTDIR/slint_cpp.dll" )
 fi
 SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
 SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done)"
