@@ -446,11 +446,9 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 			*problems = append(*problems, fmt.Sprintf(group+"：candidate.slint 内容上限=%g，期望 630pt", want))
 		}
 	}
-	// 候选窗必须使用 Slint 自带后端（含 alpha/SVG 抗锯齿），禁止退回 RGB-only 手copy缓冲。
+	// Windows 候选窗必须使用 Slint 自带后端（含 alpha/SVG 抗锯齿），禁止退回 RGB-only 手copy缓冲。
 	checkExcludes(fsys, problems, groupCandidateGeometry, "shims/windows/src/candidate_window.cpp",
 		"create_window_adapter() override", "slint_rgb", "SoftwareRenderer")
-	checkExcludes(fsys, problems, groupCandidateGeometry, "shims/macos/src/CandidateSlintBridge.cpp",
-		"create_window_adapter() override", "SoftwareRenderer")
 	// 无障碍基础能力不能退化：候选窗必须处理 WM_GETOBJECT 并动态加载 UIA。
 	checkContains(fsys, problems, groupCandidateGeometry, winShell,
 		"WM_GETOBJECT", "UiaRootObjectId", "uiautomationcore.dll", "kMaxContentPt", "kMaxRows")

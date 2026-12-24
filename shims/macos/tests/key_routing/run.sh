@@ -39,16 +39,9 @@ for f in src/*.swift; do
   fi
   SRCS+=("$f")
 done
-# 候选窗 Slint 桥接：CandidatePanelView 引用 chaoset_slint_*，与 build.sh 同口径
-# 按架构链接——arm64 用真实 Slint-cpp 运行时与桥接对象，x86_64 用空桩对象。
-SLINT_LINK=("build/CandidateSlintBridge.${ARCH}.o")
-if [ "$ARCH" = "arm64" ]; then
-  SLINT_LINK+=("build/slint-cpp/lib/libslint_cpp.dylib" -lc++ \
-    -Xlinker -rpath -Xlinker "$BUILD/slint-cpp/lib")
-fi
 swiftc -O -module-cache-path "$BUILD/modulecache" -target "$TARGET" \
   -framework InputMethodKit -framework AppKit \
-  tests/key_routing/main.swift "${SRCS[@]}" "${SLINT_LINK[@]}" \
+  tests/key_routing/main.swift "${SRCS[@]}" \
   -o "$BUILD/key_routing"
 
 TMP=$(mktemp -d)

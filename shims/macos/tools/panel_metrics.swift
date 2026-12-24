@@ -51,6 +51,15 @@ import Foundation
     }
 
     static func main() {
+        // 用一组固定候选驱动一次真实布局（divider 导出需要 size）
+        let items = ["今天", "今天时间", "明天", "昨天", "半天", "白天"]
+        let view = CandidatePanelView(frame: NSRect(x: 0, y: 0, width: 800, height: 40))
+        view.appearance = NSAppearance(named: .aqua)
+        let list = items.enumerated().map { i, text in
+            CandidatePanelView.Item(text: text, fromUser: i == 0)
+        }
+        let size = view.layout(candidates: list, page: 0, pageCount: 3)
+
         // 布局常量（与 Go 侧 skin/skin.go 字段一一对应；附加字段供 C 段自检）
         let layout = CandidatePanelView.LayoutSnapshot.current
         var out: [String: Any] = [:]
@@ -74,16 +83,12 @@ import Foundation
             "maxRows": layout.maxRows,
             "minWidth": layout.minWidth,
         ]
-        // 分栏线几何（2026-12 候选窗迁移 Slint 后由 candidate.slint 的
-        // CandidateTheme.divider_h=12pt 与单行内容高决定：padding*2 +
-        // (textH + pillMargin*2) = 41pt，分割线垂直居中）。
-        // 不再调用 CandidatePanelView.layout：Slint 的 preferred-height
-        // 在无窗口的命令行指标工具里不参与布局求值，读到的只有兜底 20pt。
-        let divH = ceil(layout.textH * 55 / 100)
-        let singleLineH = layout.padding * 2 + layout.textH + layout.pillMargin * 2
+        // 分栏线几何（关键漂移点，2026-10-26 审查实证漂移处；此前导出后
+        // visual-parity 无人消费，2026-10-30 起 C 段做期望值断言）。
+        let divH = layout.textH * 55 / 100
         out["divider"] = [
             "height": Double(divH),
-            "y": Double((singleLineH - divH) / 2),
+            "y": Double((size.height - divH) / 2),
         ]
         // 配色：浅色 + 深色两套，Go↔Swift 逐色比对
         out["colors"] = colors(CandidateTheme.theme(dark: false))

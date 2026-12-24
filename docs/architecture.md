@@ -244,8 +244,8 @@ Windows 只有 `chaosetctl.exe`。）
 | `ui/tokens.slint` | 21 项视觉令牌定义（深色/浅色配色、卡片圆角、几何尺寸） | ≤100 |
 | `ui/components.slint` | 自绘组件（ChaosSwitch 开关、ChoicePill 胶囊、ChaosButton、Card 卡片、ShortcutRow 快捷键行） | ≤400 |
 | `ui/candidate_preview.slint` | 设置中心「外观主题」内的候选窗微预览条（与真实候选窗同视觉语言） | ≤160 |
-| `ui/candidate.slint` | 三端候选窗共用的 Slint 组件（13 项主题色/几何令牌、SVG 齿轮与上下箭头、蓝色预选胶囊、双箭头分页器）；macOS/Windows 壳经 slint-cpp 共用，替代旧 AppKit/GDI 手绘 | ≤320 |
-| `generated/candidate.h` | `candidate.slint` 由 `build.rs` 生成的 C++ 运行时头（Slint-cpp 1.19.0），供两端壳直接 include | 自动生成 |
+| `ui/candidate.slint` | Windows 64 位候选窗的 Slint 组件（13 项主题色/几何令牌、SVG 齿轮与上下箭头、蓝色预选胶囊、双箭头分页器）；macOS 仍由 AppKit 在 `NSPanel` 内容视图内自绘 | ≤320 |
+| `generated/candidate.h` | `candidate.slint` 由 `build.rs` 生成的 C++ 运行时头（Slint-cpp 1.19.0），供 Windows 64 位壳直接 include | 自动生成 |
 | `ui/app.slint` | 主设置窗口：640×560pt，148pt 左导航列（输入、词库、关于），右侧卡片式分组布局（卡片按内容自然高度、底部 spacer 吸收多余高度） | ≤500 |
 | `src/bridge.rs` | CLI 桥接：经同目录 `chaosetctl` 读写 `config`/`userdict`/`import`，并重启 daemon | ≤300 |
 | `src/open_url.rs` | 系统默认浏览器打开链接（检查更新/项目主页，用户点击冷路径） | ≤60 |
