@@ -105,22 +105,6 @@ cp crates/target/release/chaosetctl.exe "$OUTDIR/chaosetctl.exe"
 cargo build --release --bin chaosetd --manifest-path crates/Cargo.toml
 cp crates/target/release/chaosetd.exe "$OUTDIR/chaosetd.exe"
 
-# 候选窗 Slint C++ 运行时（与 build.sh 同版本）：candidate.h 由 shims/settings/build.rs
-# 随仓库生成；只新增这一段，保持原有 MSYS2_ARG_CONV_EXCL / rc.exe / cp 机制不变。
-SLINT_CPP_VERSION=1.19.0
-SLINT_CPP_DIR=build/slint-cpp-msvc
-if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
-  mkdir -p "$SLINT_CPP_DIR"
-  curl -fsSL --retry 2 \
-    "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe" \
-    -o "$SLINT_CPP_DIR/installer.exe" || { echo "错误：下载 Slint-cpp 失败" >&2; exit 1; }
-  "$SLINT_CPP_DIR/installer.exe" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR")" || { echo "错误：Slint-cpp 安装器失败" >&2; exit 1; }
-  if [ ! -f "$SLINT_CPP_DIR/lib/slint_cpp.lib" ]; then
-    echo "错误：Slint-cpp 运行时解压失败（缺少 slint_cpp.lib）" >&2
-    exit 1
-  fi
-fi
-
 # 5. 统一设置中心 (chaoset-settings.exe)：Windows 唯一设置 UI，**必须**随包分发。
 #    产物由 `make build-settings-windows` 在 Windows runner 原生构建；缺失即
 #    打包失败——壳里已删除原生设置窗，不存在任何回退窗口。
@@ -133,38 +117,30 @@ if [ ! -f "$SETTINGS_SRC" ]; then
   echo "      请先运行 make build-settings-windows（需要 Windows MSVC/Rust 工具链）。" >&2
   exit 1
 fi
-SLINT_CPP_INCLUDE="-I$SLINT_CPP_DIR/include/slint -I$SLINT_CPP_DIR/include -Ishims/settings/generated"
-SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/slint_cpp.lib"
-
 echo "==> 拷贝统一设置中心 (chaoset-settings.exe)..."
 cp "$SETTINGS_SRC" "$OUTDIR/chaoset-settings.exe"
 
 # 6. 确定 C++ 源码列表 (排除 ui_main.cpp)
 DLL_SRCS=""
 for f in shims/windows/src/*.cpp; do
-  if [ "$f" != "shims/windows/src/ui_main.cpp" ] && [ "$f" != "shims/windows/src/candidate_window_x86.cpp" ]; then
+  if [ "$f" != "shims/windows/src/ui_main.cpp" ]; then
     DLL_SRCS="$DLL_SRCS $f"
   fi
 done
 DLL_SRCS="$DLL_SRCS shims/common/ipc/core.cpp"
-DLL_NO_SLINT_SRCS=""
-for f in $DLL_SRCS; do
-  [ "$f" = "shims/windows/src/candidate_window.cpp" ] || DLL_NO_SLINT_SRCS="$DLL_NO_SLINT_SRCS $f"
-done
-DLL_NO_SLINT_SRCS="$DLL_NO_SLINT_SRCS shims/windows/src/candidate_window_x86.cpp"
 
 # 7. MSVC 编译 64 位 ChaosetIME.dll
 #    三次 cl.exe 都带 /Fo 把 .obj 导入 ${OUTDIR}：不加时 .obj 落在当前目录（仓库根），
 #    污染工作树、还得靠 .gitignore 兜底。路径用正斜杠收尾而不是尾反斜杠——
 #    build32.bat 里 `\\"` 会被 cl 的 argv 解析当作转义引号，参数就断了。
 echo "==> MSVC 编译 64 位 ChaosetIME.dll..."
-cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 \
+cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 \
   /DCHAOSET_VERSION="\"$VERSION\"" \
   /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS \
-  /DCHAOSET_WIN_SLINT_CANDIDATE /Ishims/windows/src /Ishims/common/ipc $SLINT_CPP_INCLUDE \
+  /Ishims/windows/src /Ishims/common/ipc \
   /Fo:"$OUTDIR/" \
   /Fe:"$OUTDIR/ChaosetIME.dll" \
-  $DLL_SRCS "$OUTDIR/chaoset64.res" "$SLINT_CPP_LIB" \
+  $DLL_SRCS "$OUTDIR/chaoset64.res" \
   /link /DEF:shims/windows/resources/ChaosetIME.def \
   ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 
@@ -199,6 +175,7 @@ if [ -z "$VCVARS32" ] && [ -n "${VSINSTALLDIR:-}" ]; then
     VCVARS32="${VSINSTALLDIR}VC\\Auxiliary\\Build\\vcvars32.bat"
   fi
 fi
+echo "==> 32 位编译环境脚本: $VCVARS32"
 
 cat << EOF > build32.bat
 @echo off
@@ -207,7 +184,7 @@ if errorlevel 1 (
   echo Error: vcvars failed
   exit /b 1
 )
-cl.exe /nologo /std:c++20 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_NO_SLINT_SRCS "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
+cl.exe /nologo /std:c++17 /O2 /W4 /LD /EHsc /utf-8 /DCHAOSET_VERSION=\\"$VERSION\\" /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /Ishims/windows/src /Ishims/common/ipc /Fo:"$OUTDIR/" /Fe:"$OUTDIR/ChaosetIME32.dll" $DLL_SRCS "$OUTDIR/chaoset32.res" /link /DEF:shims/windows/resources/ChaosetIME.def ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib comdlg32.lib imm32.lib
 if errorlevel 1 (
   echo Error: 32-bit cl.exe failed
   exit /b 1

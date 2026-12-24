@@ -23,8 +23,6 @@ i-slint-backend-testing = "1.9"
 
 [build-dependencies]
 slint-build = "1.9"
-i-slint-compiler = { version = "1.9", default-features = false, features = ["cpp"] }
-futures-lite = "2"
 
 [profile.release]
 opt-level = 3

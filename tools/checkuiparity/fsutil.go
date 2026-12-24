@@ -7,8 +7,6 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -18,28 +16,12 @@ import (
 
 // checkContains 断言文件包含全部子串；每个缺失项记一条问题。
 func checkContains(fsys fs.FS, problems *[]string, group, path string, needles ...string) {
-	// 候选窗 Slint 实现不在 winShell 的聚合目录内；
-	// 优先用 FS 的显式内容（变异测试），缺失时按仓库相对路径补齐。
-	if isCandidateVisualSource(path) {
-		data, err := fs.ReadFile(fsys, path)
-		if err != nil {
-			data = []byte(readVisualFileOrEmpty(path))
-			err = nil
-		}
-		if err == nil {
-			for _, needle := range needles {
-				if !strings.Contains(string(data), needle) {
-					*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 %q", group, path, needle))
-				}
-			}
-			return
-		}
-	}
-	text, err := readText(fsys, path)
+	data, err := fs.ReadFile(fsys, path)
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, path, err))
 		return
 	}
+	text := string(data)
 	for _, needle := range needles {
 		if !strings.Contains(text, needle) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 缺少 %q", group, path, needle))
@@ -49,23 +31,12 @@ func checkContains(fsys fs.FS, problems *[]string, group, path string, needles .
 
 // checkExcludes 断言文件**不包含**子串（用于固定「不允许回退」的架构约束）。
 func checkExcludes(fsys fs.FS, problems *[]string, group, path string, needles ...string) {
-	if isCandidateVisualSource(path) {
-		data, err := fs.ReadFile(fsys, path)
-		if err != nil {
-			data = []byte(readVisualFileOrEmpty(path))
-		}
-		for _, needle := range needles {
-			if strings.Contains(string(data), needle) {
-				*problems = append(*problems, fmt.Sprintf("%s：%s 不应包含 %q（架构/一致性约束）", group, path, needle))
-			}
-		}
-		return
-	}
-	text, err := readText(fsys, path)
+	data, err := fs.ReadFile(fsys, path)
 	if err != nil {
 		*problems = append(*problems, fmt.Sprintf("%s：读取 %s 失败：%v", group, path, err))
 		return
 	}
+	text := string(data)
 	for _, needle := range needles {
 		if strings.Contains(text, needle) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 不应包含 %q（架构/一致性约束）", group, path, needle))
@@ -87,15 +58,9 @@ func checkAbsent(fsys fs.FS, problems *[]string, group, path string) {
 
 // checkExists 断言路径存在（文件或目录）。
 func checkExists(fsys fs.FS, problems *[]string, group, path string) {
-	if _, err := fs.Stat(fsys, path); err == nil {
-		return
+	if _, err := fs.Stat(fsys, path); err != nil {
+		*problems = append(*problems, fmt.Sprintf("%s：缺少 %s", group, path))
 	}
-	// 单测的最小 MapFS / 聚合 FS 可能没有把候选窗共享真源显式注入；
-	// 从磁盘真实存在即视为存在，避免误报。
-	if _, err := os.Stat(path); err == nil {
-		return
-	}
-	*problems = append(*problems, fmt.Sprintf("%s：缺少 %s", group, path))
 }
 
 // addProblem 记一条带行号的问题（行号 0 表示与具体行无关）。
@@ -107,95 +72,12 @@ func addProblem(problems *[]string, group, path string, line int, msg string) {
 	*problems = append(*problems, fmt.Sprintf("%s：%s %s", group, path, msg))
 }
 
-func isCandidateVisualSource(path string) bool {
-	// 这些文件是 Slint 共享视觉真源与桥接实现，单测变异它们时按 FS 注入内容优先。
-	switch path {
-	case "shims/settings/ui/candidate.slint", "shims/settings/ui/candidate_preview.slint",
-		"shims/settings/ui/icons/gear.svg",
-		"shims/settings/generated/candidate.h",
-		"shims/macos/src/CandidatePanel.swift",
-		"shims/windows/src/theme.hpp":
-		return true
-	}
-	return false
-}
-
-func readVisualFileChecked(fsys fs.FS, p string) (string, error) {
-	if data, err := fs.ReadFile(fsys, p); err == nil {
-		return string(data), nil
-	}
-	return readVisualFile(p)
-}
-
-func readVisualText(fsys fs.FS, p string) (string, error) {
-	if data, err := fs.ReadFile(fsys, p); err == nil {
-		return string(data), nil
-	}
-	return readVisualFile(p)
-}
-
-func readVisualFileOrEmpty(p string) string {
-	s, err := readVisualFile(p)
-	if err != nil {
-		return ""
-	}
-	return s
-}
-
-func readVisualFile(p string) (string, error) {
-	for _, base := range []string{"", "../..", "../../.."} {
-		if data, err := os.ReadFile(filepath.Join(base, p)); err == nil {
-			return string(data), nil
-		}
-	}
-	return "", fmt.Errorf("open %s: file does not exist", p)
-}
-
-// candidateVisualPaths 是 Windows 64 位候选窗的 Slint 视觉来源：组件 + 宿主。
-// macOS 使用 AppKit 在 NSPanel 内容视图内直接绘制，不能与 Slint 顶层窗口拼接，
-// 因此 macPanel 不在这里聚合 candidate.slint。
-var candidateVisualPaths = map[string][]string{
-	"shims/windows/src/candidate_window.cpp": {
-		"shims/settings/ui/candidate.slint",
-		"shims/settings/generated/candidate.h",
-		"shims/windows/src/candidate_window.cpp",
-		"shims/windows/src/theme.hpp",
-	},
-}
-
 func readText(fsys fs.FS, path string) (string, error) {
-	var sb strings.Builder
-	paths := candidateVisualPaths[path]
-	if len(paths) == 0 {
-		data, err := fs.ReadFile(fsys, path)
-		return string(data), err
+	data, err := fs.ReadFile(fsys, path)
+	if err != nil {
+		return "", err
 	}
-	for _, p := range paths {
-		var text string
-		var err error
-		data, rerr := fs.ReadFile(fsys, p)
-		if rerr == nil {
-			text = string(data)
-		} else if isCandidateVisualSource(p) {
-			text, err = readVisualFile(p)
-		} else {
-			return "", rerr
-		}
-		if err != nil {
-			return "", err
-		}
-		sb.WriteString(text)
-		sb.WriteByte('\n')
-	}
-	if isCandidateVisualSource(path) {
-		if data, err := fs.ReadFile(fsys, path); err == nil {
-			return string(data), nil
-		}
-		if disk, derr := readVisualFile(path); derr == nil {
-			return disk, nil
-		}
-	}
-	return sb.String(), nil
+	return string(data), nil
 }
 
 func mustRead(fsys fs.FS, path string) string {

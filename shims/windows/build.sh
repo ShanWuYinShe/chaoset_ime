@@ -91,53 +91,17 @@ gen_rc build/chaoset.gen.rc "Chaoset 拼音输入法 TSF 前端" "ChaosetIME" "C
 # settings_launcher）独立编译。
 # wave2 已完成 TIP 类拆分，win32.cpp 129 行，≤2000 目标达成）
 # 用 wildcard 后新增模块不需要再手改这份清单；UI 宿主仍然只编 ui_main.cpp。
-#
-# 候选窗视觉由 shims/settings/ui/candidate.slint 统一提供（Slint-cpp 1.19.0
-# 运行时）：下载/解压官方 Slint-cpp 发行包到 build/slint-cpp（只含 slint.h +
-# libslint_cpp.a，不引入 Go/额外守护进程），编译 candidate_window.cpp 时
-# include 仓库内的 generated/candidate.h 并按静态库链接。
-SLINT_CPP_VERSION=1.19.0
-SLINT_CPP_DIR=build/slint-cpp
-SLINT_CPP_ARCHIVE="$SLINT_CPP_DIR/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe"
-if [ ! -f "$SLINT_CPP_DIR/include/slint/slint.h" ]; then
-  mkdir -p "$SLINT_CPP_DIR"
-  curl -fsSL --retry 2     "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-win64-MSVC-AMD64.exe"     -o "$SLINT_CPP_ARCHIVE"
-  # NSIS 自解压包：用 7z（若可用）或万用的 python 定位 CAB/PE 段提取太脆弱，
-  # 这里直接静默安装到 build/slint-cpp/install，再把 include/lib 汇总到上层。
-  if command -v 7z >/dev/null 2>&1; then
-    7z x -y -o"$SLINT_CPP_DIR/extracted" "$SLINT_CPP_ARCHIVE" >/dev/null
-  else
-    "$SLINT_CPP_ARCHIVE" /S /D="$(cygpath -w "$PWD/$SLINT_CPP_DIR/extracted")" || true
-  fi
-  found_inc=$(find "$SLINT_CPP_DIR/extracted" -path '*/include/slint/slint.h' | head -1)
-  found_lib=$(find "$SLINT_CPP_DIR/extracted" -iname 'slint_cpp.lib' -o -iname 'libslint_cpp.a' | head -1)
-  # 收集自带 winit 后端与 FemtoVG/Skia 渲染器静态库（若有）
-  if [ -z "$found_inc" ] || [ -z "$found_lib" ]; then
-    echo "错误：Slint-cpp 运行时解压失败（缺少 slint.h 或 slint_cpp 库）" >&2
-    exit 1
-  fi
-  mkdir -p "$SLINT_CPP_DIR/include/slint" "$SLINT_CPP_DIR/lib"
-  cp -R "$(dirname "$(dirname "$found_inc")")/include/." "$SLINT_CPP_DIR/include/"
-  cp "$found_lib" "$SLINT_CPP_DIR/lib/slint_cpp.lib"
-  find "$SLINT_CPP_DIR/extracted" -name 'libslint_backend_*.a' -o -name 'libslint_renderer_*.a' | while read -r lib; do
-    cp "$lib" "$SLINT_CPP_DIR/lib/"
-  done
-fi
 DLL_SRCS=""
 for f in src/*.cpp; do
   if [ "$f" != "src/ui_main.cpp" ]; then
     DLL_SRCS="$DLL_SRCS $f"
   fi
 done
-"$CXXWIN" -std=c++20 -O2 -Wall -Wextra -shared -static -Wl,--export-all-symbols \
-  -Isrc -I../common/ipc -I../settings/generated -I"$SLINT_CPP_DIR/include/slint" \
-  -I"$SLINT_CPP_DIR/include" \
-  -DCHAOSET_WIN_SLINT_CANDIDATE \
+"$CXXWIN" -std=c++17 -O2 -Wall -Wextra -shared -static -Wl,--export-all-symbols \
+  -Isrc -I../common/ipc \
   -DCHAOSET_VERSION="\"$VERSION\"" \
   -o build/ChaosetIME.dll \
-  $DLL_SRCS ../common/ipc/core.cpp build/chaoset_rc.o "$SLINT_CPP_DIR/lib/slint_cpp.lib" \
-  $(for lib in "$SLINT_CPP_DIR"/lib/libslint_backend_*.a "$SLINT_CPP_DIR"/lib/libslint_renderer_*.a; do [ -f "$lib" ] && echo "$lib"; done) \
-  -lstdc++ \
+  $DLL_SRCS ../common/ipc/core.cpp build/chaoset_rc.o \
   -lole32 -loleaut32 -luuid -luser32 -lkernel32 -ladvapi32 -lgdi32 -lshell32 -lcomdlg32 -limm32
 if x86_64-w64-mingw32-objdump -h build/ChaosetIME.dll | command grep -qi "\.rsrc"; then
   echo "  图标与版本资源已嵌入（.rsrc 段存在）"
@@ -211,7 +175,7 @@ echo "[4/4] 交叉编译单例 UI 宿主 chaoset-ui.exe..."
 # 产品名/公司/版本，且 FileDescription 指向「UI 宿主」而非前端 DLL。
 gen_rc build/ui.gen.rc "Chaoset 拼音输入法 UI 宿主（托盘中英状态 + 设置中心入口）" "chaoset-ui" "chaoset-ui.exe" 1 '1 24 "chaoset-ui.manifest"'
 "$WINDRES" -c 65001 -I resources build/ui.gen.rc -O coff -o build/ui_rc.o
-"$CXXWIN" -std=c++20 -O2 -Wall -Wextra -municode -mwindows -static \
+"$CXXWIN" -std=c++17 -O2 -Wall -Wextra -municode -mwindows -static \
   -o build/chaoset-ui.exe src/ui_main.cpp build/ui_rc.o
 # 不得静态导入 ChaosetIME.dll：必须 LoadLibrary，否则 DLL 与 exe 版本/路径
 # 不一致时整个 UI 宿主起不来（且无法给出可读错误）。

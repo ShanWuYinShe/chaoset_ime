@@ -4,9 +4,6 @@ pub mod events_settings;
 pub mod open_url;
 
 slint::include_modules!();
-// candidate.rs 由 build.rs 的第二次 slint_build 生成，按绝对路径 include
-// （SLINT_INCLUDE_GENERATED 已被 app.slint 覆盖为 app.rs）。
-include!(concat!(env!("OUT_DIR"), "/candidate.rs"));
 
 pub fn detect_system_dark() -> bool {
     #[cfg(target_os = "macos")]
