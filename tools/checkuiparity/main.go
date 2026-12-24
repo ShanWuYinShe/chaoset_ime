@@ -3,8 +3,8 @@
 // 核心前提：设置 UI 只有一份实现——Slint 统一设置中心（shims/settings，
 // 产物 chaoset-settings）。macOS / Windows / Linux 壳只保留「启动设置中心」的
 // 启动器（SettingsLauncher.swift / settings_launcher.cpp / chaoset-setup POSIX
-// 启动器），不再各自实现设置窗。候选窗仍为 mac AppKit / Windows GDI 双实现、
-// Linux 用 ibus 面板。
+// 启动器），不再各自实现设置窗。候选窗仍为 mac AppKit / Windows Direct2D
+// （失败回退 GDI）双实现、Linux 用 ibus 面板。
 //
 // 检查范围：
 //  1. 设置中心契约：Slint 骨架/页面/文案/视觉令牌 + 三端启动入口 + 打包必带；

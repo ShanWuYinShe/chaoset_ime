@@ -186,7 +186,7 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Activate(ITfThreadMgr* ptim, TfClientId ti
     }
     // UILess 官方协商接口（ITfUIElementMgr 是 ThreadMgr 标准接口）：仅
     // uilessThread_ 线程使用（render 协商候选），普通宿主零开销。QI 失败
-    // 不致命——render 据此走 GDI 自绘兜底。
+    // 不致命——render 据此走本壳自绘兜底（Direct2D，失败回退 GDI）。
     if (uilessThread_ && uiElementMgr_ == nullptr && tm_ != nullptr) {
         tm_->QueryInterface(IID_ITfUIElementMgr,
                             reinterpret_cast<void**>(&uiElementMgr_));
@@ -258,7 +258,7 @@ DWORD dwFlags) {
         uilessThread_ = true;  // UILess 线程：候选经官方 ITfUIElementMgr 协商
         // UILess 线程（Dota 2/CS2/Deadlock 等 Source 2 与 SDL2 宿主以
         // TF_TMF_UIELEMENTENABLEDONLY 激活 TSF）：**照常激活**，候选窗仍由
-        // 本壳 GDI 自绘浮窗呈现，绝不依赖宿主代绘。旧实现在此直接不激活——
+        // 本壳自绘浮窗呈现（Direct2D，失败回退 GDI），绝不依赖宿主代绘。旧实现在此直接不激活——
         // 本壳不实现 ITfUIElementMgr，等于把整个游戏输入场景让出去：输入法
         // 在游戏里收不到任何按键，表现为「只能输入字母」（2026-11-15 用户
         // 反馈）。Valve 游戏的白名单只挡宿主代绘候选（SDL2 对 BeginUIElement

@@ -34,7 +34,7 @@ static bool isFullscreenSuppressEnabled() {
 
 // UILess 线程激活开关（2026-11-15 游戏输入）：注册表键 HKCU\Software\Chaoset
 // 的 UILessActivate（DWORD，缺省 1）。游戏/全屏等 UILess 宿主里照常激活本输入法
-// （候选窗由本壳 GDI 自绘，不依赖宿主代绘）；设 0 恢复旧「不激活」行为——
+// （候选窗由本壳自绘，Direct2D 失败回退 GDI，不依赖宿主代绘）；设 0 恢复旧「不激活」行为——
 // 本输入法在 UILess 宿主完全隐身（等于游戏里只能打字母），仅供个别宿主
 // 异常时回退使用。
 static bool isUilessActivateEnabled() {
@@ -176,7 +176,7 @@ bool cachedUilessActivate() {
 }
 
 // UILess 官方协商开关（2026-11-15 通用化改版）：注册表键 HKCU\Software\Chaoset
-// 的 UiElementRender（DWORD，缺省 0）。UILess 宿主候选**默认 GDI 自绘**（锚点
+// 的 UiElementRender（DWORD，缺省 0）。UILess 宿主候选**默认自绘（Direct2D，失败回退 GDI）**（锚点
 // 三级兜底 + 退化矩形防线，对一切宿主通用、无宿主名单）；设 1 启用微软
 //《UI less mode》官方协商（ITfUIElementMgr/ITfCandidateListUIElement）——
 // 供未来会正确渲染候选的 UILess 宿主使用（实测 Dota 2 等游戏宿主渲染位置

@@ -153,6 +153,14 @@ if x86_64-w64-mingw32-objdump -p build/ChaosetIME.dll | command grep -qi 'DLL Na
 fi
 echo "  UIA 动态加载自检通过（无 uiautomationcore 静态导入）"
 
+# Direct2D/DirectWrite 必须动态加载（candidate_d2d.cpp 用 LoadLibrary/GetProcAddress）：
+# 不给 DLL 增加 d2d1.dll/dwrite.dll 静态导入，旧系统缺失时初始化失败走 GDI 回退。
+if x86_64-w64-mingw32-objdump -p build/ChaosetIME.dll | command grep -Eqi 'DLL Name:.*(d2d1|dwrite)'; then
+  echo "错误：ChaosetIME.dll 静态导入了 d2d1/dwrite（必须动态加载并回退 GDI）" >&2
+  exit 1
+fi
+echo "  Direct2D/DirectWrite 动态加载自检通过（无 d2d1/dwrite 静态导入）"
+
 # 设置 UI 的唯一入口是统一设置中心 chaoset-settings.exe（启动器编在 DLL 内）：
 # 用 python3 查 UTF-16LE 宽字符串，防止 settings_launcher.cpp 被误移出 DLL 源集合。
 if ! python3 - <<'PY'

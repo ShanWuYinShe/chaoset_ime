@@ -451,7 +451,7 @@ private:
     bool uiElementShown_ = false;
     // render 的候选协商入口：snapshot + Begin/Update；返回 uiElementShown_
     // （true = 宿主接管渲染）。无 UILess 线程/接口缺失/协商失败一律 false
-    // （render 走 GDI 自绘兜底，绝不丢候选）。
+    // （render 走本壳自绘兜底：Direct2D，失败回退 GDI；绝不丢候选）。
     bool presentCandidatesUiElement();
     // EndUIElement 收口（幂等）：组词结束/合成终止/退场的所有路径调用。
     void endCandidatesUiElement();
@@ -483,6 +483,8 @@ public:
     // 定义见 tip_candidates.cpp）。
     void showSettingsWindow() override;
     bool isAssociatePanel() const override;
+    // 锚点坐标所在宿主窗口（候选窗物理像素坐标转换用；只读 render 缓存的 composeHostWnd_）。
+    HWND anchorHostWindow() const override;
     // 右键菜单 owner（候选窗右键删除用，issue #1）：返回本进程的宿主窗口，
     // 让菜单以「本来就是前台的宿主窗口」为 owner，避免激活候选窗自身导致宿主
     // 文档失去 TSF 焦点（实现见 tip_candidates.cpp）。

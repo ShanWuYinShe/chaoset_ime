@@ -237,6 +237,14 @@ dumpbin.exe /EXPORTS "$OUTDIR/ChaosetIME32.dll" | grep -q DllGetClassObject || {
 dumpbin.exe /EXPORTS "$OUTDIR/ChaosetIME32.dll" | grep -q DllCanUnloadNow || { echo "ChaosetIME32.dll 缺少 DllCanUnloadNow 导出"; exit 1; }
 dumpbin.exe /EXPORTS "$OUTDIR/ChaosetIME32.dll" | grep -q ChaosetRunUi || { echo "ChaosetIME32.dll 缺少 ChaosetRunUi 导出"; exit 1; }
 
+# Direct2D/DirectWrite 必须动态加载（candidate_d2d.cpp 的 LoadLibrary/GetProcAddress）：
+# 不得给 64/32 位 DLL 增加 d2d1/dwrite 静态导入，旧系统/精简镜像缺失时走 GDI 回退。
+for dll in "$OUTDIR/ChaosetIME.dll" "$OUTDIR/ChaosetIME32.dll"; do
+  if dumpbin.exe /DEPENDENTS "${dll}" | grep -Eqi "d2d1|dwrite"; then
+    echo "错误：${dll} 静态导入了 d2d1/dwrite（必须动态加载并回退 GDI）"; exit 1
+  fi
+done
+
 # 检查 chaoset-ui.exe 是否没有静态链接 ChaosetIME.dll
 if dumpbin.exe /DEPENDENTS "$OUTDIR/chaoset-ui.exe" | grep -qi "ChaosetIME"; then
   echo "错误：chaoset-ui.exe 静态导入了 ChaosetIME.dll（必须 LoadLibrary）"; exit 1

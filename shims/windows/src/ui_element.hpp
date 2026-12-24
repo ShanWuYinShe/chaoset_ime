@@ -10,7 +10,7 @@
 //   3. 数据变化时 TIP 设 TF_CLUIE_* 更新标志并调 UpdateUIElement；
 //   4. 候选关闭时 EndUIElement。
 // Dota 2/CS2 等 SDL2 宿主对 BeginUIElement 一律回 pbShow=FALSE 且不画
-// 非白名单输入法的候选 → 本壳按官方语义回退 GDI 自绘浮窗（render 兜底）；
+// 非白名单输入法的候选 → 本壳按官方语义回退自绘浮窗（Direct2D，失败回退 GDI；render 兜底）；
 // 愿意渲染的 UILess 宿主（部分 WinUI/触摸键盘宿主）则由宿主画原生候选。
 //
 // 本文件是叶子模块（docs/architecture.md §3.1）：不得 include/引用 TIP TU

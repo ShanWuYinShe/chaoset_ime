@@ -110,6 +110,72 @@ int dpiForPoint(POINT pt) {
     return systemDpi();
 }
 
+// ---- Per-Monitor V2 线程 DPI 上下文（实现）----
+//
+// 全部动态取 user32 导出：不增加静态导入，Win10 1607 之前的系统上 helper
+// 是 no-op（候选窗退回宿主感知的虚拟化坐标，不破坏旧系统）。
+namespace {
+
+using SetThreadDpiAwarenessContextFn = HANDLE(WINAPI*)(HANDLE);
+using GetThreadDpiAwarenessContextFn = HANDLE(WINAPI*)();
+using GetAwarenessFromDpiAwarenessContextFn = int(WINAPI*)(HANDLE);
+using LogicalToPhysicalPointForPerMonitorDPIFn = BOOL(WINAPI*)(HWND, POINT*);
+
+template <typename Fn>
+Fn loadUser32Proc(const char* name) {
+    HMODULE mod = GetModuleHandleW(L"user32.dll");
+    if (mod == nullptr) mod = LoadLibraryW(L"user32.dll");
+    if (mod == nullptr) return nullptr;
+    return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(mod, name)));
+}
+
+SetThreadDpiAwarenessContextFn setThreadDpiAwarenessContextFn() {
+    static auto fn = loadUser32Proc<SetThreadDpiAwarenessContextFn>("SetThreadDpiAwarenessContext");
+    return fn;
+}
+
+}  // namespace
+
+bool ScopedPerMonitorDpi::available() {
+    return setThreadDpiAwarenessContextFn() != nullptr &&
+           loadUser32Proc<GetThreadDpiAwarenessContextFn>("GetThreadDpiAwarenessContext") != nullptr;
+}
+
+ScopedPerMonitorDpi::ScopedPerMonitorDpi(bool enable) {
+    if (!enable) return;
+    auto fn = setThreadDpiAwarenessContextFn();
+    if (fn == nullptr) return;
+    // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = (DPI_AWARENESS_CONTEXT)-4
+    // （winuser.h 的预定义句柄；旧 SDK 头文件未必有该符号，按官方数值传）。
+    HANDLE prev = fn(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)));
+    if (prev == nullptr) return;
+    previous_ = prev;
+    active_ = true;
+}
+
+ScopedPerMonitorDpi::~ScopedPerMonitorDpi() {
+    if (!active_) return;
+    auto fn = setThreadDpiAwarenessContextFn();
+    if (fn != nullptr) fn(previous_);
+    active_ = false;
+}
+
+bool toPhysicalScreenPoint(HWND hostWnd, POINT* pt) {
+    if (pt == nullptr) return false;
+    auto getCtx = loadUser32Proc<GetThreadDpiAwarenessContextFn>("GetThreadDpiAwarenessContext");
+    auto getAwareness =
+        loadUser32Proc<GetAwarenessFromDpiAwarenessContextFn>("GetAwarenessFromDpiAwarenessContext");
+    if (getCtx == nullptr || getAwareness == nullptr) return false;
+    HANDLE ctx = getCtx();
+    // DPI_AWARENESS_PER_MONITOR_AWARE = 2：该线程拿到的屏幕坐标已是物理像素。
+    if (ctx != nullptr && getAwareness(ctx) == 2) return true;
+    if (hostWnd == nullptr || !IsWindow(hostWnd)) return false;
+    auto toPhysical =
+        loadUser32Proc<LogicalToPhysicalPointForPerMonitorDPIFn>("LogicalToPhysicalPointForPerMonitorDPI");
+    if (toPhysical == nullptr) return false;
+    return toPhysical(hostWnd, pt) != FALSE;
+}
+
 std::wstring currentUserSid() {
     static std::wstring cached;
     static bool tried = false;

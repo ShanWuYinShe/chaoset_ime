@@ -1,4 +1,4 @@
-// 候选词悬浮窗（Windows GDI 自绘）实现；声明与职责说明见 candidate_window.hpp。
+// 候选词悬浮窗（Windows Direct2D 分层绘制 + GDI 回退）实现；声明与职责说明见 candidate_window.hpp。
 //
 // 从 win32.cpp 拆出（wave1 续）：本 TU 不 include/引用 TIP 类型，对 TIP 的唯一
 // 接触是 CandidateWindowHost 抽象接口。叶子依赖见头文件注释与
@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "candidate_layout.hpp"
+#include "candidate_d2d.hpp"
 #include "candidate_window.hpp"
 #include "config.hpp"
 #include "core.hpp"
@@ -154,7 +155,24 @@ bool CandidateWindow::beginShow(HINSTANCE hinst, POINT pt, int lineH,
         return false;
     }
     tip_ = host;
-    targetPos_ = pt;
+    // owner 连带销毁后句柄可能已失效：先统一回收（清 d2d/物理模式计数），
+    // 再按「新建窗口」解析锚点与 DPI 模式，避免沿用失效窗口的状态。
+    if (hwnd_ != nullptr && !IsWindow(hwnd_)) onWindowDestroyed();
+    // 候选窗用 Per-Monitor V2 物理像素布局/呈现（见 winutil 的 DPI helper）：
+    // 锚点来自宿主 DPI 感知坐标系（TSF/GetCursorPos 按宿主进程感知虚拟化），
+    // 先借宿主窗口变换转成物理屏幕坐标；转不了（无宿主窗口/旧系统）则保持
+    // 宿主上下文与旧坐标，不强行切 PMv2（避免锚点错位）。
+    POINT anchor = pt;
+    const HWND hostWnd = host != nullptr ? host->anchorHostWindow() : nullptr;
+    if (hwnd_ != nullptr && IsWindow(hwnd_)) {
+        if (physicalDpi_ && !toPhysicalScreenPoint(hostWnd, &anchor)) anchor = pt;
+    } else {
+        POINT physical = pt;
+        physicalDpi_ = ScopedPerMonitorDpi::available() &&
+                       toPhysicalScreenPoint(hostWnd, &physical);
+        if (physicalDpi_) anchor = physical;
+    }
+    targetPos_ = anchor;
     targetLineHeight_ = lineH;
     lastDark_ = dark;
     ensureWindow(hinst);
@@ -189,7 +207,7 @@ void CandidateWindow::show(HINSTANCE hinst, POINT pt, int lineH, const chaoset::
     if (!beginShow(hinst, pt, lineH, host, dark)) return;
 
     layoutAndPosition();
-    InvalidateRect(hwnd_, nullptr, FALSE);
+    refreshWindow();
     if (!IsWindowVisible(hwnd_)) ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
 }
 
@@ -210,7 +228,7 @@ void CandidateWindow::showLoading(HINSTANCE hinst, POINT pt, int lineH, Candidat
     if (!beginShow(hinst, pt, lineH, host, dark)) return;
 
     layoutAndPosition();
-    InvalidateRect(hwnd_, nullptr, FALSE);
+    refreshWindow();
     if (!IsWindowVisible(hwnd_)) ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
 }
 
@@ -252,7 +270,7 @@ bool CandidateWindow::moveSelection(int delta) {
     const int next = selectedIndex_ + delta;
     if (next < 0 || next >= static_cast<int>(items_.size())) return false;
     selectedIndex_ = next;
-    if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
+    refreshWindow();
     return true;
 }
 
@@ -268,7 +286,7 @@ void CandidateWindow::setSelectedIndex(int index) {
     if (clamped > last) clamped = last;
     if (clamped == selectedIndex_) return;
     selectedIndex_ = clamped;
-    if (hwnd_ != nullptr && IsWindow(hwnd_)) InvalidateRect(hwnd_, nullptr, FALSE);
+    refreshWindow();
 }
 
 
@@ -291,6 +309,8 @@ void CandidateWindow::destroy() {
 // 打字时，ensureWindow 会重建窗口并再次 ++，计数永久 >0，
 // DllCanUnloadNow 恒 S_FALSE（升级时旧 DLL 无法卸载）。
 void CandidateWindow::onWindowDestroyed() {
+    d2d_.reset();
+    physicalDpi_ = false;
     if (hwnd_ != nullptr) {
         hwnd_ = nullptr;
         // 窗口过程已失效，此时才允许 DLL 被卸载（见 DllCanUnloadNow）
@@ -337,6 +357,7 @@ int CandidateWindow::pt(int v, int dpi) { return MulDiv(v, dpi, 72); }
 
 
 bool CandidateWindow::isInteractiveArea() const {
+    ScopedPerMonitorDpi dpiGuard(physicalDpi_);
     POINT pt;
     if (GetCursorPos(&pt) && hwnd_ != nullptr && IsWindow(hwnd_)) {
         ScreenToClient(hwnd_, &pt);
@@ -359,6 +380,12 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
         // 先归还计数再重建，否则每重建一次计数 +1（2026-10-31 审计 A1）。
         onWindowDestroyed();
     }
+
+    // Direct2D/DirectWrite 分层后端：动态加载；初始化失败保持现有 GDI 路径。
+    d2d_.reset();
+    auto d2d = std::make_unique<CandidateD2DPainter>();
+    if (d2d->initialize()) d2d_ = std::move(d2d);
+    ScopedPerMonitorDpi dpiGuard(physicalDpi_);
 
     const std::wstring cls = windowClassName(L"ChaosetCandidateWndClass", hinst);
     WNDCLASSEXW wc{};
@@ -406,8 +433,10 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
     // 而同进程的 toast shown ownpid=0（提示条没有这条兜底，所以不弹）。
     HWND owner = ownerHwnd_;
     if (owner == nullptr || !IsWindow(owner)) owner = popupOwner();
+    const DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE |
+                          (d2d_ ? WS_EX_LAYERED : 0);
     hwnd_ = CreateWindowExW(
-        WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE,
+        exStyle,
         cls.c_str(),
         L"Chaoset 候选",
         WS_POPUP,
@@ -491,13 +520,13 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
             invalidateThemeCache();  // 主题切换：深色主题 TTL 缓存立即失效
             // 系统深浅色/主题切换：onPaint 每帧按 cachedDarkTheme() 取色，窗口不会
             // 自动重绘——立即失效重绘，避免候选窗保持旧配色直到下次输入。
-            if (self != nullptr) InvalidateRect(hwnd, nullptr, TRUE);
+            if (self != nullptr) self->refreshWindow();
             break;
         case WM_DPICHANGED:
             // 窗口跨屏（不同缩放）后重新布局：DPI 仍以锚点所在显示器为准。
             if (self != nullptr) {
                 self->layoutAndPosition();
-                InvalidateRect(hwnd, nullptr, TRUE);
+                self->refreshWindow();
             }
             break;
         case WM_NCDESTROY:
@@ -526,6 +555,7 @@ void CandidateWindow::flipBlockMetrics(int dpi, int h, int* blockTop, int* block
 
 
 void CandidateWindow::layoutAndPosition() {
+    ScopedPerMonitorDpi dpiGuard(physicalDpi_);
     const int dpi = dpiForPoint(targetPos_);
     layoutDpi_ = dpi;
     int fontH = -MulDiv(15, dpi, 72);
@@ -760,7 +790,8 @@ void CandidateWindow::layoutAndPosition() {
                              (nextRc.bottom - nextRc.top) != (lastWindowRect_.bottom - lastWindowRect_.top);
     const bool posChanged = !wasVisible || nextRc.left != lastWindowRect_.left ||
                             nextRc.top != lastWindowRect_.top || sizeChanged;
-    if (!dwmRounded_ && (!wasVisible || sizeChanged)) {
+    // D2D 分层窗口的圆角由每像素 alpha 负责（不再套锯齿 GDI region）。
+    if (!d2d_ && !dwmRounded_ && (!wasVisible || sizeChanged)) {
         SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, winW + 1, winH + 1, pt(20, dpi), pt(20, dpi)), TRUE);
     }
     if (posChanged) {
@@ -778,11 +809,16 @@ void CandidateWindow::layoutAndPosition() {
 void CandidateWindow::onPaint(HWND hwnd) {
     PAINTSTRUCT ps;
     HDC hdc = BeginPaint(hwnd, &ps);
+    ScopedPerMonitorDpi dpiGuard(physicalDpi_);
     RECT clientRc;
     GetClientRect(hwnd, &clientRc);
     int w = clientRc.right - clientRc.left;
     int h = clientRc.bottom - clientRc.top;
     if (w <= 0 || h <= 0) {
+        EndPaint(hwnd, &ps);
+        return;
+    }
+    if (d2d_ && paintD2D()) {
         EndPaint(hwnd, &ps);
         return;
     }

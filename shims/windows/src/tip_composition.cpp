@@ -234,7 +234,7 @@ void ChaosetTIP::render(ITfContext* pic) {
         return;
     }
 
-    // UILess 宿主默认 GDI 自绘；UiElementRender=1 时官方协商（loading 占位不交宿主代绘）。
+    // UILess 宿主默认自绘（Direct2D，失败回退 GDI）；UiElementRender=1 时官方协商（loading 占位不交宿主代绘）。
     if (loading || (cachedFullscreenSuppress() && cachedFullscreenActive())) {
         endCandidatesUiElement();
     } else if (cachedUiElementRender() && presentCandidatesUiElement()) {
@@ -836,7 +836,7 @@ std::vector<std::string> ChaosetTIP::splitSyllables(const std::string& syllables
 // 不画、按官方语义由本壳自绘），之后数据变化仅 UpdateUIElement（带
 // TF_CLUIE_* 差量标志）。返回 uiElementShown_（true = 宿主接管渲染）。
 // 任何失败（非 UILess 线程 / 接口缺失 / Begin 失败）返回 false，render
-// 走 GDI 自绘兜底——协议是增量能力，绝不因协商失败丢候选。
+// 走本壳自绘兜底（Direct2D，失败回退 GDI）——协议是增量能力，绝不因协商失败丢候选。
 bool ChaosetTIP::presentCandidatesUiElement() {
     if (!uilessThread_ || uiElementMgr_ == nullptr) return false;
     if (candUiElement_ == nullptr) {

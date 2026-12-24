@@ -52,7 +52,7 @@ func checkUILessCapability(fsys fs.FS, problems *[]string) {
 		"IID_ITfCandidateListUIElement", // SDK 原生 IID
 		"RegisterCategory(CLSID_ChaosetTIP, GUID_TFCAT_TIPCAP_UIELEMENTENABLED",
 		"声明与实现一致", // 类别注册前提：实现真实存在（防 2026-10-30 事故复发）
-		// UILess 候选默认 GDI 自绘（通用，无宿主名单；2026-11-15 实测名单式
+		// UILess 候选默认自绘（Direct2D，失败回退 GDI；通用，无宿主名单；2026-11-15 实测名单式
 		// 特判不可持续）；官方协商是显式开关——锁开关在 render 的调用形态，
 		// 绕过/默认启用都会红。
 		"cachedUiElementRender() && presentCandidatesUiElement()",
