@@ -34,20 +34,6 @@ export CHAOSET_VERSION_QUAD
 MODCACHE="$ROOT/shims/macos/build/modulecache"
 mkdir -p "$MODCACHE"
 
-# 候选窗 Slint C++ 运行时（Slint-cpp 1.19.0）：Swift 壳通过 CandidateSlintBridge
-# 承载 shims/settings/ui/candidate.slint 生成的 C++ 组件，替换旧 AppKit 手绘。
-# 官方仅提供 Darwin-arm64 静态库；x86_64 桥接源码同构编译，链接时按 ARCHS 选择。
-SLINT_CPP_VERSION=1.19.0
-SLINT_CPP_DIR=build/slint-cpp
-if [ ! -f "$SLINT_CPP_DIR/include/slint/slint.h" ]; then
-  mkdir -p "$SLINT_CPP_DIR"
-  curl -fsSL --retry 2 \
-    "https://github.com/slint-ui/slint/releases/download/v$SLINT_CPP_VERSION/Slint-cpp-$SLINT_CPP_VERSION-Darwin-arm64.tar.gz" \
-    -o "$SLINT_CPP_DIR/slint-cpp.tar.gz"
-  tar -xzf "$SLINT_CPP_DIR/slint-cpp.tar.gz" -C "$SLINT_CPP_DIR" --strip-components=1
-fi
-test -f "$SLINT_CPP_DIR/include/slint/slint.h" || { echo "错误：Slint-cpp 运行时头文件缺失" >&2; exit 1; }
-
 # Slint 统一设置中心（chaoset-settings）**必带**：原生 AppKit 设置窗已删除，
 # 候选栏齿轮是 macOS 壳唯一的设置入口（见 src/SettingsLauncher.swift），缺了它
 # 用户点齿轮只会看到「未找到统一设置中心」报错，不能再产出「静默回退旧窗口」的
@@ -81,14 +67,7 @@ swift_universal() {
       x86_64) target="x86_64-apple-macos$MIN_MACOS" ;;
       *) echo "未知架构: $arch" >&2; return 1 ;;
     esac
-    # 链接 C++ 桥接对象时同时链接 libc++（Slint 生成头依赖 std::*）。
-    local extra_ld=""
-    for arg in "$@"; do
-      case "$arg" in
-        *.o) extra_ld="-lc++" ;;
-      esac
-    done
-    swiftc -O -module-cache-path "$MODCACHE" -target "$target" $fws "$@" $extra_ld -o "$out.$arch" || return 1
+    swiftc -O -module-cache-path "$MODCACHE" -target "$target" $fws "$@" -o "$out.$arch" || return 1
   done
   if [ $(echo $ARCHS | wc -w) -gt 1 ]; then
     lipo -create "$out".* -output "$out"
@@ -147,45 +126,7 @@ echo "[2/5] 编译 Swift 输入法壳与验证工具..."
 APP=build/ChaosetIME.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-# 候选窗 Slint-cpp 桥接（candidate.h 由 shims/settings/build.rs 随仓库生成）。
-for arch in $ARCHS; do
-  case "$arch" in
-    arm64)  carch="arm64" ;;
-    x86_64) carch="x86_64" ;;
-    *) echo "未知架构: $arch" >&2; exit 1 ;;
-  esac
-  if [ "$arch" = "arm64" ]; then
-    clang++ -O2 -std=c++20 -arch "$carch" -mmacosx-version-min=$MIN_MACOS \
-      -I"$SLINT_CPP_DIR/include/slint" -I"$SLINT_CPP_DIR/include" -I../settings/generated \
-      -c src/CandidateSlintBridge.cpp -o "build/CandidateSlintBridge.$arch.o"
-  else
-    clang++ -O2 -std=c++20 -arch "$carch" -mmacosx-version-min=$MIN_MACOS \
-      -c src/CandidateSlintStub.cpp -o "build/CandidateSlintBridge.$arch.o"
-  fi
-done
-cp "build/CandidateSlintBridge.arm64.o" build/CandidateSlintBridge.o
-# Slint C++ 官方 Darwin 1.19.0 运行时只有 arm64；因此主壳分步构建：
-#   - arm64：完整 Swift + Slint C++ 桥接 + libslint_cpp.dylib
-#   - x86_64：相同 Swift 壳但不含 Slint C++ 桥接对象/库
-# 两片 lipo 合成 universal，满足架构自检；Intel Mac 的候选窗由原生回退渲染。
-SLINT_CPP_LIB="$SLINT_CPP_DIR/lib/libslint_cpp.dylib"
-rm -f "$APP/Contents/MacOS/ChaosetIME"
-swiftc -O -module-cache-path "$MODCACHE" -target "arm64-apple-macos$MIN_MACOS" \
-  -framework InputMethodKit -framework AppKit \
-  src/*.swift build/CandidateSlintBridge.o "$SLINT_CPP_LIB" -lc++ \
-  -o "$APP/Contents/MacOS/ChaosetIME.arm64"
-swiftc -O -module-cache-path "$MODCACHE" -target "x86_64-apple-macos$MIN_MACOS" \
-  -framework InputMethodKit -framework AppKit src/*.swift build/CandidateSlintBridge.x86_64.o \
-  -o "$APP/Contents/MacOS/ChaosetIME.x86_64"
-lipo -create "$APP/Contents/MacOS/ChaosetIME.arm64" "$APP/Contents/MacOS/ChaosetIME.x86_64" \
-  -output "$APP/Contents/MacOS/ChaosetIME"
-rm -f "$APP/Contents/MacOS/ChaosetIME.arm64" "$APP/Contents/MacOS/ChaosetIME.x86_64"
-# Slint C++ 动态库随 ChaosetIME.app 安装并 ad-hoc 签名，确保 arm64 IMK 进程能 dlopen。
-mkdir -p "$APP/Contents/Frameworks"
-cp "$SLINT_CPP_LIB" "$APP/Contents/Frameworks/"
-install_name_tool -change "@rpath/libslint_cpp.dylib" \
-  "@executable_path/../Frameworks/libslint_cpp.dylib" "$APP/Contents/MacOS/ChaosetIME" || true
-codesign --force -s - "$APP/Contents/Frameworks/libslint_cpp.dylib"
+swift_universal "$APP/Contents/MacOS/ChaosetIME" InputMethodKit AppKit -- src/*.swift
 # README 的两步核验都用这两个工具，随构建一起产出：
 #   tis   —— 注册/枚举 TIS 输入源（判断系统是否收录本输入法）
 #   smoke —— 与 daemon 的 IPC 全链路自检（需要先跑起 daemon）

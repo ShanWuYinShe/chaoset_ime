@@ -317,23 +317,24 @@ func checkSettingsVisualTokens(fsys fs.FS, problems *[]string) {
 	// 控件形态：卡片 + 开关 + 胶囊选择 + 主/次按钮（components.slint）。
 	checkContains(fsys, problems, group, slintComponents,
 		"Card", "ChaosSwitch", "ChoicePill", "ChaosButton", "height: self.preferred-height;")
-	// 候选窗与设置中心共用 Slint 组件与 SVG 图标（唯一候选词渲染实现）。
+	// Windows 64 位候选窗与设置中心共用 Slint 组件与 SVG 图标。
 	checkContains(fsys, problems, group, "shims/settings/ui/candidate.slint",
 		"export component CandidateWindow inherits Window",
 		"export global CandidateTheme", "CandidateTheme.panel_bg")
-	// 候选窗 Slint 后端初始化必须通过自带 winit 后端，不得覆盖 create_window_adapter 为 nullptr。
-	checkContains(fsys, problems, group, "shims/macos/src/CandidateSlintBridge.cpp", "slint_ensure_backend")
+	// Windows 候选窗 Slint 后端初始化必须通过自带 winit 后端，不得覆盖 create_window_adapter 为 nullptr。
 	checkContains(fsys, problems, group, "shims/windows/src/candidate_window.cpp", "slint_ensure_backend")
-	checkExcludes(fsys, problems, group, "shims/macos/src/CandidateSlintBridge.cpp",
-		"class CandidateSlintPlatform", "create_window_adapter() override")
 	checkExcludes(fsys, problems, group, "shims/windows/src/candidate_window.cpp",
 		"class CandidateSlintPlatform", "create_window_adapter() override")
 	checkContains(fsys, problems, group, "shims/settings/build.rs",
 		`compile_with_config("ui/candidate.slint"`, "generated")
 	checkExists(fsys, problems, group, "shims/settings/generated/candidate.h")
-	// macOS / Windows 壳使用 Slint C++ 运行时承载 candidate.slint（不再 GDI/AppKit 手绘）。
-	checkContains(fsys, problems, group, "shims/macos/build.sh",
-		"Slint-cpp", "slint_cpp", "candidate.h")
+	// macOS 候选窗必须是 NSPanel 内容视图内的 AppKit 自绘。Slint 自带后端会创建
+	// 独立顶层窗口，无法复用候选窗的层级、位置、鼠标命中与失焦生命周期。
+	checkContains(fsys, problems, group, macPanel,
+		"override func draw(_ dirtyRect: NSRect)", "theme.panelBg.setFill()", "drawGear(center:")
+	checkExcludes(fsys, problems, group, macPanel, "chaoset_slint_create", "chaoset_slint_render")
+	checkExcludes(fsys, problems, group, macBuild, "CandidateSlintBridge", "libslint_cpp")
+	// Windows 64 位壳使用 Slint C++ 运行时承载 candidate.slint。
 	checkContains(fsys, problems, group, "shims/windows/build.sh",
 		"Slint-cpp", "slint_cpp", "candidate.h")
 	checkContains(fsys, problems, group, "shims/windows/package_msvc.sh",

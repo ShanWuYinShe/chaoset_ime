@@ -2,6 +2,10 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
+## 未发布
+
+- **修复(macOS/候选窗)：恢复 `NSPanel` 内 AppKit 原生自绘**：v0.7.10 的 Slint 桥接让 Swift 宿主创建空的 `NSPanel`，却把绘制交给 Slint 自己的独立顶层窗口；两套窗口无法共享层级、坐标、鼠标命中与失焦收尾生命周期，实际表现为只有预编辑、候选窗完全不出现。macOS 现恢复 `CandidatePanelView.swift` 在既有 `NSPanel` 内容视图内直接绘制，移除 `CandidateSlintBridge`、Slint-cpp 下载/链接和随包动态库；Windows 64 位继续使用 `candidate.slint`。`checkuiparity` 新增 macOS 候选窗绘制与非 Slint 窗口约束，防止再次把独立 Slint 顶层窗口接进 `NSPanel`。
+
 ## v0.7.10（2026-12-23）
 
 - **改进(三端/候选窗)：候选窗视觉统一到 Slint 矢量渲染**：新增三端共用的 `shims/settings/ui/candidate.slint`（13 项浅/深主题色与几何基准、蓝色预选胶囊、学习标记、双滑杆 SVG 设置图标、上下双箭头分页器），由 `build.rs` 生成 `generated/candidate.h`；macOS（`CandidatePanelView.swift` + `CandidateSlintBridge.cpp`）与 Windows 64 位（`candidate_window.cpp`）不再各自手绘 AppKit/GDI 文本与图标，改经 Slint-cpp 1.19.0 原生矢量抗锯齿渲染，窗口层级/焦点守卫/右键删除/UIA/VoiceOver 契约不变。Slint 官方 Darwin 运行时仅提供 arm64：macOS 主壳保持 universal（arm64 链接随包 `Contents/Frameworks/libslint_cpp.dylib`，x86_64 切片使用空桥接）；Windows 32 位 WOW64 DLL 保留独立 GDI 回退 `candidate_window_x86.cpp`。`shims/settings/tests/candidate_test.rs` 逐值锁住主题色与几何；`tools/checkuiparity` 的候选窗几何/齿轮/分割线/翻页箭头/配色断言切到 `candidate.slint` + `icons/*.svg` 单一真源。

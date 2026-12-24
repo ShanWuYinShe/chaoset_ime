@@ -18,7 +18,7 @@ import (
 
 // checkContains 断言文件包含全部子串；每个缺失项记一条问题。
 func checkContains(fsys fs.FS, problems *[]string, group, path string, needles ...string) {
-	// 候选窗单一真源与桥接实现不在 winShell/macPanel 的聚合目录内；
+	// 候选窗 Slint 实现不在 winShell 的聚合目录内；
 	// 优先用 FS 的显式内容（变异测试），缺失时按仓库相对路径补齐。
 	if isCandidateVisualSource(path) {
 		data, err := fs.ReadFile(fsys, path)
@@ -111,7 +111,7 @@ func isCandidateVisualSource(path string) bool {
 	// 这些文件是 Slint 共享视觉真源与桥接实现，单测变异它们时按 FS 注入内容优先。
 	switch path {
 	case "shims/settings/ui/candidate.slint", "shims/settings/ui/candidate_preview.slint",
-		"shims/settings/ui/icons/gear.svg", "shims/macos/src/CandidateSlintBridge.cpp",
+		"shims/settings/ui/icons/gear.svg",
 		"shims/settings/generated/candidate.h",
 		"shims/macos/src/CandidatePanel.swift",
 		"shims/windows/src/theme.hpp":
@@ -151,16 +151,10 @@ func readVisualFile(p string) (string, error) {
 	return "", fmt.Errorf("open %s: file does not exist", p)
 }
 
-// candidateVisualPaths 是候选窗视觉的共享来源：Slint 组件 + 两端宿主。
-// 候选窗视觉统一到 candidate.slint 后，几何/配色/齿轮/箭头契约改为校验单一真源
-// candidate.slint + 两端宿主中保留的命中/交互逻辑；所有 checkContains 等函数
-// 对 macPanel/winShell 自动附加 candidate.slint + 对应宿主文件，避免双端手抄漂移。
+// candidateVisualPaths 是 Windows 64 位候选窗的 Slint 视觉来源：组件 + 宿主。
+// macOS 使用 AppKit 在 NSPanel 内容视图内直接绘制，不能与 Slint 顶层窗口拼接，
+// 因此 macPanel 不在这里聚合 candidate.slint。
 var candidateVisualPaths = map[string][]string{
-	"shims/macos/src/CandidatePanelView.swift": {
-		"shims/settings/ui/candidate.slint",
-		"shims/macos/src/CandidatePanelView.swift",
-		"shims/macos/src/CandidatePanel.swift",
-	},
 	"shims/windows/src/candidate_window.cpp": {
 		"shims/settings/ui/candidate.slint",
 		"shims/settings/generated/candidate.h",

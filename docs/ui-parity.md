@@ -2,24 +2,20 @@
 
 本文件记录 macOS / Windows / Linux 三端的当前视觉与交互契约。权威实现：
 
-- 候选窗视觉（macOS/Windows 共用）：`shims/settings/ui/candidate.slint`
-  （Slint 声明式组件 + SVG 齿轮/上下箭头；编译产物 `shims/settings/generated/candidate.h`
-  经 slint-cpp 1.19.0 由 `CandidatePanelView.swift`（经 `CandidateSlintBridge.cpp` 使用
-  Slint 自带 winit + FemtoVG/Skia 原生抗锯齿窗口层）与 `candidate_window.cpp`
-  （Win32 弹窗 + Slint 原生同进程窗口层）共同承载；
-  13 项浅/深主题色与几何基准由 `shims/settings/tests/candidate_test.rs` 逐值锁住，
-  旧 AppKit/GDI 手绘图标与文本已移除）；
-- **窗口系统的硬边界**：Slint 保证 SVG 图标与圆角在自身渲染层内矢量抗锯齿，
-  但不能跨 OS 保证所有像素 100% 相同（字体 hinting/亚像素渲染、系统窗口边框、
-  Win11 DWM 圆角/Win10 区域裁剪、Linux ibus 原生面板由各平台控制）；
-  Windows 32 位 WOW64 DLL 使用 `candidate_window_x86.cpp` 的传统 GDI 回退（Slint-cpp 官方 1.19.0 无 x86 运行时）；macOS x86_64 切片使用无 Slint 符号的空桥接，arm64 才提供完整 Slint 候选窗；
-  macOS/Windows 64 位候选窗由 Slint 原生层 + 平台弹窗宿主两层组成，`CandidateWindow`
-  创建前调用 `slint_ensure_backend()` 初始化 Slint 自带 winit + FemtoVG/Skia 后端
-  （**不得覆盖 `Platform::create_window_adapter` 为 `nullptr`**）；**两层的坐标与
-  alpha 合成仍必须在 macOS/Windows 真机联调确认**，不能仅凭 Linux 静态检查宣称已验收；
+- macOS 候选窗视觉：`shims/macos/src/CandidatePanelView.swift` 在 `NSPanel` 内容视图内
+  用 AppKit 原生自绘（`CandidateTheme.swift` 提供色值与几何，`CandidatePanelWindow.swift`
+  负责窗口层级/focus 配置）；SVG 只作为 Windows/设置预览的图标源相同设计，不参与 macOS
+  候选窗绘制。Slint 的 winit 窗口不能替代这块内容视图：它会产生独立顶层窗口，无法共用
+  候选窗的层级、坐标、鼠标命中与失焦收尾生命周期；
+- Windows 64 位候选窗视觉：`shims/settings/ui/candidate.slint`（Slint 声明式组件 +
+  SVG 齿轮/上下箭头；编译产物 `shims/settings/generated/candidate.h` 经 slint-cpp 1.19.0
+  由 `candidate_window.cpp` 承载）；Windows 32 位 WOW64 DLL 使用
+  `candidate_window_x86.cpp` 的传统 GDI 回退（Slint-cpp 官方 1.19.0 无 x86 运行时）；
+  `shims/settings/tests/candidate_test.rs` 逐值锁住 Windows Slint 主题色与几何；
 - 基准期望值（布局常量 + 浅/深各 13 色）：内联在 shims/macos/tests/visual-parity.sh；
-- macOS 窗口承载：shims/macos/src/CandidatePanel.swift（NSPanel 层级/焦点守卫）与
-  CandidatePanelView.swift（鼠标命中/右键删除/VoiceOver 宿主），CandidateTheme.swift 为色值/几何基准；
+- macOS 窗口承载：`shims/macos/src/CandidatePanel.swift`（NSPanel 层级/焦点守卫）、
+  `CandidatePanelView.swift`（布局/绘制/鼠标命中/右键删除/VoiceOver）与
+  `CandidateTheme.swift`（色值/几何基准）；
 - Windows 窗口承载：shims/windows/src/candidate_window.cpp（Win32 弹窗/锚点/右键菜单/UIA）
   与 shims/windows/src/candidate_layout.hpp（纯布局数学）；
 - Linux：ibus 原生 LookupTable/Preedit，不自绘候选窗；
