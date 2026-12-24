@@ -43,6 +43,36 @@ HWND popupOwner();
 int systemDpi();
 int dpiForPoint(POINT pt);
 
+// ---- Per-Monitor V2 线程 DPI 上下文（候选窗物理像素布局/离屏绘制）----
+//
+// TSF 把 TIP 载入任意 DPI 感知的宿主进程：Direct2D 候选窗要在显示器
+// 物理像素上 1:1 布局与呈现（否则 DWM 缩放位图/坐标与 GetDpiForMonitor
+// 混用）。SetThreadDpiAwarenessContext 等 Win10 1607+ user32 API 动态加载
+// （旧系统缺失时 no-op / 返回 false），不增加 PE 静态导入。
+//
+// 作用域内把当前线程切到 Per-Monitor V2，析构恢复原上下文。
+class ScopedPerMonitorDpi {
+public:
+    explicit ScopedPerMonitorDpi(bool enable = true);
+    ~ScopedPerMonitorDpi();
+    ScopedPerMonitorDpi(const ScopedPerMonitorDpi&) = delete;
+    ScopedPerMonitorDpi& operator=(const ScopedPerMonitorDpi&) = delete;
+    bool active() const { return active_; }
+    // 当前系统是否提供线程 DPI 上下文 API（Win10 1607+）。
+    static bool available();
+
+private:
+    HANDLE previous_ = nullptr;
+    bool active_ = false;
+};
+
+// 把宿主 DPI 感知坐标系下的屏幕点转换为物理像素屏幕坐标：
+//  - 调用线程已是 per-monitor 感知 → 坐标本就是物理像素，直接成功；
+//  - 否则用宿主窗口变换做 LogicalToPhysicalPointForPerMonitorDPI；
+//  - 宿主窗口缺失/旧系统/转换失败返回 false（调用方保持宿主上下文，
+//    不强行切换，避免锚点与窗口坐标系错位）。
+bool toPhysicalScreenPoint(HWND hostWnd, POINT* pt);
+
 // 当前用户 SID 字符串（多用户/非 ASCII 安全的管道名）、当前会话 ID
 // （RDP/快速用户切换时同一 SID 的两个会话必须区分）。
 std::wstring currentUserSid();

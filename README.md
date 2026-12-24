@@ -107,7 +107,8 @@ crates/chaoset-tools/   词库导入/合并/备份 + 用户词典离线逻辑（
 crates/chaosetctl/      单二进制 multicall CLI（config/import/userdict/client/version）
 docs/ui-parity.md  候选窗视觉基准与三端差异表（期望值同时内联在 visual-parity.sh）：
                    无运行时消费者——实际渲染是 macOS CandidatePanelView.swift 与
-                   Windows candidate_window.cpp 两份实现；三端布局/色值期望由
+                   Windows candidate_d2d.cpp（Direct2D + DirectWrite，失败回退
+                   candidate_window.cpp 的 GDI 路径）两份实现；三端布局/色值期望由
                    shims/macos/tests/visual-parity.sh 机器断言；daemon 不提供贴图
                    渲染链路
 cmd/chaoset-dictgen/   内置词库生成工具（Go；构建期工具，make build-tools 构建）
@@ -121,7 +122,7 @@ data/
   NOTICE.md          词库数据许可与署名说明（数据 CC BY-SA 4.0，代码 MIT）
 shims/
   macos/             InputMethodKit 薄壳（Swift；候选窗为壳内 AppKit 原生自绘，见其 README）
-  windows/           TSF COM 薄壳（C++；命名管道；壳内 GDI 自绘候选窗）
+  windows/           TSF COM 薄壳（C++；命名管道；壳内 Direct2D 分层自绘候选窗，GDI 回退）
   linux/             原生 C++/libibus 薄壳（Unix socket 连 daemon；候选窗为 ibus 原生面板）
 ```
 
@@ -663,7 +664,7 @@ macOS app 内 `chaosetctl` + `chaoset-import` 两份副本，Linux 包内 `chaos
 |---|---|---|
 | Linux | ibus engine（原生 C++/libibus 薄壳），Unix socket 连 daemon；候选窗为 ibus 原生 LookupTable | 容器内端到端验证；真机桌面闭环待环境 |
 | macOS | InputMethodKit `.app`（Swift），Unix socket 连 daemon；候选窗为壳内 AppKit 原生自绘 | 真机启用；Shift 空按、LaunchAgent `ProcessType=Interactive` QoS 已验证 |
-| Windows | TSF COM DLL（C++ 薄壳），命名管道连 daemon；壳内 GDI 原生自绘候选窗 + 合成内预编辑；单例 UI 宿主 `chaoset-ui.exe` 负责托盘中英状态（显示当前输入上下文实际状态）与设置中心 | CI/核心行为验证；开始菜单/搜索候选窗已真机验证；命名管道、安装器、游戏/全屏、UWP/多会话、无障碍与 per-monitor DPI 待真机 |
+| Windows | TSF COM DLL（C++ 薄壳），命名管道连 daemon；壳内 Direct2D + DirectWrite 分层自绘候选窗（不可用时回退 GDI）+ 合成内预编辑；单例 UI 宿主 `chaoset-ui.exe` 负责托盘中英状态（显示当前输入上下文实际状态）与设置中心 | CI/核心行为验证；开始菜单/搜索候选窗已真机验证；命名管道、安装器、游戏/全屏、UWP/多会话、无障碍与 per-monitor DPI 待真机 |
 
 ### 渐进上屏
 

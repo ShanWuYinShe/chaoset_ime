@@ -442,6 +442,12 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 		"chaoset_slint_create", "chaoset_slint_render")
 	checkContains(fsys, problems, group, winShell,
 		"void CandidateWindow::onPaint(HWND hwnd)", "BitBlt(")
+	// Windows 候选窗 Direct2D + DirectWrite 离屏分层渲染：D2D/DWrite 动态加载、
+	// WS_EX_LAYERED + UpdateLayeredWindow；运行时失败必须能退回上面的 GDI 路径。
+	checkContains(fsys, problems, group, winShell,
+		"candidate_d2d.hpp", "CandidateD2DPainter", "WS_EX_LAYERED",
+		"D2D1CreateFactory", "DWriteCreateFactory", "UpdateLayeredWindow",
+		"d2d_->paint(hwnd_, frame)", "disableD2D();")
 	checkExcludes(fsys, problems, group, winShell,
 		"slint_ensure_backend", "slintWindow_", "CandidateWindow::create()")
 	checkExcludes(fsys, problems, group, winBuild,

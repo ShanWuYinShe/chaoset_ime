@@ -20,8 +20,11 @@ src/tip_profiles.cpp        TSF 焦点/输入法/激活档案信号 sink（托�
 src/tip_async.cpp           异步引擎管线：入队/乐观预编辑回放/结果按序应用/失联宽限。
 src/tip_desync.cpp          与引擎无关的本地编辑原语 backspaceLocally（乐观回放复用）。
 src/engine_pump.cpp|hpp     每 TIP 一个引擎线程：独占 daemon 连接、FIFO、结果回投。
-src/candidate_window.cpp|hpp 候选窗 GDI 渲染/DPI/鼠标与右键菜单/UIA/齿轮绘制；
-                             TIP 侧只经 CandidateWindowHost 抽象接口。
+src/candidate_window.cpp|hpp 候选窗原生 HWND 编排/DPI/鼠标与右键菜单/UIA/齿轮命中；
+                             Direct2D 主路径与 GDI 回退；TIP 侧只经 CandidateWindowHost 抽象接口。
+src/candidate_window_d2d.cpp CandidateWindow 的 D2D 接入（帧组装/刷新/绘制失败回退 GDI）。
+src/candidate_d2d.cpp|hpp    Direct2D + DirectWrite 离屏分层绘制（32bpp 预乘 ARGB +
+                             UpdateLayeredWindow）；动态加载 d2d1/dwrite，失败返回 false 走 GDI。
 src/shell_worker.cpp|hpp    每进程后台 worker：daemon 懒启动、UI 宿主命令、tsf.log 异步落盘。
 src/tip_thread.cpp|hpp      kTip* 消息常量、worker→TIP 线程 message-only 窗口过程/
                              注册表；对 TIP 经 TipThreadSink 抽象接口分发。
@@ -330,19 +333,19 @@ chaosetctl.exe version
 | :--- | :--- |
 | 64/32 位 TSF COM，注册/卸载/类别配置 | 已实现；CI 校验导出 |
 | 命名管道、当前用户按需启动、AppContainer ACL | 已实现；Windows 真机需验收 |
-| 原生 GDI 候选窗、页内预选（左/右移动、上/下翻页、空格确认）、上下双翻页箭头、学习标记、鼠标点选 | 已实现；视觉/交互静态契约由 `checkuiparity` 校验 |
+| 原生 Direct2D + DirectWrite 候选窗（失败回退 GDI）、页内预选（左/右移动、上/下翻页、空格确认）、上下双翻页箭头、学习标记、鼠标点选 | 已实现；视觉/交互静态契约由 `checkuiparity` 校验；D2D 观感需 Windows 真机验收 |
 | 中英状态指示器（任务栏「中/英」） | 单例 UI 宿主 `chaoset-ui.exe` 的唯一托盘图标；托盘显示当前输入上下文实际状态（system 权威 / process 镜像）；**可见性＝系统当前选中的输入法是否为本输入法**（失焦/无输入焦点不隐藏，切到其它输入法才隐藏）；TIP 经命名管道在 TSF 事件下上报 active 与模式，UI 宿主按 owner 事件驱动显示/隐藏（无周期定时器）；无浮动提示兜底 |
 | 设置中心（统一 Slint `chaoset-settings.exe`）：联想、学习数据、词库导入、深浅色、per-monitor DPI | 唯一设置 UI（与 macOS/Linux 共用同一份 Slint UI），由单例 UI 宿主按候选栏齿轮/托盘菜单请求启动（开始菜单/搜索等 AC 宿主里也能打开）；壳内已删除原生设置窗与回退；交互需真机验收 |
 | Shift 空按中英切换、全/半角、双拼 `;`、渐进上屏 | 编译级 + 核心行为测试；Shift 记账有静态契约断言（`checkuiparity`）；投递层仍需真机验收 |
 | 全屏免打扰、UIA 窗口级 provider | 编译级实现 |
-| 游戏/全屏输入（UILess 宿主照常激活 + 候选 GDI 自绘，通用无宿主名单；候选/组字窗锚点取宿主写进 HIMC 的输入框位置；官方 ITfUIElementMgr 协商为显式开关 UiElementRender，UILessActivate 注册表可关） | 编译级实现；Dota 2/SDL2 游戏真机已验收打字，锚点定位待真机复核 |
+| 游戏/全屏输入（UILess 宿主照常激活 + 候选默认自绘，Direct2D 失败回退 GDI，通用无宿主名单；候选/组字窗锚点取宿主写进 HIMC 的输入框位置；官方 ITfUIElementMgr 协商为显式开关 UiElementRender，UILessActivate 注册表可关） | 编译级实现；Dota 2/SDL2 游戏真机已验收打字，锚点定位待真机复核 |
 | UWP/AppContainer 细节、多会话（RDP/快切）、混合 DPI 多屏、Narrator | 待 Windows 真机验收 |
 
 候选窗默认全屏抑制由 `HKCU\Software\Chaoset\FullscreenSuppress` 控制（DWORD，缺省 1）。
 游戏/全屏（UILess 宿主）内照常激活输入法由 `HKCU\Software\Chaoset\UILessActivate`
 控制（DWORD，缺省 1；设 0 恢复「UILess 线程不激活」，本输入法在游戏里完全隐身）。
 官方 ITfUIElementMgr 协商由 `HKCU\Software\Chaoset\UiElementRender` 控制
-（DWORD，缺省 0；候选默认 GDI 自绘——锚点三级兜底加退化矩形防线，通用无宿主名单；
+（DWORD，缺省 0；候选默认自绘——Direct2D 失败回退 GDI，锚点三级兜底加退化矩形防线，通用无宿主名单；
 设 1 启用官方协商，供会正确渲染候选的 UILess 宿主使用）。
 设置入口：候选栏齿轮，或右键单击托盘「中/英」图标 →「打开设置…」/「关于 Chaoset」
 （由 `chaoset-ui.exe` 经 `settings_launcher` 启动统一设置中心 `chaoset-settings.exe`；
@@ -357,7 +360,7 @@ system 档托盘左键切换中英，process 档左键只显示不切换）；�
   激活 TSF，且只给 Valve 白名单内的输入法代绘候选（SDL2 对 BeginUIElement 一律
   pbShow=FALSE）；本壳按微软《UI less mode》官方协议实现 ITfUIElementMgr 协商
   （ui_element 模块的 ITfCandidateListUIElement，已注册 TFCAT_TIPCAP_UIELEMENTENABLED
-  类别），候选**默认 GDI 自绘**（通用无宿主名单）。**锚点优先取宿主写进窗口输入
+  类别），候选**默认自绘**（Direct2D 主路径，失败回退 GDI；通用无宿主名单）。**锚点优先取宿主写进窗口输入
   上下文（HIMC）的输入框位置**：游戏为了给 IME 定位输入框，会经 IMM32 兼容层
   调用 ImmSetCompositionWindow / ImmSetCandidateWindow（SDL2 系宿主即如此），本壳
   在 UILess 宿主里读这两个坐标（客户端坐标 → 屏幕坐标，取输入行底边）作为候选窗
@@ -368,7 +371,7 @@ system 档托盘左键切换中英，process 档左键只显示不切换）；�
   `UiElementRender`（缺省 0——实测游戏宿主的协商渲染位置不跟随输入框）。CS2 Trusted
   Mode 只加载 `System32\IME\` 下带有效签名的 TIP DLL——未签名安装包在 CS2 无法
   加载本输入法（Dota 2 无此限制）。游戏内锚点定位需真机复核（CI 只做静态/编译验证）。
-- 候选窗与统一设置中心的深色、DPI、无障碍子项仍需 Windows 真机验收。
+- 候选窗 Direct2D 观感/混合 DPI、统一设置中心的深色/DPI/无障碍子项仍需 Windows 真机验收。
 - **候选窗右键菜单不得激活候选窗自身（issue#1）**：候选窗是 `WS_EX_NOACTIVATE`，
   但 `SetForegroundWindow` 仍会**程序化激活**它（微软文档明确），激活会夺走宿主文档的
   键盘/TSF 焦点并终止合成（表现为打字变英文直通、Shift 失效、未上屏拼音留在文档）。
@@ -426,7 +429,7 @@ system 档托盘左键切换中英，process 档左键只显示不切换）；�
   `ITfCandidateListUIElement`，因此：
   - 已注册类别里**没有** `TFCAT_TIPCAP_UIELEMENTENABLED`（声明了就必须让所有
     UI 走 UI 元素管理器，否则候选窗会在部分宿主整体消失，见 2026-10-30 事故）；
-  - 候选窗仍是进程内自绘 GDI 弹窗；
+  - 候选窗仍是进程内自绘弹窗（Direct2D 分层，失败回退 GDI）；
   - `tsf.log` 里 `activateEx ... uielementonly=1` 是「真的遇到了 UILess 宿主」
     的唯一证据；`ActivateEx` 遇到 `TF_TMAE_UIELEMENTENABLEDONLY` 线程会**拒绝
     激活**（`activateEx refused`），宁可让宿主走自己的输入路径，也不在 UILess

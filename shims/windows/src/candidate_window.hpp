@@ -1,7 +1,7 @@
-// 候选词悬浮窗（Windows GDI 自绘）——Windows 壳独立 TU。
+// 候选词悬浮窗（Windows Direct2D + DirectWrite 分层绘制，GDI 回退）——Windows 壳独立 TU。
 //
-// 从 win32.cpp 拆出（wave1 续）：双缓冲 GDI 渲染、DPI 感知、光标跟随、圆角
-// 胶囊与 macOS CandidatePanel 视觉一致；无屏幕阅读器时的 UIA 宿主 provider
+// 从 win32.cpp 拆出（wave1 续）：D2D/DWrite 离屏抗锯齿渲染（失败回退 GDI）、
+// DPI 感知、光标跟随、圆角胶囊与 macOS CandidatePanel 视觉一致；无屏幕阅读器时的 UIA 宿主 provider
 // 动态加载、齿轮圆头几何笔、左右键/右键菜单交互与联想开关广播处理都在本模块。
 //
 // 模块边界（docs/architecture.md §3.1 依赖方向）：
@@ -10,7 +10,8 @@
 //     COM QI 返回的接口指针）。
 //   * 依赖叶子模块 winutil（owner/DPI/类名/宽字符转换）、theme（配色）、
 //     config（TTL 缓存/广播消息）、diagnostics（预算日志）、candidate_layout
-//     （纯布局数学）与 core（chaoset::Comp 纯数据）。
+//     （纯布局数学）、candidate_d2d（Direct2D/DirectWrite 离屏绘制）与
+//     core（chaoset::Comp 纯数据）。
 //   * 存活计数 g_liveCandidateWindows 参与 DllCanUnloadNow 防卸载判定：窗口
 //     过程指向本 DLL 代码，只要窗口还活着就不能让宿主 FreeLibrary。
 
@@ -19,12 +20,15 @@
 
 #include <windows.h>
 
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "core.hpp"
 
 namespace chaoset::win {
+
+class CandidateD2DPainter;
 
 // 候选窗对 TIP 的唯一接触面（抽象接口，避免候选窗 TU 反向依赖 TIP 类型）。
 // 实现方：ChaosetTIP（同 DLL 内部类型，可继承；不影响 COM QI 返回的接口指针）。
@@ -51,6 +55,9 @@ public:
     virtual HWND menuOwnerWindow() = 0;
     // 右键上下文菜单跟踪保护：弹出菜单模态期间阻止候选窗被临时失焦或外部终止信号误杀。
     virtual void setContextMenuTracking(bool active) = 0;
+    // 锚点坐标所在的宿主窗口（供候选窗把宿主 DPI 感知坐标转换为物理屏幕像素；
+    // 返回 nullptr 时保持宿主上下文，不强行切换 PMv2）。
+    virtual HWND anchorHostWindow() const = 0;
 };
 
 // 存活中的候选窗口数量（定义在 candidate_window.cpp）。用于 DllCanUnloadNow——
@@ -58,7 +65,7 @@ public:
 //（否则下一次 WM_PAINT 会跳到已卸载内存，崩掉 explorer / TextInputHost）。
 extern volatile LONG g_liveCandidateWindows;
 
-// 候选词悬浮窗：双缓冲原生 GDI 渲染、DPI 感知、光标跟随、圆角胶囊与 macOS 视觉一致。
+// 候选词悬浮窗：Direct2D 分层渲染（失败回退 GDI）、DPI 感知、光标跟随、圆角胶囊与 macOS 视觉一致。
 // 成员名 tip_ 沿用拆出前的名字，类型已收敛为 CandidateWindowHost*。
 class CandidateWindow {
 public:
@@ -135,6 +142,9 @@ private:
     // 候选窗按**锚点（光标）所在显示器**的 DPI 布局，而不是主屏 DPI。
     int getDpi() const;
     int layoutDpi_ = 0;  // layoutAndPosition 时按 targetPos_ 计算并缓存，onPaint 复用
+    // 候选窗按 Per-Monitor V2 物理像素布局/绘制（beginShow 解析宿主坐标成功才启用）。
+    bool physicalDpi_ = false;
+    std::unique_ptr<CandidateD2DPainter> d2d_;  // 非空 = Direct2D 分层后端；空 = GDI
 
     // Windows 11 DWM 圆角申请成功标记：成功时布局跳过 SetWindowRgn（锯齿
     // GDI region），圆角轮廓交给 DWM 抗锯齿呈现；Win10 上申请失败走旧路径。
@@ -153,6 +163,12 @@ private:
     static LRESULT CALLBACK CandidateWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     void layoutAndPosition();
     void onPaint(HWND hwnd);
+    // 刷新候选窗：D2D 可用且可见时直接合成一帧（UpdateLayeredWindow），
+    // 其余情况 InvalidateRect 走 WM_PAINT（内含 D2D/GDI 选择）。
+    void refreshWindow();
+    bool paintD2D();
+    // D2D 运行时失败：释放后端并去掉 WS_EX_LAYERED，原地交给 GDI 绘制。
+    void disableD2D();
     // 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
     // 避免两处各自实现导致命中区与绘制漂移）。单页 blockH=0。
     void flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH, int* upCy,

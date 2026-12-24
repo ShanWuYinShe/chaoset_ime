@@ -87,6 +87,13 @@ var shimModuleBudgets = []shimModuleBudget{
 	{"shims/windows/src/engine_pump.hpp", 300},
 	{"shims/windows/src/candidate_window.cpp", 1200},
 	{"shims/windows/src/candidate_window.hpp", 300},
+	// candidate_window_d2d.cpp：CandidateWindow 的 Direct2D 分层接入（帧组装/刷新/回退），
+	// 把 D2D 集成从已接近预算的 candidate_window.cpp 拆出（原生窗口编排仍在其内）。
+	{"shims/windows/src/candidate_window_d2d.cpp", 160},
+	// candidate_d2d.cpp|hpp：Direct2D/DirectWrite 离屏分层绘制后端（动态加载 D2D/DWrite，
+	// 不增加静态导入；绘制失败/初始化失败由 CandidateWindow 回退 GDI）。
+	{"shims/windows/src/candidate_d2d.cpp", 600},
+	{"shims/windows/src/candidate_d2d.hpp", 100},
 	{"shims/windows/src/shell_worker.cpp", 600},
 	{"shims/windows/src/shell_worker.hpp", 250},
 	{"shims/windows/src/tip_registration.cpp", 300},

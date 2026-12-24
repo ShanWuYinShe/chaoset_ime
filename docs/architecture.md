@@ -169,14 +169,16 @@ Windows 只有 `chaosetctl.exe`。）
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
 | `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
-| `candidate_window.cpp` `.hpp` | 候选窗 GDI 渲染/DPI/鼠标与右键菜单/UIA 宿主 provider/齿轮笔/防卸载计数；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, core | ≤1200 / ≤300（接近上限，后续改动先按职责拆分） |
+| `candidate_window.cpp` `.hpp` | 候选窗原生 HWND 编排：DPI/鼠标与右键菜单/UIA 宿主 provider/防卸载计数；Direct2D 分层主路径与既有 GDI 回退（D2D 接入在 candidate_window_d2d，绘制在 candidate_d2d）；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, candidate_d2d, core | ≤1200 / ≤300 |
+| `candidate_window_d2d.cpp` | CandidateWindow 的 Direct2D 分层接入：组装 CandidateD2DFrame（布局结果→D2D 项）、刷新入口与绘制失败时去掉 WS_EX_LAYERED/补 region 的 GDI 回退；成员函数定义，可访问私有布局结果 | candidate_window, candidate_d2d, winutil | ≤160 |
+| `candidate_d2d.cpp` `.hpp` | Direct2D + DirectWrite 离屏分层绘制：32bpp 预乘 ARGB DIB + `UpdateLayeredWindow`；动态加载 d2d1/dwrite（无静态导入），初始化/绘制失败返回 false 由 CandidateWindow 回退 GDI；不创建窗口、不接管焦点 | theme | ≤600 / ≤100 |
 | `shell_worker.cpp` `.hpp` | 每进程后台 worker 任务队列、post* 投递、daemon 懒启动/连接、设置窗拉起、tsf.log 异步落盘；线程句柄保留至 signaled（卸载判定 `shellWorkerThreadExited`），`start()` 对退出中的旧线程有界等待再建新线程 | winutil, core, transport, daemon, ui_client, diagnostics, tip_thread | ≤600 / ≤250 |
 | `tip_thread.cpp` `.hpp` | kTip* 消息常量、worker→TIP 线程回投、message-only 窗口过程/创建销毁、按线程 TIP 注册表与前台钩子表；对 TIP 只经 TipThreadSink 抽象接口分发（不依赖具体 TIP 类；分发按注册表快照 + 逐个复核注册，sink 回调可重入增删注册表） | winutil | ≤350 / ≤200 |
 | `tip_registration.cpp` `.hpp` | COM/TSF 注册与反注册（DllRegisterServer/DllUnregisterServer/DllUninstallServer，冷路径） | tip_ids, winutil | ≤300 / ≤120 |
 | `tip_ids.hpp` | CLSID/GUID/TSF 接口与类别常量（C++17 inline const GUID，namespace chaoset::win） | — | ≤150 |
 | `mode_toast.cpp` `.hpp` | 模式切换提示条（窗口生命周期/绘制/防卸载计数） | winutil, theme, diagnostics | ≤400 / ≤150 |
 | `diagnostics.cpp` `.hpp` | tsf.log/crash.log 诊断、VEH 崩溃取证 | — | ≤700 |
-| `winutil.cpp` `.hpp` | 窗口类名、DPI、AppContainer 判定、当前用户 SID/会话、宽字符转换、浮窗 owner 判定 | — | ≤500 |
+| `winutil.cpp` `.hpp` | 窗口类名、DPI（含 Per-Monitor V2 线程上下文与锚点物理坐标转换）、AppContainer 判定、当前用户 SID/会话、宽字符转换、浮窗 owner 判定 | — | ≤500 |
 | `theme.cpp` `.hpp` | 候选窗配色/主题判定（与 macOS 视觉契约） | winutil | ≤500 |
 | `config.cpp` `.hpp` | HKCU 设置读写、配置 TTL 缓存、全屏抑制、UILess 激活开关 | winutil, diagnostics | ≤700 |
 | `ui_element.cpp` `.hpp` | UILess 官方协商：ITfCandidateListUIElement 实现（mingw 缺声明自补，IID/标志三源验证）+ UiElementHost 回呼；TIP 侧经 snapshot 灌数据、协商生命周期归 tip_composition/tip_core（开关 UiElementRender 启用时使用） | winutil | ≤450 / ≤200 |

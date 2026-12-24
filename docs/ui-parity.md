@@ -5,8 +5,11 @@
 - macOS 候选窗视觉：`shims/macos/src/CandidatePanelView.swift` 在 `NSPanel` 内容视图内
   用 AppKit 原生自绘（`CandidateTheme.swift` 提供色值与几何，`CandidatePanelWindow.swift`
   负责窗口层级/focus 配置）；
-- Windows 候选窗视觉：`shims/windows/src/candidate_window.cpp` 在原生 Win32 弹窗内用 GDI
-  自绘，`candidate_layout.hpp` 提供折行布局数学；
+- Windows 候选窗视觉：`shims/windows/src/candidate_window.cpp` 在原生 Win32 弹窗内编排，
+  `candidate_d2d.cpp` 用 Direct2D + DirectWrite 离屏绘制 32bpp 预乘 ARGB 位图并以
+  `UpdateLayeredWindow` 呈现（`WS_EX_LAYERED` 每像素 alpha 圆角/抗锯齿）；D2D/DWrite
+  动态加载，初始化或绘制失败时回退 `candidate_window.cpp` 内的既有 GDI 自绘路径；
+  `candidate_layout.hpp` 提供折行布局数学；
 - 候选窗不能依赖 Slint 自带 `winit` 后端创建第二个顶层窗口：独立窗口无法加入平台已有的
   候选宿主，丢失 owner/无激活/层级/DPI、鼠标命中、UIA/VoiceOver 与失焦即收生命周期。
   Slint 继续用于独立设置中心与设置页内的候选窗微预览；
@@ -14,8 +17,10 @@
 - macOS 窗口承载：`shims/macos/src/CandidatePanel.swift`（NSPanel 层级/焦点守卫）、
   `CandidatePanelView.swift`（布局/绘制/鼠标命中/右键删除/VoiceOver）与
   `CandidateTheme.swift`（色值/几何基准）；
-- Windows 窗口承载：shims/windows/src/candidate_window.cpp（Win32 弹窗/锚点/右键菜单/UIA）
-  与 shims/windows/src/candidate_layout.hpp（纯布局数学）；
+- Windows 窗口承载：shims/windows/src/candidate_window.cpp（Win32 弹窗/锚点/右键菜单/UIA/
+  GDI 回退）、shims/windows/src/candidate_window_d2d.cpp（帧组装/刷新/回退接入）、
+  shims/windows/src/candidate_d2d.cpp（Direct2D + DirectWrite 分层绘制）与
+  shims/windows/src/candidate_layout.hpp（纯布局数学）；
 - Linux：ibus 原生 LookupTable/Preedit，不自绘候选窗；
 - 机器校验：tools/checkuiparity、shims/macos/tests/visual-parity.sh、
   shims/macos/tests/equivalence.sh。
@@ -133,8 +138,8 @@ chipBg=controlBg #223353、text/chipDigit=textPrimary #F2F6FC；Toast 深色同�
 面板底 + 白 alpha 描边（描边与候选窗同款）。高亮蓝 #0066EB 两版统一；学习标记绿为语义色
 （浅色 #248A3D 白底 4.4:1 / 深色 #30D158），选中项内改用 highlightText 白以避免绿压蓝底。
 
-macOS 使用带 alpha 的 NSColor 与底色实时混合；GDI 无逐字形 alpha，Windows
-按 round(bg*(1-a)+fg*a) 预混合成不透明常量。常用派生有效值：
+macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows 的 GDI 回退路径无逐字形 alpha，
+按 round(bg*(1-a)+fg*a) 预混合成不透明常量（D2D 主路径同样使用这些静态有效色）。常用派生有效值：
 
 | 派生色 | 浅色 | 深色 |
 | :--- | :--- | :--- |
@@ -144,7 +149,8 @@ macOS 使用带 alpha 的 NSColor 与底色实时混合；GDI 无逐字形 alpha
 | chevron（翻页箭头） | #848489 | #798BA8 |
 | divider | #EDEDED | #354056 |
 
-Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明白玻璃/海军蓝底 + 1pt 描边 + 系统阴影。
+Windows 面板由 Direct2D 画圆角面板与 1pt 描边（透明圆角外缘经分层窗每像素 alpha 合成）；
+GDI 回退路径为不透明底 + DWM/region 圆角。macOS 为半透明白玻璃/海军蓝底 + 1pt 描边 + 系统阴影。
 
 ## Toast 配色（macOS ModeToastView / Windows mode_toast，两端同值）
 
@@ -237,13 +243,13 @@ Windows 面板为不透明底 + 系统阴影/圆角；macOS 为半透明白玻�
 | 候选窗空白区点击 | 收起候选窗，不静默吞掉点击；命中候选/齿轮/翻页时不收起 | 同左（onLButtonUp 空白区 hide；翻页命中分支 return） | ibus 面板自绘，不可控 | 2026-10-29 鼠标零干扰契约；2026-11-06 改 mouseup 时漏回，现恢复；空白区 hide 必须在所有命中分支之后，翻页后保持候选窗；loading 占位（单条 `...`）期间点空白区同样收起，不静默吞掉 |
 | 滚轮翻页 | 未实现 | 不可行：候选窗不获得焦点，需全局鼠标钩子 | 不适用 | 三端不做，避免干扰游戏鼠标 |
 | 无障碍 | VoiceOver 候选文字/窗口级 | UIA 窗口级 provider | 由 ibus/桌面读屏决定 | Windows 候选子项未实现 |
-| Windows per-monitor DPI | 系统自动 | GetDpiForMonitor 按锚点/窗口 DPI，处理 WM_DPICHANGED | 由桌面环境决定 | 混合 DPI 多屏需真机验收 |
+| Windows per-monitor DPI | 系统自动 | 候选窗在锚点宿主坐标可转换时以 Per-Monitor V2 线程上下文 + 物理像素布局/绘制（`winutil` 动态加载 `SetThreadDpiAwarenessContext`/`LogicalToPhysicalPointForPerMonitorDPI`，处理 WM_DPICHANGED）；宿主坐标无法转换时保持宿主上下文走既有虚拟化路径 | 由桌面环境决定 | 混合 DPI 多屏需真机验收 |
 | 双拼 mspy ; | 支持 | 支持 | 支持 | 引擎下发 shuangpin，壳路由到 input |
 | 学习标记 * | 显示（组词与联想候选都显示） | 显示 | 不适用 | ibus 无独立装饰层 |
-| 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | 不透明预混合色 + 1pt 描边 + CS_DROPSHADOW；**Win11 申请 DWM 抗锯齿圆角（DWMWCP_ROUND，自带系统阴影，不再套 region）**，Win10 申请失败保持 SetWindowRgn 圆角（region 轮廓有锯齿，属已知旧系统限制） | 候选窗与 Toast 同处理；Win11 圆角观感/阴影是否叠加 CS_DROPSHADOW 需真机验收；Windows 无毛玻璃 |
+| 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | **Direct2D + DirectWrite 离屏抗锯齿主路径**：32bpp 预乘 ARGB + `UpdateLayeredWindow` 每像素 alpha，圆角面板/键帽/双滑杆图标/翻页箭头/文字均矢量抗锯齿，不套 GDI region；D2D/DWrite 不可用或绘制失败回退既有 GDI 自绘（Win11 DWM 圆角或 Win10 SetWindowRgn，后者有锯齿属旧系统限制） | 候选窗与 Toast 同处理（Toast 仍为 GDI）；D2D 观感/阴影需 Windows 真机验收；Windows 无毛玻璃 |
 | 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口；显示/改尺寸用 `SWP_NOOWNERZORDER`，不得重排 owner 的 z 序或带动其布局/输入框尺寸 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
 | 全屏免打扰 | 无 AppKit 对应机制 | D3D 全屏/演示模式抑制候选窗；FullscreenSuppress 注册表可关 | 只抑制显示，不改变按键/组词；无边框全屏不触发 |
-| 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认 GDI 自绘（通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
+| 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认自绘（Direct2D，失败回退 GDI；通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
 | 齿轮 hover | 无 | 无 | 刻意不做随输入变色 |
 | 齿轮触发时机 | mouseDown 只记录命中，mouseUp 仍在齿轮区才打开设置窗 | 同左（gearPressed_） | 不适用（ibus 面板无齿轮） | 同一条 mouseup 契约也适用于候选词点选/翻页：按下只记录、抬起才执行，按下后拖走不触发（2026-11-06 用户要求） |
 | 翻页箭头显示 | 两枚箭头始终绘制：可用方向高亮、不可用方向置灰；单页显示 1/1 且两枚置灰不可点 | 同左（同几何：9pt 箭头槽 + 16pt 页码槽 + 9pt 箭头槽，无底框） | ibus 面板自绘，壳拿不到箭头绘制/命中回调，无法控制箭头显隐（按键语义一致） | Windows 像素效果需真机验收 |

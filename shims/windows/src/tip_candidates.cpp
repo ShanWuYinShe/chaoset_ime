@@ -176,6 +176,11 @@ void ChaosetTIP::showToast(const wchar_t* text, bool allowMouseAnchor) {
 // （assoc_ vs comp_），此前箭头点击无条件翻组词页。
 bool ChaosetTIP::isAssociatePanel() const { return !assoc_.candidates.empty(); }
 
+// 候选窗锚点坐标所在的宿主窗口（render 时缓存）：候选窗切 Per-Monitor V2
+// 物理像素模式时用它把宿主 DPI 感知坐标转成物理屏幕坐标（只读缓存成员，
+// 不在回调里做任何 TSF 查询）。
+HWND ChaosetTIP::anchorHostWindow() const { return composeHostWnd_; }
+
 
 void ChaosetTIP::enterAssociate(const std::string& syllables) {
     if (!cachedAssociate()) return;  // 设置关闭词组联想（1s TTL，审计 T10）
