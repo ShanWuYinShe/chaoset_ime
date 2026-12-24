@@ -4,14 +4,12 @@
 
 - macOS 候选窗视觉：`shims/macos/src/CandidatePanelView.swift` 在 `NSPanel` 内容视图内
   用 AppKit 原生自绘（`CandidateTheme.swift` 提供色值与几何，`CandidatePanelWindow.swift`
-  负责窗口层级/focus 配置）；SVG 只作为 Windows/设置预览的图标源相同设计，不参与 macOS
-  候选窗绘制。Slint 的 winit 窗口不能替代这块内容视图：它会产生独立顶层窗口，无法共用
-  候选窗的层级、坐标、鼠标命中与失焦收尾生命周期；
-- Windows 64 位候选窗视觉：`shims/settings/ui/candidate.slint`（Slint 声明式组件 +
-  SVG 齿轮/上下箭头；编译产物 `shims/settings/generated/candidate.h` 经 slint-cpp 1.19.0
-  由 `candidate_window.cpp` 承载）；Windows 32 位 WOW64 DLL 使用
-  `candidate_window_x86.cpp` 的传统 GDI 回退（Slint-cpp 官方 1.19.0 无 x86 运行时）；
-  `shims/settings/tests/candidate_test.rs` 逐值锁住 Windows Slint 主题色与几何；
+  负责窗口层级/focus 配置）；
+- Windows 候选窗视觉：`shims/windows/src/candidate_window.cpp` 在原生 Win32 弹窗内用 GDI
+  自绘，`candidate_layout.hpp` 提供折行布局数学；
+- 候选窗不能依赖 Slint 自带 `winit` 后端创建第二个顶层窗口：独立窗口无法加入平台已有的
+  候选宿主，丢失 owner/无激活/层级/DPI、鼠标命中、UIA/VoiceOver 与失焦即收生命周期。
+  Slint 继续用于独立设置中心与设置页内的候选窗微预览；
 - 基准期望值（布局常量 + 浅/深各 13 色）：内联在 shims/macos/tests/visual-parity.sh；
 - macOS 窗口承载：`shims/macos/src/CandidatePanel.swift`（NSPanel 层级/焦点守卫）、
   `CandidatePanelView.swift`（布局/绘制/鼠标命中/右键删除/VoiceOver）与
@@ -20,7 +18,7 @@
   与 shims/windows/src/candidate_layout.hpp（纯布局数学）；
 - Linux：ibus 原生 LookupTable/Preedit，不自绘候选窗；
 - 机器校验：tools/checkuiparity、shims/macos/tests/visual-parity.sh、
-  shims/macos/tests/equivalence.sh、shims/settings/tests/candidate_test.rs。
+  shims/macos/tests/equivalence.sh。
 
 ## 单位
 

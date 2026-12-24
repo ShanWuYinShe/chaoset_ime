@@ -10,9 +10,9 @@ fn emit_windows_resource(
     file_description: &str,
     internal_name: &str,
     original_filename: &str,
-    out_dir: &str,
 ) {
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let out_dir = std::env::var("OUT_DIR").unwrap();
     let root = std::path::Path::new(&manifest_dir).join("../..");
     let resources = root.join("shims/windows/resources");
     let template_path = resources.join("chaoset.rc");
@@ -45,7 +45,7 @@ fn emit_windows_resource(
         .replace("@FILE_DESCRIPTION@", file_description)
         .replace("@INTERNAL_NAME@", internal_name)
         .replace("@ORIGINAL_FILENAME@", original_filename);
-    let rc_path = format!("{}/{stem}.rc", out_dir);
+    let rc_path = format!("{out_dir}/{stem}.rc");
     if std::fs::write(&rc_path, rc).is_err() {
         return;
     }
@@ -55,7 +55,7 @@ fn emit_windows_resource(
     // 工作目录设为资源目录以解析模板里的 chaoset.ico 相对路径。
     let target_env = std::env::var("CARGO_CFG_TARGET_ENV").unwrap_or_default();
     if target_env != "gnu" {
-        let res_path = format!("{}/{stem}.res", out_dir);
+        let res_path = format!("{out_dir}/{stem}.res");
         let rc_ok = std::process::Command::new("rc.exe")
             .args(["/c", "65001", "/fo", &res_path, &rc_path])
             .current_dir(&resources)
@@ -78,7 +78,7 @@ fn emit_windows_resource(
     } else {
         "windres"
     };
-    let obj_path = format!("{}/{stem}_res.o", out_dir);
+    let obj_path = format!("{out_dir}/{stem}_res.o");
     let windres_ok = std::process::Command::new(windres)
         .args([
             "-c", "65001", "-I", ".", "-O", "coff", "-i", &rc_path, "-o", &obj_path,
@@ -97,59 +97,6 @@ fn emit_windows_resource(
 }
 
 fn main() {
-    let out_dir = std::env::var("OUT_DIR").unwrap();
-    // 候选窗独立 Slint 组件：编译产物供 macOS / Windows 壳经 slint-cpp 共用，
-    // 与设置中心同一套 SVG 图标与矢量渲染，消除 GDI 手绘锯齿。
-    // 注意：compile_with_config 会覆盖 SLINT_INCLUDE_GENERATED，必须在 app.slint 之前调用，
-    // 再由 app.slint 恢复为 include_modules!() 默认使用的 app.rs。
-    let candidate_config = slint_build::CompilerConfiguration::new()
-        .with_style("fluent".into())
-        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
-    slint_build::compile_with_config("ui/candidate.slint", candidate_config)
-        .expect("编译 Slint 候选窗模板失败");
-    // 同时生成 Rust/C++ 两份共享定义（C++ 头落到 generated/candidate.h 随仓库提供）：
-    // macOS / Windows 壳直接 include 这份产物，与设置中心共用同一份 Slint 视觉。
-    // 固定放到 shims/settings/generated/（纳入版本控制），让 macOS/Windows 壳构建
-    // 直接 include 同一份 Slint C++ 头，无需先跑一遍宿主侧的 cargo build。
-    let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-    let gen_dir = std::path::Path::new(&manifest).join("generated");
-    std::fs::create_dir_all(&gen_dir).unwrap();
-    let cpp_header = gen_dir.join("candidate.h");
-    let mut compiler_config = i_slint_compiler::CompilerConfiguration::new(
-        i_slint_compiler::generator::OutputFormat::Cpp(Default::default()),
-    );
-    compiler_config.embed_resources = i_slint_compiler::EmbedResourcesKind::EmbedAllResources;
-    compiler_config.style = Some("fluent".into());
-    let mut diag = i_slint_compiler::diagnostics::BuildDiagnostics::default();
-    let syn = i_slint_compiler::parser::parse_file("ui/candidate.slint", &mut diag).unwrap();
-    let (doc, diag, _loader) = futures_lite::future::block_on(i_slint_compiler::compile_syntax_node(
-        syn, diag, compiler_config.clone(),
-    ));
-    let _ = diag.check_and_exit_on_error();
-    let mut generated = Vec::new();
-    i_slint_compiler::generator::generate(
-        i_slint_compiler::generator::OutputFormat::Cpp(Default::default()),
-        &mut generated,
-        Some(&cpp_header),
-        &doc,
-        &compiler_config,
-    )
-    .unwrap();
-    let text = String::from_utf8(generated).unwrap();
-    // 头文件头部集中保留 <slint.h>（供 slint-cpp 头文件搜索路径统一解析），
-    // 其余生成 include 在下游构建脚本的 -I 中提供。
-    let text = text
-        .lines()
-        .filter(|line| !line.starts_with("#include "))
-        .collect::<Vec<_>>()
-        .join("\n");
-    let text = format!(
-        "// This file is auto-generated from ui/candidate.slint\n#pragma once\n#include <slint.h>\n#include <cstdint>\n#include <array>\n#include <limits>\n#include <memory>\n#include <optional>\n\n{}\n",
-        text.trim_start_matches("// This file is auto-generated\n#pragma once\n")
-    );
-    if std::fs::read_to_string(&cpp_header).ok().as_deref() != Some(text.as_str()) {
-        std::fs::write(&cpp_header, text).unwrap();
-    }
     slint_build::compile("ui/app.slint").expect("编译 Slint UI 模板失败");
     // 版本号由构建方注入（Makefile/build.sh 传 CHAOSET_BUILD_VERSION），
     // 变化时必须重编 main.rs，避免设置中心显示旧版本。显式转发成 rustc-env：
@@ -168,6 +115,5 @@ fn main() {
         "Chaoset 拼音输入法跨平台设置中心",
         "chaoset-settings",
         "chaoset-settings.exe",
-        &out_dir,
     );
 }

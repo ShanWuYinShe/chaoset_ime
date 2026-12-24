@@ -4,7 +4,7 @@
 
 ## 未发布
 
-- **修复(macOS/候选窗)：恢复 `NSPanel` 内 AppKit 原生自绘**：v0.7.10 的 Slint 桥接让 Swift 宿主创建空的 `NSPanel`，却把绘制交给 Slint 自己的独立顶层窗口；两套窗口无法共享层级、坐标、鼠标命中与失焦收尾生命周期，实际表现为只有预编辑、候选窗完全不出现。macOS 现恢复 `CandidatePanelView.swift` 在既有 `NSPanel` 内容视图内直接绘制，移除 `CandidateSlintBridge`、Slint-cpp 下载/链接和随包动态库；Windows 64 位继续使用 `candidate.slint`。`checkuiparity` 新增 macOS 候选窗绘制与非 Slint 窗口约束，防止再次把独立 Slint 顶层窗口接进 `NSPanel`。
+- **修复(macOS/Windows/候选窗)：撤回 Slint 独立顶层窗口方案并恢复平台原生候选窗**：v0.7.10 让 macOS 空 `NSPanel` 与 Windows 透明 Win32 弹窗把绘制交给 Slint 自带的独立 `winit` 顶层窗口；两套窗口无法共享层级、owner/无激活、坐标、DPI、鼠标命中、UIA/VoiceOver 与失焦收尾生命周期，macOS 实测只有预编辑、候选窗完全不出现，Windows 也失去宿主窗口契约。macOS 恢复 `CandidatePanelView.swift` 在既有 `NSPanel` 内用 AppKit 绘制；Windows 64/32 位统一恢复 `candidate_window.cpp` 的原生 Win32/GDI 绘制。删除 `CandidateSlintBridge`、`candidate.slint`、生成头与 32 位分叉回退，构建链不再下载/链接 Slint-cpp 候选窗运行时；设置中心的 Slint UI 与候选窗微预览保留。`checkuiparity` 恢复两端原生几何/配色/翻页/命中契约，防止再次接入独立 Slint 窗口。
 
 ## v0.7.10（2026-12-23）
 

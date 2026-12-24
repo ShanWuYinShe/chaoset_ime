@@ -169,8 +169,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
 | `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
-| `candidate_window.cpp` `.hpp` | 候选窗（64 位）Slint 视觉 + Win32 宿主/DPI/鼠标与右键菜单/UIA 宿主 provider/防卸载计数；TIP 侧只经 CandidateWindowHost 抽象接口 | slint-cpp, winutil, theme, config, diagnostics, candidate_layout, core | ≤900 / ≤350 |
-| `candidate_window_x86.cpp` | 32 位 WOW64 DLL 的 GDI 候选窗回退实现（官方 Slint-cpp 1.19.0 仅提供 x64 运行时，不能链接 32 位 DLL） | winutil, theme, config, diagnostics, candidate_layout, core | ≤1250 |
+| `candidate_window.cpp` `.hpp` | 候选窗 GDI 渲染/DPI/鼠标与右键菜单/UIA 宿主 provider/齿轮笔/防卸载计数；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, core | ≤1200 / ≤300（接近上限，后续改动先按职责拆分） |
 | `shell_worker.cpp` `.hpp` | 每进程后台 worker 任务队列、post* 投递、daemon 懒启动/连接、设置窗拉起、tsf.log 异步落盘；线程句柄保留至 signaled（卸载判定 `shellWorkerThreadExited`），`start()` 对退出中的旧线程有界等待再建新线程 | winutil, core, transport, daemon, ui_client, diagnostics, tip_thread | ≤600 / ≤250 |
 | `tip_thread.cpp` `.hpp` | kTip* 消息常量、worker→TIP 线程回投、message-only 窗口过程/创建销毁、按线程 TIP 注册表与前台钩子表；对 TIP 只经 TipThreadSink 抽象接口分发（不依赖具体 TIP 类；分发按注册表快照 + 逐个复核注册，sink 回调可重入增删注册表） | winutil | ≤350 / ≤200 |
 | `tip_registration.cpp` `.hpp` | COM/TSF 注册与反注册（DllRegisterServer/DllUnregisterServer/DllUninstallServer，冷路径） | tip_ids, winutil | ≤300 / ≤120 |
@@ -244,12 +243,10 @@ Windows 只有 `chaosetctl.exe`。）
 | `ui/tokens.slint` | 21 项视觉令牌定义（深色/浅色配色、卡片圆角、几何尺寸） | ≤100 |
 | `ui/components.slint` | 自绘组件（ChaosSwitch 开关、ChoicePill 胶囊、ChaosButton、Card 卡片、ShortcutRow 快捷键行） | ≤400 |
 | `ui/candidate_preview.slint` | 设置中心「外观主题」内的候选窗微预览条（与真实候选窗同视觉语言） | ≤160 |
-| `ui/candidate.slint` | Windows 64 位候选窗的 Slint 组件（13 项主题色/几何令牌、SVG 齿轮与上下箭头、蓝色预选胶囊、双箭头分页器）；macOS 仍由 AppKit 在 `NSPanel` 内容视图内自绘 | ≤320 |
-| `generated/candidate.h` | `candidate.slint` 由 `build.rs` 生成的 C++ 运行时头（Slint-cpp 1.19.0），供 Windows 64 位壳直接 include | 自动生成 |
 | `ui/app.slint` | 主设置窗口：640×560pt，148pt 左导航列（输入、词库、关于），右侧卡片式分组布局（卡片按内容自然高度、底部 spacer 吸收多余高度） | ≤500 |
 | `src/bridge.rs` | CLI 桥接：经同目录 `chaosetctl` 读写 `config`/`userdict`/`import`，并重启 daemon | ≤300 |
 | `src/open_url.rs` | 系统默认浏览器打开链接（检查更新/项目主页，用户点击冷路径） | ≤60 |
-| `src/lib.rs` | Slint 模块接入（app.rs + candidate.rs）、系统深浅色感知、模块导出与无头测试桩 | ≤150 |
+| `src/lib.rs` | Slint 模块接入、系统深浅色感知、模块导出与无头测试桩 | ≤150 |
 | `src/events.rs` | 设置窗事件绑定入口（学习数据/词库导入/打开链接）与重启 daemon | ≤150 |
 | `src/events_settings.rs` | 设置项事件（联想/模糊音/双拼/中英作用域/主题）：写失败回退 UI 并提示，读失败也提示 | ≤250 |
 | `src/main.rs` | Slint 初始化（读设置/统计/版本）、单实例与事件循环 | ≤150 |
