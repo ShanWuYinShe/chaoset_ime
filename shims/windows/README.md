@@ -36,6 +36,8 @@ src/winutil|theme|config|transport|daemon|ui_client|settings_launcher|ui_host|di
 src/ui_main.cpp              chaoset-ui.exe 入口：几十行 LoadLibrary 壳，调用
                               ChaosetIME.dll 导出 ChaosetRunUi（无第二套 UI 代码）。
 tests/core_test.cpp         核心层行为测试（Linux/CI 原生编译，真实 daemon）。
+tests/candidate_window_test.cpp  候选窗运行期测试（几何/鼠标命中/阴影穿透/像素断言，Windows MSVC 原生运行）。
+tests/run_candidate_window_test.sh  在 Windows 下用 MSVC 编译并运行 candidate_window_test。
 build.sh                    核心行为测试 + mingw 交叉编译（64/32 位 DLL + UI 宿主）。
 installer/chaoset.nsi       NSIS 安装器。
 install.bat                 便携 ZIP 安装/卸载脚本。
@@ -44,6 +46,9 @@ install.bat                 便携 ZIP 安装/卸载脚本。
 ## 构建
 
 ```sh
+# Windows 本机/CI 原生候选窗测试（需要 MSVC，秒级）：
+sh shims/windows/tests/run_candidate_window_test.sh
+
 # 本机/CI 冒烟：core_test（真实 Rust daemon）+ mingw 交叉编译壳（需要 brew install mingw-w64）。
 # 产物：build/ChaosetIME.dll、build/chaoset-ui.exe、build/core_test。
 ./shims/windows/build.sh

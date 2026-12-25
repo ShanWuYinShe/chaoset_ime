@@ -13,6 +13,7 @@
 #endif
 #include "candidate_d2d.hpp"
 
+#include "candidate_layout.hpp"
 #include "theme.hpp"
 
 #include <d2d1.h>
@@ -21,6 +22,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace chaoset::win {
@@ -35,13 +37,20 @@ void safeRelease(T*& ptr) {
     }
 }
 
-D2D1_COLOR_F d2dColor(COLORREF color) {
+D2D1_COLOR_F d2dColor(COLORREF color, float alpha = 1.0f) {
     D2D1_COLOR_F c{};
     c.r = static_cast<float>(GetRValue(color)) / 255.0f;
     c.g = static_cast<float>(GetGValue(color)) / 255.0f;
     c.b = static_cast<float>(GetBValue(color)) / 255.0f;
-    c.a = 1.0f;
+    c.a = alpha;
     return c;
+}
+
+// 直接按 sRGB 分量 + alpha 构造颜色（分层窗支持每像素 alpha，带 alpha 的原色比预混实色更通透，
+// 叠在柔和阴影或带 alpha 的面板底色上不会留下预混背景色边）。
+D2D1_COLOR_F d2dRgba(int r, int g, int b, int a) {
+    return D2D1_COLOR_F{static_cast<float>(r) / 255.0f, static_cast<float>(g) / 255.0f,
+                        static_cast<float>(b) / 255.0f, static_cast<float>(a) / 255.0f};
 }
 
 float pxToDip(int px, int dpi) {
@@ -73,6 +82,9 @@ struct CandidateD2DPainter::Impl {
     IDWriteTextFormat* body_format = nullptr;
     IDWriteTextFormat* index_format = nullptr;
     IDWriteTextFormat* page_text_format = nullptr;
+    IDWriteTextFormat* mark_format = nullptr;
+    IDWriteTypography* tabular_typography = nullptr;
+    ID2D1SolidColorBrush* shadow_brush = nullptr;
     ID2D1StrokeStyle* round_stroke = nullptr;
     ID2D1SolidColorBrush* panel_bg = nullptr;
     ID2D1SolidColorBrush* panel_border = nullptr;
@@ -100,9 +112,10 @@ struct CandidateD2DPainter::Impl {
 
     bool createTextFormat(DWRITE_FONT_WEIGHT weight, float size_dip,
                           DWRITE_TEXT_ALIGNMENT align,
-                          IDWriteTextFormat** out) {
+                          IDWriteTextFormat** out,
+                          const wchar_t* family = L"Microsoft YaHei UI") {
         HRESULT hr = write_factory->CreateTextFormat(
-            L"Microsoft YaHei UI", nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
+            family, nullptr, weight, DWRITE_FONT_STYLE_NORMAL,
             DWRITE_FONT_STRETCH_NORMAL, size_dip, L"zh-CN", out);
         if (FAILED(hr) || *out == nullptr) return false;
         (*out)->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -147,8 +160,20 @@ struct CandidateD2DPainter::Impl {
             !createTextFormat(DWRITE_FONT_WEIGHT_MEDIUM, ptToDip(11.0f),
                               DWRITE_TEXT_ALIGNMENT_CENTER, &index_format) ||
             !createTextFormat(DWRITE_FONT_WEIGHT_SEMI_BOLD, ptToDip(10.5f),
-                              DWRITE_TEXT_ALIGNMENT_CENTER, &page_text_format)) {
+                              DWRITE_TEXT_ALIGNMENT_CENTER, &page_text_format, L"Segoe UI") ||
+            !createTextFormat(DWRITE_FONT_WEIGHT_MEDIUM, ptToDip(11.0f),
+                              DWRITE_TEXT_ALIGNMENT_LEADING, &mark_format)) {
             return false;
+        }
+        // 页码等宽数字（OpenType tnum）：1/5 与 12/12 切换时数字宽度不抖动。
+        if (SUCCEEDED(write_factory->CreateTypography(&tabular_typography)) &&
+            tabular_typography != nullptr) {
+            DWRITE_FONT_FEATURE tnum{};
+            tnum.nameTag = DWRITE_FONT_FEATURE_TAG_TABULAR_FIGURES;
+            tnum.parameter = 1;
+            if (FAILED(tabular_typography->AddFontFeature(tnum))) {
+                safeRelease(tabular_typography);
+            }
         }
 
         D2D1_STROKE_STYLE_PROPERTIES stroke{};
@@ -173,7 +198,8 @@ struct CandidateD2DPainter::Impl {
             !makeBrush(&page_color) || !makeBrush(&user_mark) ||
             !makeBrush(&divider) || !makeBrush(&chevron) || !makeBrush(&chevron_dim) ||
             !makeBrush(&cap_bg) || !makeBrush(&cap_border) ||
-            !makeBrush(&chevron_dim_on_cap)) {
+            !makeBrush(&chevron_dim_on_cap) ||
+            !makeBrush(&shadow_brush)) {
             return false;
         }
         return true;
@@ -248,6 +274,9 @@ struct CandidateD2DPainter::Impl {
         safeRelease(body_format);
         safeRelease(index_format);
         safeRelease(page_text_format);
+        safeRelease(mark_format);
+        safeRelease(tabular_typography);
+        safeRelease(shadow_brush);
         safeRelease(target);
         safeRelease(write_factory);
         safeRelease(factory);
@@ -287,6 +316,7 @@ void CandidateD2DPainter::release() {
 bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     if (hwnd == nullptr || !IsWindow(hwnd) || !impl_ || impl_->target == nullptr ||
         impl_->body_format == nullptr || impl_->index_format == nullptr ||
+        impl_->mark_format == nullptr || impl_->shadow_brush == nullptr ||
         frame.width <= 0 || frame.height <= 0 || frame.dpi <= 0) {
         return false;
     }
@@ -301,33 +331,69 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     d.target->SetTransform(D2D1::Matrix3x2F::Identity());
 
     CandidateColors theme = CandidateColors::get(frame.dark);
-    d.setBrushColor(d.panel_bg, theme.panelBg);
-    d.setBrushColor(d.panel_border, theme.panelBorder);
+    // 分层窗直接以带 alpha 的原色绘制面板底/描边/键帽描边/分割线（与 mac NSColor alpha 同值），
+    // 文字与控件主色沿用预混色或纯色。GDI 回退仍用 theme.hpp 的预混不透明色。
+    d.panel_bg->SetColor(frame.dark ? d2dRgba(0x1A, 0x27, 0x40, 0xF5)
+                                    : d2dRgba(0xFF, 0xFF, 0xFF, 0xFA));
+    d.panel_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x24)
+                                        : d2dRgba(0x00, 0x00, 0x00, 0x1A));
     d.setBrushColor(d.text, theme.text);
     d.setBrushColor(d.highlight_bg, theme.highlightBg);
     d.setBrushColor(d.highlight_text, theme.highlightText);
     d.setBrushColor(d.chip_bg, theme.chipBg);
-    d.setBrushColor(d.chip_border, theme.chipBorder);
+    d.chip_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x33)
+                                       : d2dRgba(0x00, 0x00, 0x00, 0x3C));
     d.setBrushColor(d.chip_digit, theme.chipDigit);
     d.setBrushColor(d.highlight_chip_bg, theme.highlightChipBg);
     d.setBrushColor(d.page_color, theme.pageColor);
     d.setBrushColor(d.user_mark, theme.userMark);
-    d.setBrushColor(d.divider, theme.divider);
+    d.divider->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x1E)
+                                   : d2dRgba(0x00, 0x00, 0x00, 0x12));
     d.setBrushColor(d.chevron, theme.chevron);
-    d.setBrushColor(d.chevron_dim,
-                    CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85));
     d.setBrushColor(d.cap_bg, theme.pagerCapBg());
-    d.setBrushColor(d.cap_border, theme.divider);
+    // 分页胶囊描边与 mac CandidatePanelView 同值（浅黑 alpha 0F / 深白 alpha 1A）。
+    d.cap_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x1A)
+                                      : d2dRgba(0x00, 0x00, 0x00, 0x0F));
     d.setBrushColor(d.chevron_dim_on_cap,
                     CandidateColors::fadeToward(theme.pageColor, theme.pagerCapBg(), 64));
+
+    const float width_dip = pxToDip(frame.panelWidth > 0 ? frame.panelWidth : frame.width, frame.dpi);
+    const float height_dip = pxToDip(frame.panelHeight > 0 ? frame.panelHeight : frame.height, frame.dpi);
+    const float stroke = ptToDip(1.0f);
+    const float radius = ptToDip(10.0f);
 
     d.target->BeginDraw();
     d.target->Clear(D2D1_COLOR_F{0.0f, 0.0f, 0.0f, 0.0f});
 
-    const float width_dip = pxToDip(frame.width, frame.dpi);
-    const float height_dip = pxToDip(frame.height, frame.dpi);
-    const float stroke = ptToDip(1.0f);
-    const float radius = ptToDip(10.0f);
+    // 将后续所有绘制坐标平移到「面板左上角」（(0,0) = 面板左上角，内部元素沿用面板局部坐标）。
+    const float origin_x_dip = pxToDip(frame.originX, frame.dpi);
+    const float origin_y_dip = pxToDip(frame.originY, frame.dpi);
+    d.target->SetTransform(D2D1::Matrix3x2F::Translation(origin_x_dip, origin_y_dip));
+
+    // 柔和漫反射阴影：用多层同心圆角矩形 SourceOver 叠加精确逼近高斯模糊阴影，
+    // 替代 CS_DROPSHADOW 的生硬直角阴影（不引入 d2d1effects 额外依赖）。
+    {
+        // 阴影随面板视觉风格偏冷蓝灰（浅色）/ 深黑（深色），sigma ≈ 3.8pt，向下偏移 ≈ 2pt。
+        const float sigma_dip = ptToDip(3.8f);
+        const float max_alpha = frame.dark ? 0.44f : 0.20f;
+        const D2D1_COLOR_F shadow_base = frame.dark ? d2dRgba(0, 0, 0, 255)
+                                                    : d2dRgba(18, 38, 72, 255);
+        chaoset::layout::ShadowLayer layers[64];
+        const int count = chaoset::layout::buildShadowLayers(sigma_dip * 3.4f, sigma_dip, max_alpha,
+                                                              layers, 64);
+        const float shadow_off_y = ptToDip(1.8f);
+        for (int i = 0; i < count; ++i) {
+            const float ex = layers[i].expandDip;
+            D2D1_RECT_F sr = D2D1::RectF(-ex, shadow_off_y - ex,
+                                         width_dip + ex, height_dip + shadow_off_y + ex);
+            const float r = radius + ex;
+            D2D1_ROUNDED_RECT srr{sr, r, r};
+            d.shadow_brush->SetColor(D2D1_COLOR_F{shadow_base.r, shadow_base.g, shadow_base.b,
+                                                  layers[i].alpha});
+            d.target->FillRoundedRectangle(srr, d.shadow_brush);
+        }
+    }
+
     D2D1_RECT_F panel_rect = D2D1::RectF(stroke * 0.5f, stroke * 0.5f,
                                          width_dip - stroke * 0.5f,
                                          height_dip - stroke * 0.5f);
@@ -353,82 +419,69 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
             d.target->FillRoundedRectangle(
                 chip, item.selected ? d.highlight_chip_bg : d.chip_bg);
             if (!item.selected) {
-                d.target->DrawRoundedRectangle(chip, d.chip_border, stroke);
+                // 内描边：圆角矩形与线宽各内缩半个线宽，边框不外溢（与 mac 外框+内填 1pt 描边一致）。
+                D2D1_ROUNDED_RECT inner{chip.rect, chip.radiusX, chip.radiusY};
+                inner.rect.left += stroke * 0.5f;
+                inner.rect.top += stroke * 0.5f;
+                inner.rect.right -= stroke * 0.5f;
+                inner.rect.bottom -= stroke * 0.5f;
+                inner.radiusX = std::max(0.0f, chip.radiusX - stroke * 0.5f);
+                inner.radiusY = inner.radiusX;
+                d.target->DrawRoundedRectangle(inner, d.chip_border, stroke);
             }
             d.target->DrawText(item.indexStr.c_str(),
                                static_cast<UINT32>(item.indexStr.size()),
                                d.index_format, dipRect(item.chipRect, frame.dpi),
                                item.selected ? d.highlight_bg : d.chip_digit);
 
+            // 文字在整行行框（textH = 21pt）内垂直居中；不硬裁切上下沿，避免汉字上延/西文降部被平切。
             const D2D1_RECT_F text_rect = dipRect(item.textRect, frame.dpi);
-            d.target->PushAxisAlignedClip(text_rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
             d.target->DrawText(item.textStr.c_str(),
                                static_cast<UINT32>(item.textStr.size()),
                                d.body_format, text_rect,
                                item.selected ? d.highlight_text : d.text);
-            d.target->PopAxisAlignedClip();
 
             if (item.fromUser) {
-                RECT mark_rect{
-                    item.textRect.right + MulDiv(1, frame.dpi, 72), item.textRect.top,
-                    item.textRect.right + MulDiv(1, frame.dpi, 72) + item.markW,
-                    item.textRect.bottom};
-                d.target->DrawText(L"*", 1, d.body_format,
-                                   dipRect(mark_rect, frame.dpi),
+                // 学习标记用 11pt medium 画在文字右上侧（贴近 mac SF 上标星号观感，不再又大又沉）。
+                const float mark_left = pxToDip(item.textRect.right, frame.dpi) + ptToDip(0.5f);
+                const float mark_top = text_rect.top + ptToDip(1.0f);
+                const D2D1_RECT_F mark_rect = D2D1::RectF(
+                    mark_left, mark_top, mark_left + ptToDip(12.0f), mark_top + ptToDip(13.0f));
+                d.target->DrawText(L"*", 1, d.mark_format, mark_rect,
                                    item.selected ? d.highlight_text : d.user_mark);
             }
         }
     }
 
-    // 分割线（textH * 55%，垂直居中，与原生 GDI/mac 同几何）。
-    const int text_h = MulDiv(21, frame.dpi, 72);
-    const int div_h = text_h * 55 / 100;
-    const int div_y = (frame.height - div_h) / 2;
+    // 分割线（高度 textH(21pt) * 55%，在面板内垂直居中；全程 DIP 计算不混用像素单位）。
+    const float div_h_dip = ptToDip(21.0f) * 0.55f;
+    const float div_y_dip = (height_dip - div_h_dip) * 0.5f;
     const float divider_x = pxToDip(frame.dividerX, frame.dpi);
-    d.target->DrawLine(D2D1::Point2F(divider_x, pxToDip(div_y, frame.dpi)),
-                       D2D1::Point2F(divider_x, pxToDip(div_y + div_h, frame.dpi)),
+    d.target->DrawLine(D2D1::Point2F(divider_x, div_y_dip),
+                       D2D1::Point2F(divider_x, div_y_dip + div_h_dip),
                        d.divider, stroke);
 
-    // 双滑杆设置图标（圆头轨 + 空心旋钮），全矢量抗锯齿。
-    const int gear_box = MulDiv(28, frame.dpi, 72);
-    const float gear_cx = pxToDip(frame.dividerX + gear_box / 2, frame.dpi);
-    const float gear_cy = height_dip * 0.5f;
-    const float half_w = ptToDip(6.0f);
-    const float rail_y = ptToDip(3.0f);
-    const float knob_r = ptToDip(2.2f);
-    const float knob_shift = ptToDip(1.5f);
-    const float gear_stroke = ptToDip(1.6f);
-    d.target->DrawLine(D2D1::Point2F(gear_cx - half_w, gear_cy - rail_y),
-                       D2D1::Point2F(gear_cx + knob_shift - knob_r, gear_cy - rail_y),
-                       d.page_color, gear_stroke, d.round_stroke);
-    d.target->DrawLine(D2D1::Point2F(gear_cx + knob_shift + knob_r, gear_cy - rail_y),
-                       D2D1::Point2F(gear_cx + half_w, gear_cy - rail_y),
-                       d.page_color, gear_stroke, d.round_stroke);
-    d.target->DrawLine(D2D1::Point2F(gear_cx - half_w, gear_cy + rail_y),
-                       D2D1::Point2F(gear_cx - knob_shift - knob_r, gear_cy + rail_y),
-                       d.page_color, gear_stroke, d.round_stroke);
-    d.target->DrawLine(D2D1::Point2F(gear_cx - knob_shift + knob_r, gear_cy + rail_y),
-                       D2D1::Point2F(gear_cx + half_w, gear_cy + rail_y),
-                       d.page_color, gear_stroke, d.round_stroke);
-    for (int i = 0; i < 2; ++i) {
-        const float cy = i == 0 ? gear_cy - rail_y : gear_cy + rail_y;
-        const float cx = i == 0 ? gear_cx + knob_shift : gear_cx - knob_shift;
-        d.target->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), knob_r, knob_r),
-                              d.page_color, gear_stroke, d.round_stroke);
-    }
-
-    // 横向分页胶囊（多页时 ‹ 3/12 ›，设置滑杆已在上方画在最右侧；单页不画分页器）。
+    // 横向分页胶囊（多页时 ‹ 3/12 ›；单页/loading 不画）。
     if (!frame.loading && frame.pageCount > 1 &&
         frame.pagerCapRect.right > frame.pagerCapRect.left) {
         const D2D1_ROUNDED_RECT cap{dipRect(frame.pagerCapRect, frame.dpi), ptToDip(8.0f), ptToDip(8.0f)};
         d.target->FillRoundedRectangle(cap, d.cap_bg);
-        d.target->DrawRoundedRectangle(cap, d.cap_border, stroke);
+        {
+            D2D1_ROUNDED_RECT cap_inner{cap.rect, cap.radiusX, cap.radiusY};
+            cap_inner.rect.left += stroke * 0.5f;
+            cap_inner.rect.top += stroke * 0.5f;
+            cap_inner.rect.right -= stroke * 0.5f;
+            cap_inner.rect.bottom -= stroke * 0.5f;
+            cap_inner.radiusX = std::max(0.0f, cap.radiusX - stroke * 0.5f);
+            cap_inner.radiusY = cap_inner.radiusX;
+            d.target->DrawRoundedRectangle(cap_inner, d.cap_border, stroke);
+        }
 
-        const float cap_cy = pxToDip((frame.pagerCapRect.top + frame.pagerCapRect.bottom) * 0.5f, frame.dpi);
+        const float cap_cy = cap.rect.top + (cap.rect.bottom - cap.rect.top) * 0.5f;
         const float left_cx = pxToDip(frame.pagerCapRect.left + MulDiv(13, frame.dpi, 72), frame.dpi);
         const float right_cx = pxToDip(frame.pagerCapRect.right - MulDiv(13, frame.dpi, 72), frame.dpi);
         const float arm = ptToDip(3.0f);
-        const float dx = ptToDip(3.0f * 0.72f);
+        const float dx = arm * 0.72f;
         const float chev_stroke = ptToDip(1.5f);
         const bool has_prev = frame.page > 0;
         const bool has_next = frame.page + 1 < frame.pageCount;
@@ -450,11 +503,57 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
 
         std::wstring page_text =
             std::to_wstring(frame.page + 1) + L"/" + std::to_wstring(frame.pageCount);
-        D2D1_RECT_F page_rect = cap.rect;
-        page_rect.left += ptToDip(20.0f);
-        page_rect.right -= ptToDip(20.0f);
-        d.target->DrawText(page_text.c_str(), static_cast<UINT32>(page_text.size()),
-                           d.page_text_format, page_rect, d.text);
+        const D2D1_RECT_F page_rect = D2D1::RectF(
+            cap.rect.left + ptToDip(20.0f), cap.rect.top,
+            cap.rect.right - ptToDip(20.0f), cap.rect.bottom);
+        IDWriteTextLayout* layout = nullptr;
+        if (SUCCEEDED(d.write_factory->CreateTextLayout(
+                page_text.c_str(), static_cast<UINT32>(page_text.size()),
+                d.page_text_format, page_rect.right - page_rect.left,
+                page_rect.bottom - page_rect.top, &layout)) && layout != nullptr) {
+            if (d.tabular_typography != nullptr) {
+                DWRITE_TEXT_RANGE range{0, UINT32_MAX};
+                layout->SetTypography(d.tabular_typography, range);
+            }
+            d.target->DrawTextLayout(D2D1::Point2F(page_rect.left, page_rect.top),
+                                     layout, d.text, D2D1_DRAW_TEXT_OPTIONS_NONE);
+            layout->Release();
+        }
+    }
+
+    // 双滑杆设置图标：钉在 settingsRect（视觉面板最右侧槽位）中心，与鼠标命中区完全重合。
+    // 必须放在分页胶囊之后绘制——且 settingsRect 与 pagerCapRect 由布局保证互不重叠。
+    {
+        D2D1_RECT_F sr = dipRect(frame.settingsRect, frame.dpi);
+        float gear_cx = (sr.left + sr.right) * 0.5f;
+        float gear_cy = height_dip * 0.5f;
+        if (frame.settingsRect.right <= frame.settingsRect.left) {
+            // 兜底：未传 settingsRect 时按右侧 28pt 槽位计算（绝不回退到 dividerX，避免被分页胶囊遮挡）。
+            gear_cx = width_dip - ptToDip(8.0f + 14.0f);
+        }
+        const float half_w = ptToDip(6.0f);
+        const float rail_y = ptToDip(3.0f);
+        const float knob_r = ptToDip(2.2f);
+        const float knob_shift = ptToDip(1.5f);
+        const float gear_stroke = ptToDip(1.6f);
+        d.target->DrawLine(D2D1::Point2F(gear_cx - half_w, gear_cy - rail_y),
+                           D2D1::Point2F(gear_cx + knob_shift - knob_r, gear_cy - rail_y),
+                           d.page_color, gear_stroke, d.round_stroke);
+        d.target->DrawLine(D2D1::Point2F(gear_cx + knob_shift + knob_r, gear_cy - rail_y),
+                           D2D1::Point2F(gear_cx + half_w, gear_cy - rail_y),
+                           d.page_color, gear_stroke, d.round_stroke);
+        d.target->DrawLine(D2D1::Point2F(gear_cx - half_w, gear_cy + rail_y),
+                           D2D1::Point2F(gear_cx - knob_shift - knob_r, gear_cy + rail_y),
+                           d.page_color, gear_stroke, d.round_stroke);
+        d.target->DrawLine(D2D1::Point2F(gear_cx - knob_shift + knob_r, gear_cy + rail_y),
+                           D2D1::Point2F(gear_cx + half_w, gear_cy + rail_y),
+                           d.page_color, gear_stroke, d.round_stroke);
+        for (int i = 0; i < 2; ++i) {
+            const float cy = i == 0 ? gear_cy - rail_y : gear_cy + rail_y;
+            const float cx = i == 0 ? gear_cx + knob_shift : gear_cx - knob_shift;
+            d.target->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), knob_r, knob_r),
+                                  d.page_color, gear_stroke, d.round_stroke);
+        }
     }
 
     const HRESULT end_hr = d.target->EndDraw();

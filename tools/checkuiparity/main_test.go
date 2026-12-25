@@ -52,13 +52,24 @@ func TestCheckCandidateWindow(t *testing.T) {
 	macText := readRepo(t, macPanel)
 	winText := string(readRepo(t, winShell))
 	buildText := readRepo(t, winBuild)
-	fsys := fstest.MapFS{
-		macPanel: &fstest.MapFile{Data: []byte(macText)},
-		winShell: &fstest.MapFile{Data: []byte(winText)},
-		winBuild: &fstest.MapFile{Data: buildText},
+	extraFiles := map[string][]byte{
+		"shims/windows/src/candidate_window.cpp":     readRepo(t, "shims/windows/src/candidate_window.cpp"),
+		"shims/windows/src/candidate_window_d2d.cpp": readRepo(t, "shims/windows/src/candidate_window_d2d.cpp"),
+		"shims/windows/src/candidate_d2d.cpp":        readRepo(t, "shims/windows/src/candidate_d2d.cpp"),
+	}
+	makeFS := func(winStr string) fstest.MapFS {
+		m := fstest.MapFS{
+			macPanel: &fstest.MapFile{Data: []byte(macText)},
+			winShell: &fstest.MapFile{Data: []byte(winStr)},
+			winBuild: &fstest.MapFile{Data: buildText},
+		}
+		for k, v := range extraFiles {
+			m[k] = &fstest.MapFile{Data: v}
+		}
+		return m
 	}
 	var problems []string
-	checkCandidateWindow(fsys, &problems)
+	checkCandidateWindow(makeFS(winText), &problems)
 	if len(problems) != 0 {
 		t.Fatalf("真实候选窗源码未通过契约（%d 项）：\n%s", len(problems), strings.Join(problems, "\n"))
 	}
@@ -68,14 +79,26 @@ func TestCheckCandidateWindow(t *testing.T) {
 		t.Fatal("变异未生效：Windows 源码里找不到 -MulDiv(15, dpi, 72)")
 	}
 	problems = nil
-	checkCandidateWindow(fstest.MapFS{
-		macPanel: &fstest.MapFile{Data: []byte(macText)},
-		winShell: &fstest.MapFile{Data: []byte(mutated)},
-		winBuild: &fstest.MapFile{Data: buildText},
-	}, &problems)
+	checkCandidateWindow(makeFS(mutated), &problems)
 	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "正文字号") {
 		t.Fatalf("改一端字号应被捕获，实际：%v", problems)
 	}
+
+	// 变异 2：D2D 齿轮圆心退回绑 dividerX（会被分页胶囊盖住的真实回归）必须被捕获。
+	d2dKey := "shims/windows/src/candidate_d2d.cpp"
+	origD2D := extraFiles[d2dKey]
+	mutD2D := strings.Replace(string(origD2D), "gear_cx = (sr.left + sr.right) * 0.5f;",
+		"gear_cx = frame.dividerX + gear_box/2;", 1)
+	if mutD2D == string(origD2D) {
+		t.Fatal("D2D 齿轮中心源码定位失败，变异未生效")
+	}
+	extraFiles[d2dKey] = []byte(mutD2D)
+	problems = nil
+	checkCandidateWindow(makeFS(winText), &problems)
+	if len(problems) == 0 || !strings.Contains(strings.Join(problems, "\n"), "设置图标契约") {
+		t.Fatalf("D2D 齿轮圆心改回 dividerX 应被捕获，实际：%v", problems)
+	}
+	extraFiles[d2dKey] = origD2D
 }
 
 // TestCheckSettingsGearAndTray 用真实源码验证 2026-11-06 阶段2 新增契约，并做

@@ -347,6 +347,12 @@ jobs:
       - name: Windows 设置中心编译 (chaoset-settings.exe)
         run: make build-settings-windows
 
+      - name: 候选窗运行期几何与像素回归（MSVC 编译 + 原生运行）
+        shell: bash
+        run: |
+          chmod +x shims/windows/tests/run_candidate_window_test.sh
+          ./shims/windows/tests/run_candidate_window_test.sh
+
       - name: Windows 壳编译与打包（MSVC + NSIS）
         shell: bash
         run: |

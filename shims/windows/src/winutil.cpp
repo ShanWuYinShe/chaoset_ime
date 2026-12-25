@@ -169,6 +169,8 @@ bool toPhysicalScreenPoint(HWND hostWnd, POINT* pt) {
     HANDLE ctx = getCtx();
     // DPI_AWARENESS_PER_MONITOR_AWARE = 2：该线程拿到的屏幕坐标已是物理像素。
     if (ctx != nullptr && getAwareness(ctx) == 2) return true;
+    // 参考句柄只用于确定目标显示器（决定逻辑→物理缩放比），缺宿主句柄时退到前台窗口。
+    if (hostWnd == nullptr || !IsWindow(hostWnd)) hostWnd = GetForegroundWindow();
     if (hostWnd == nullptr || !IsWindow(hostWnd)) return false;
     auto toPhysical =
         loadUser32Proc<LogicalToPhysicalPointForPerMonitorDPIFn>("LogicalToPhysicalPointForPerMonitorDPI");

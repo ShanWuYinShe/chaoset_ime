@@ -458,7 +458,7 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 	if fontSize, ok := values["正文字号"]; ok {
 		if factor, ok := firstFloat(macText, `static let textH: CGFloat = ceil\(fontSize \* ([0-9.]+)\)`); ok {
 			want := math.Ceil(fontSize * factor)
-			if got, ok := firstFloat(winText, `static_cast<int>\(tmText\.tmHeight\), pt\(([0-9.]+), dpi\)`); ok {
+			if got, ok := firstFloat(winText, `const int textH = pt\(([0-9.]+), dpi\);`); ok {
 				if math.Abs(got-want) > 1e-6 {
 					*problems = append(*problems, fmt.Sprintf(group+"：行高 textH mac=ceil(%g*%g)=%g Windows=%g 不一致", fontSize, factor, want, got))
 				}
@@ -492,6 +492,17 @@ func checkCandidateGearGeometry(fsys fs.FS, problems *[]string) {
 	checkNumericContracts(fsys, problems, groupCandidateGear, gearContracts)
 	checkContains(fsys, problems, groupCandidateGear, macPanel, "color: theme.pageColor")
 	checkContains(fsys, problems, groupCandidateGear, winShell, "const COLORREF gearColor = theme.pageColor;")
+	// D2D 主路径齿轮必须按 settingsRect 槽位定位绘制，且帧组装传入真实 settingsRect_；
+	// 禁止把齿轮圆心绑到 dividerX（分割线在分页胶囊左侧，绑错会导致齿轮被胶囊盖住）。
+	checkContains(fsys, problems, "设置图标契约", "shims/windows/src/candidate_window_d2d.cpp",
+		"frame.settingsRect = settingsRect_;")
+	checkContains(fsys, problems, "设置图标契约", "shims/windows/src/candidate_d2d.cpp",
+		"dipRect(frame.settingsRect, frame.dpi)")
+	checkExcludes(fsys, problems, "设置图标契约", "shims/windows/src/candidate_d2d.cpp",
+		"frame.dividerX + gear_box", "frame.dividerX+gear_box")
+	// D2D 分层窗不用 CS_DROPSHADOW（直角硬阴影），柔和阴影在离屏位图内绘制。
+	checkExcludes(fsys, problems, "设置图标契约", "shims/windows/src/candidate_window.cpp",
+		"wc.style = CS_DROPSHADOW")
 }
 
 // checkCandidateDivider 候选窗分割线位置两端一致（textH * 55 / 100）。

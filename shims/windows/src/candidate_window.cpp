@@ -77,7 +77,7 @@ HPEN createRoundCapPen(int width, COLORREF color) {
     lb.lbColor = color;
     lb.lbHatch = 0;
     const DWORD w = static_cast<DWORD>(width > 0 ? width : 1);
-    HPEN pen = ExtCreatePen(PS_GEOMETRIC | PS_ENDCAP_ROUND, w, &lb, 0, nullptr);
+    HPEN pen = ExtCreatePen(PS_GEOMETRIC | PS_ENDCAP_ROUND | PS_JOIN_ROUND, w, &lb, 0, nullptr);
     if (pen == nullptr) {
         pen = CreatePen(PS_SOLID, static_cast<int>(w), color);
     }
@@ -155,13 +155,9 @@ bool CandidateWindow::beginShow(HINSTANCE hinst, POINT pt, int lineH,
         return false;
     }
     tip_ = host;
-    // owner 连带销毁后句柄可能已失效：先统一回收（清 d2d/物理模式计数），
-    // 再按「新建窗口」解析锚点与 DPI 模式，避免沿用失效窗口的状态。
+    // owner 连带销毁后先统一回收，再按新建窗口解析锚点与 DPI 模式。
     if (hwnd_ != nullptr && !IsWindow(hwnd_)) onWindowDestroyed();
-    // 候选窗用 Per-Monitor V2 物理像素布局/呈现（见 winutil 的 DPI helper）：
-    // 锚点来自宿主 DPI 感知坐标系（TSF/GetCursorPos 按宿主进程感知虚拟化），
-    // 先借宿主窗口变换转成物理屏幕坐标；转不了（无宿主窗口/旧系统）则保持
-    // 宿主上下文与旧坐标，不强行切 PMv2（避免锚点错位）。
+    // 锚点先转物理屏幕坐标（宿主窗口为空时尝试前台窗口作参考句柄）；转不了则保持宿主上下文。
     POINT anchor = pt;
     const HWND hostWnd = host != nullptr ? host->anchorHostWindow() : nullptr;
     if (hwnd_ != nullptr && IsWindow(hwnd_)) {
@@ -243,6 +239,11 @@ void CandidateWindow::hide() {
     lastRealWinW_ = 0;
     loadingDotRect_ = {};
     lastWindowRect_ = {};
+    pagerCapRect_ = {};
+    chevronUpRect_ = {};
+    chevronDownRect_ = {};
+    dividerX_ = 0;
+    settingsRect_ = {};
     items_.clear();
     if (hwnd_ != nullptr && IsWindow(hwnd_)) {
         ShowWindow(hwnd_, SW_HIDE);
@@ -311,6 +312,9 @@ void CandidateWindow::destroy() {
 void CandidateWindow::onWindowDestroyed() {
     d2d_.reset();
     physicalDpi_ = false;
+    panelW_ = 0;
+    panelH_ = 0;
+    shadow_ = {};
     if (hwnd_ != nullptr) {
         hwnd_ = nullptr;
         // 窗口过程已失效，此时才允许 DLL 被卸载（见 DllCanUnloadNow）
@@ -348,13 +352,12 @@ int CandidateWindow::getDpi() const { return layoutDpi_ > 0 ? layoutDpi_ : syste
 //   gearBoxW         28     37      47      56      75
 //   panelRadius      10     27      33      40      53（RoundRect 传直径 20pt）
 //   textH            21     28      35      42      56
+//   chipH            17     23      28      34      45
 //   maxWidth        720    960    1200    1440    1920
 //   minWidth        104    139     173     208     277
 //   caret gap         6      8      10      12      16
 //
-// 均为正整数像素且远小于 720pt 上限；窗口定位仍按显示器 rcWork 钳制，
-// 面板不会溢出屏幕。截断判定统一用「内容宽度上限 630pt」的 pt 换算值
-// （见 layoutAndPosition 的 maxContent），与 mac 同口径。
+// 截断判定统一用「内容宽度上限」的 pt 换算值，与 mac 同口径。
 int CandidateWindow::pt(int v, int dpi) { return MulDiv(v, dpi, 72); }
 
 
@@ -363,6 +366,7 @@ bool CandidateWindow::isInteractiveArea() const {
     POINT pt;
     if (GetCursorPos(&pt) && hwnd_ != nullptr && IsWindow(hwnd_)) {
         ScreenToClient(hwnd_, &pt);
+        pt = toPanelPoint(pt.x, pt.y);
         for (const auto& it : items_) {
             if (PtInRect(&it.itemRect, pt)) return true;
         }
@@ -392,7 +396,9 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
     const std::wstring cls = windowClassName(L"ChaosetCandidateWndClass", hinst);
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
-    wc.style = CS_DROPSHADOW | CS_HREDRAW | CS_VREDRAW;
+    // 不注册 CS_DROPSHADOW：DWM 对带圆角的分层窗口仍按外接矩形投生硬直角阴影。
+    // 柔和阴影由 candidate_d2d.cpp 在分层位图内用多层圆角矢量叠加绘制。
+    wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = CandidateWndProc;
     wc.hInstance = hinst;
     wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
@@ -489,9 +495,22 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
                 return 0;
             }
             break;
+        case WM_NCHITTEST:
+            // D2D 分层窗四周外扩了柔和阴影留白：落在面板外的透明阴影区返回
+            // HTTRANSPARENT 让鼠标穿透到下方窗口（不挡下方按钮，也不误触发空白收起）；
+            // 面板内统一返回 HTCLIENT（避免系统把顶部边缘当非客户区拖动）。
+            if (self != nullptr && self->d2d_ != nullptr) {
+                POINT cp{static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))};
+                if (ScreenToClient(hwnd, &cp) && !self->inPanelClient(cp.x, cp.y)) {
+                    return HTTRANSPARENT;
+                }
+            }
+            return HTCLIENT;
         case WM_LBUTTONDOWN:
             if (self != nullptr) {
-                self->onLButtonDown(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
+                const POINT p = self->toPanelPoint(static_cast<short>(LOWORD(lParam)),
+                                                   static_cast<short>(HIWORD(lParam)));
+                self->onLButtonDown(p.x, p.y);
                 return 0;
             }
             break;
@@ -499,7 +518,9 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
             // 左键的全部动作（点选候选/翻页/设置齿轮）都在抬起时触发；
             // 按下只记录命中目标（见 onLButtonDown/onLButtonUp）。
             if (self != nullptr) {
-                self->onLButtonUp(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
+                const POINT p = self->toPanelPoint(static_cast<short>(LOWORD(lParam)),
+                                                   static_cast<short>(HIWORD(lParam)));
+                self->onLButtonUp(p.x, p.y);
                 return 0;
             }
             break;
@@ -507,7 +528,9 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
             // 右键候选行 → 弹出「删除该词」菜单（macOS CandidatePanel 的
             // menu(for:) 同语义）。右键只走菜单，不触发左键点选/上屏。
             if (self != nullptr) {
-                self->onRButtonUp(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
+                const POINT p = self->toPanelPoint(static_cast<short>(LOWORD(lParam)),
+                                                   static_cast<short>(HIWORD(lParam)));
+                self->onRButtonUp(p.x, p.y);
                 return 0;
             }
             break;
@@ -542,8 +565,10 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
 
 
 void CandidateWindow::layoutAndPosition() {
+    // 窗口布局/SetWindowPos/绘制必须在同一 DPI 上下文（PMv2 物理像素 ↔ dpiForPoint；
+    // 非 PMv2 宿主虚拟坐标 ↔ systemDpi），否则高 DPI 下窗口会被 DWM 二次拉伸，字体发虚变形。
     ScopedPerMonitorDpi dpiGuard(physicalDpi_);
-    const int dpi = dpiForPoint(targetPos_);
+    const int dpi = physicalDpi_ ? dpiForPoint(targetPos_) : systemDpi();
     layoutDpi_ = dpi;
     int fontH = -MulDiv(15, dpi, 72);
     int idxFontH = -MulDiv(11, dpi, 72);
@@ -574,18 +599,12 @@ void CandidateWindow::layoutAndPosition() {
     const int singleRightReserve = pt(56, dpi);
     const int multiRightReserve = pt(134, dpi);
 
-    TEXTMETRICW tmText{}, tmIdx{};
-    SelectObject(memDC, fontNormal);
-    GetTextMetricsW(memDC, &tmText);
-    SelectObject(memDC, fontIndex);
-    GetTextMetricsW(memDC, &tmIdx);
-
-    // 行高：macOS Layout.textH = ceil(fontSize*1.4) = 21pt（CJK 安全值，
-    // 见 CandidatePanel.swift 注释：GDI/AppKit 西文 metrics 不含中文字形
-    // 上下延展，按它算会把第二行裁半行）。取 tmHeight 与 21pt 的较大者。
-    int textH = (std::max)(static_cast<int>(tmText.tmHeight), pt(21, dpi));
-    int idxH = tmIdx.tmHeight;
-    int chipH = idxH + chipPadY * 2;
+    // 行高固定为 mac Layout.textH = ceil(fontSize*1.4) = 21pt（CJK 安全值，
+    // 不随 GDI 西文字体 metrics 跳动，保证文字行框与蓝胶囊严格对齐）。
+    // textH 固定为 mac Layout.textH = ceil(15*1.4) = 21pt（不随 GDI 字体行高度量跳动）；
+    // 键帽高对齐 mac 实测 17pt（11pt 序号行高 13pt + 上下各 2pt）与 Slint 预览，避免键帽偏胖。
+    const int textH = pt(21, dpi);
+    int chipH = (std::max)(pt(17, dpi), pt(11, dpi) + chipPadY * 2);
     int contentH = (std::max)(textH, chipH);
     // 多行折行布局（2026-10-31 与 macOS CandidatePanel.layoutRows 对齐）：
     // 逐项测量 → candidate_layout.hpp 纯布局函数折行 → 回填各 rect。
@@ -615,9 +634,8 @@ void CandidateWindow::layoutAndPosition() {
         const int totalW = firstPadLeft + szDots.cx + singleRightReserve;
         winW = (std::max)(totalW, minW);
         if (IsWindowVisible(hwnd_) && lastRealWinW_ > 0) winW = (std::max)(winW, lastRealWinW_);
-        const int dotsTop = pad + (contentH - tmText.tmHeight) / 2;
-        loadingDotRect_ = RECT{firstPadLeft, dotsTop,
-                               firstPadLeft + szDots.cx, dotsTop + tmText.tmHeight};
+        loadingDotRect_ = RECT{firstPadLeft, pad,
+                               firstPadLeft + szDots.cx, pad + textH};
         settingsRect_ = RECT{winW - gearBoxW - pad, 0, winW - pad, winH};
         dividerX_ = settingsRect_.left - pagerSideGap;
     } else {
@@ -704,8 +722,7 @@ void CandidateWindow::layoutAndPosition() {
                 const int chipTop = rowTop + (contentH - chipH) / 2;
                 item.chipRect = RECT{chipLeft, chipTop, chipLeft + box.chipW, chipTop + chipH};
                 const int textLeft = item.chipRect.right + box.chipTextGap;
-                const int textTop = rowTop + (contentH - tmText.tmHeight) / 2;
-                item.textRect = RECT{textLeft, textTop, textLeft + box.textW, textTop + tmText.tmHeight};
+                item.textRect = RECT{textLeft, rowTop, textLeft + box.textW, rowTop + textH};
                 item.markW = box.markW;
                 items_.push_back(std::move(item));
             }
@@ -742,55 +759,62 @@ void CandidateWindow::layoutAndPosition() {
 
     // 定位：与 mac candidateOrigin 同语义——光标行下方 gap 6pt，
     // 下方放不下且上方空间更大时改放上方，最后用工作区 rcWork 钳制。
-    // 2026-10-30 审计 R21：此前下方间距 4px@96（3pt）、无「上方更大」
-    // 判据，与 mac 的 6pt 不一致。
+    // 阴影留白只扩大透明外框，视觉面板左上角仍精确落在 (panelX, panelY)。
+    panelW_ = winW;
+    panelH_ = winH;
+    shadow_ = chaoset::layout::shadowMargins(dpi, d2d_ != nullptr);
+
     POINT anchor = targetPos_;
     int lineH = targetLineHeight_ > 0 ? targetLineHeight_ : pt(20, dpi);
     const int caretGap = pt(6, dpi);
     const int edgeGap = pt(4, dpi);  // 屏幕边缘安全余量（mac 用 visibleFrame 钳制）
-    int winX = anchor.x;
-    int winY = anchor.y + caretGap;
+    int panelX = anchor.x;
+    int panelY = anchor.y + caretGap;
 
     HMONITOR hMon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
     if (GetMonitorInfoW(hMon, &mi)) {
         RECT work = mi.rcWork;
-        if (winX + winW > work.right) {
-            winX = work.right - winW - edgeGap;
+        if (panelX + winW > work.right) {
+            panelX = work.right - winW - edgeGap;
         }
-        if (winX < work.left) {
-            winX = work.left + edgeGap;
+        if (panelX < work.left) {
+            panelX = work.left + edgeGap;
         }
         const int spaceBelow = work.bottom - (anchor.y + caretGap);
-        const int spaceAbove = anchor.y - work.top;
+        const int spaceAbove = (anchor.y - lineH) - work.top;  // anchor.y 为行底，行顶为 anchor.y - lineH
         if (winH > spaceBelow && spaceAbove > spaceBelow) {
-            winY = anchor.y - lineH - winH - caretGap;
+            panelY = anchor.y - lineH - winH - caretGap;
         }
-        if (winY + winH > work.bottom) {
-            winY = work.bottom - winH - edgeGap;
+        if (panelY + winH > work.bottom) {
+            panelY = work.bottom - winH - edgeGap;
         }
-        if (winY < work.top) {
-            winY = work.top + edgeGap;
+        if (panelY < work.top) {
+            panelY = work.top + edgeGap;
         }
     }
 
-    const RECT nextRc{winX, winY, winX + winW, winY + winH};
+    const int outerW = winW + shadow_.left + shadow_.right;
+    const int outerH = winH + shadow_.top + shadow_.bottom;
+    const int winX = panelX - shadow_.left;
+    const int winY = panelY - shadow_.top;
+    const RECT nextRc{winX, winY, winX + outerW, winY + outerH};
     const bool wasVisible = IsWindowVisible(hwnd_) != FALSE;
     const bool sizeChanged = (nextRc.right - nextRc.left) != (lastWindowRect_.right - lastWindowRect_.left) ||
                              (nextRc.bottom - nextRc.top) != (lastWindowRect_.bottom - lastWindowRect_.top);
     const bool posChanged = !wasVisible || nextRc.left != lastWindowRect_.left ||
                             nextRc.top != lastWindowRect_.top || sizeChanged;
-    // D2D 分层窗口的圆角由每像素 alpha 负责（不再套锯齿 GDI region）。
+    // D2D 分层窗口的圆角与阴影由每像素 alpha 负责（不套锯齿 GDI region）。
     if (!d2d_ && !dwmRounded_ && (!wasVisible || sizeChanged)) {
-        SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, winW + 1, winH + 1, pt(20, dpi), pt(20, dpi)), TRUE);
+        SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, outerW + 1, outerH + 1, pt(20, dpi), pt(20, dpi)), TRUE);
     }
     if (posChanged) {
         // SWP_NOOWNERZORDER（issue #162）：候选窗是 owner 的附属 TOPMOST 窗口，
         // 显示/改尺寸时不得重排 owner 的 z 序——否则 owner 收到窗口位置变化、
         // 自动布局宿主（开始菜单/搜索等 shell 宿主）会跟着重排，表现为输入框
         // 尺寸/位置被候选窗带着变化。候选窗只负责出现在锚点下方。
-        SetWindowPos(hwnd_, HWND_TOPMOST, winX, winY, winW, winH,
+        SetWindowPos(hwnd_, HWND_TOPMOST, winX, winY, outerW, outerH,
                      SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     }
     lastWindowRect_ = nextRc;
@@ -811,6 +835,12 @@ void CandidateWindow::onPaint(HWND hwnd) {
     }
     if (d2d_ && paintD2D()) {
         EndPaint(hwnd, &ps);
+        return;
+    }
+    if (!d2d_) {
+        // paintD2D 失败已切换 GDI 并重排收回阴影留白：按新窗口尺寸重绘（避免首帧 GDI 位图拉伸）。
+        EndPaint(hwnd, &ps);
+        InvalidateRect(hwnd, nullptr, FALSE);
         return;
     }
 
@@ -840,6 +870,9 @@ void CandidateWindow::onPaint(HWND hwnd) {
                                   DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                   CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
     HGDIOBJ oldFont = SelectObject(memDC, fontNormal);
+    HFONT fontMark = CreateFontW(-MulDiv(11, dpi, 72), 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                 CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
 
     if (loading_) {
         SetTextColor(memDC, theme.pageColor);
@@ -883,11 +916,15 @@ void CandidateWindow::onPaint(HWND hwnd) {
             DrawTextW(memDC, item.textStr.c_str(), -1, const_cast<RECT*>(&item.textRect),
                       DT_LEFT | DT_VCENTER | DT_SINGLELINE);
             if (item.fromUser) {
-                // 学习标记：未选中用学习绿；选中项在蓝底上改用白色保证对比度。
+                // 学习标记：用 11pt 中字重画在文字右上侧（贴近 mac SF 上标星号的观感，不抢正文）；
+                // 未选中用学习绿；选中项在蓝底上改用白色保证对比度。
                 SetTextColor(memDC, sel ? theme.highlightText : theme.userMark);
-                RECT markRc{item.textRect.right + pt(1, dpi), item.textRect.top,
-                            item.textRect.right + pt(1, dpi) + item.markW, item.textRect.bottom};
+                SelectObject(memDC, fontMark);
+                const int markTop = item.textRect.top + pt(1, dpi);
+                RECT markRc{item.textRect.right, markTop,
+                            item.textRect.right + item.markW, markTop + pt(13, dpi)};
                 DrawTextW(memDC, L"*", 1, &markRc, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                SelectObject(memDC, fontNormal);
             }
         }
     }
@@ -910,7 +947,8 @@ void CandidateWindow::onPaint(HWND hwnd) {
     if (!loading_ && comp_.pageCount > 1 && pagerCapRect_.right > pagerCapRect_.left) {
         const COLORREF capBg = theme.pagerCapBg();
         HBRUSH capBrush = CreateSolidBrush(capBg);
-        HPEN capPen = CreatePen(PS_SOLID, strokePx(dpi), theme.divider);
+        HPEN capPen = CreatePen(PS_SOLID, strokePx(dpi),
+                                CandidateColors::fadeToward(theme.divider, capBg, 128));
         HGDIOBJ oldB = SelectObject(memDC, capBrush);
         HGDIOBJ oldP = SelectObject(memDC, capPen);
         const int rad = pt(16, dpi);  // 8pt 圆角半径 → RoundRect 直径 16pt
@@ -933,15 +971,17 @@ void CandidateWindow::onPaint(HWND hwnd) {
             HPEN pen = createRoundCapPen(chevPenW, color);
             if (pen == nullptr) return;
             HGDIOBJ saved = SelectObject(memDC, pen);
+            POINT pts[3];
             if (rightDir) {
-                MoveToEx(memDC, cx - chevDx, capCy - arm, nullptr);
-                LineTo(memDC, cx + chevDx, capCy);
-                LineTo(memDC, cx - chevDx, capCy + arm);
+                pts[0] = POINT{cx - chevDx, capCy - arm};
+                pts[1] = POINT{cx + chevDx, capCy};
+                pts[2] = POINT{cx - chevDx, capCy + arm};
             } else {
-                MoveToEx(memDC, cx + chevDx, capCy - arm, nullptr);
-                LineTo(memDC, cx - chevDx, capCy);
-                LineTo(memDC, cx + chevDx, capCy + arm);
+                pts[0] = POINT{cx + chevDx, capCy - arm};
+                pts[1] = POINT{cx - chevDx, capCy};
+                pts[2] = POINT{cx + chevDx, capCy + arm};
             }
+            Polyline(memDC, pts, 3);  // 一次画折线，圆角连接处无接缝
             SelectObject(memDC, saved);
             DeleteObject(pen);
         };
@@ -954,7 +994,7 @@ void CandidateWindow::onPaint(HWND hwnd) {
         SetTextColor(memDC, theme.text);
         HFONT pageFont = CreateFontW(-MulDiv(10, dpi, 72), 0, 0, 0, 600, FALSE, FALSE, FALSE,
                                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                     CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+                                     CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
         HGDIOBJ prevFontObj = pageFont != nullptr ? SelectObject(memDC, pageFont) : nullptr;
         DrawTextW(memDC, pageStr.c_str(), -1, &pageRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         if (prevFontObj != nullptr) SelectObject(memDC, prevFontObj);
@@ -973,8 +1013,8 @@ void CandidateWindow::onPaint(HWND hwnd) {
         const double knobShift = 1.5 * u;
         HPEN railPen = createRoundCapPen(static_cast<int>(1.6 * u + 0.5), gearColor);
         if (railPen != nullptr) {
-            HGDIOBJ oldBrush = SelectObject(memDC, static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
-            HGDIOBJ oldPen = SelectObject(memDC, railPen);
+            HGDIOBJ savedBrush = SelectObject(memDC, static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
+            HGDIOBJ savedPen = SelectObject(memDC, railPen);
             auto sx = [](double v) { return static_cast<int>(v + 0.5); };
             MoveToEx(memDC, sx(cx - halfW), sx(cy - railY), nullptr);
             LineTo(memDC, sx(cx + knobShift - knobR), sx(cy - railY));
@@ -990,8 +1030,8 @@ void CandidateWindow::onPaint(HWND hwnd) {
                 Ellipse(memDC, sx(kcx - knobR), sx(kcy - knobR),
                         sx(kcx + knobR), sx(kcy + knobR));
             }
-            SelectObject(memDC, oldBrush);
-            SelectObject(memDC, oldPen);
+            SelectObject(memDC, savedBrush);
+            SelectObject(memDC, savedPen);
             DeleteObject(railPen);
         }
     }
@@ -1001,6 +1041,7 @@ void CandidateWindow::onPaint(HWND hwnd) {
     SelectObject(memDC, oldFont);
     DeleteObject(fontNormal);
     DeleteObject(fontIndex);
+    DeleteObject(fontMark);
     SelectObject(memDC, oldBrush);
     DeleteObject(bgBrush);
     SelectObject(memDC, oldPen);
@@ -1105,7 +1146,7 @@ void CandidateWindow::onRButtonUp(int x, int y) {
         return -1;
     }();
     if (index < 0) return;
-    POINT screen{ pt.x, pt.y };
+    POINT screen{ pt.x + shadow_.left, pt.y + shadow_.top };
     ClientToScreen(hwnd_, &screen);
     HMENU menu = CreatePopupMenu();
     if (menu == nullptr) return;
