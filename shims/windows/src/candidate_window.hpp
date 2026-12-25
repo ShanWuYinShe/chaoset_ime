@@ -169,10 +169,8 @@ private:
     bool paintD2D();
     // D2D 运行时失败：释放后端并去掉 WS_EX_LAYERED，原地交给 GDI 绘制。
     void disableD2D();
-    // 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
-    // 避免两处各自实现导致命中区与绘制漂移）。单页 blockH=0。
-    void flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH, int* upCy,
-                          int* downCy, int* pageTop) const;
+    // 横向分页胶囊几何（layoutAndPosition 与绘制共用同一公式）：
+    // 多页时位于设置齿轮左侧（pagerSideGap 间距），返回胶囊外框矩形。
 
     HWND hwnd_ = nullptr;
     bool contextMenuTracking_ = false;
@@ -194,7 +192,7 @@ private:
     // 页内预选序号（当前页切片内 0 起）与翻页页码槽高（固定 16pt，单页也显示 1/1；
     // layoutAndPosition 设置、onPaint 复用，保证绘制与命中区几何一致）。
     int selectedIndex_ = 0;
-    int flipPageH_ = 0;
+    RECT pagerCapRect_{};      // 横向分页胶囊矩形（单页/loading 为全零）
     // 两枚翻页箭头各自的命中矩形：只有该方向**可用**时才非空
     //（首页无上箭头、末页无下箭头、单页都没有），点击不可用方向无动作。
     RECT chevronUpRect_{};

@@ -69,8 +69,15 @@ struct CandidateColors {
         };
     }
 
+    // 横向分页胶囊底色（浅 #F1F5FA / 深 #223353，与设置中心 control_bg 同族）。
+    COLORREF pagerCapBg() const {
+        return isDarkBg() ? RGB(0x22, 0x33, 0x53) : RGB(0xF1, 0xF5, 0xFA);
+    }
+
     // 把「已按 alpha 混合在 bg 上的有效色」的透明度再按 num/256 缩放：
     // 结果 = bg + (有效色-bg)*num/256。用于单页翻页箭头置灰。
+    bool isDarkBg() const { return GetBValue(panelBg) < 128; }
+
     static COLORREF fadeToward(COLORREF fg, COLORREF bg, int num) {
         const int r = GetRValue(bg) + (GetRValue(fg) - GetRValue(bg)) * num / 256;
         const int g = GetGValue(bg) + (GetGValue(fg) - GetGValue(bg)) * num / 256;

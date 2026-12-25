@@ -12,7 +12,6 @@
 namespace chaoset::layout {
 
 struct Box {
-    int padX = 0;         // 左右内边距（首项 firstPadLeft，其余 itemPadX）
     int chipW = 0;        // 序号键帽宽
     int chipTextGap = 0;  // 键帽与文本间距
     int textW = 0;        // 候选文本宽（首项超宽时已是截断后宽度）
@@ -36,32 +35,35 @@ struct Result {
 };
 
 inline int boxWidth(const Box& b) {
-    return b.padX * 2 + b.chipW + b.chipTextGap + b.textW + b.markW;
+    return b.chipW + b.chipTextGap + b.textW + b.markW;
 }
 
+// 行内坐标契约（与 macOS CandidatePanelView.layoutRows 完全一致）：
+// originX = padding + pillMargin（行首内容左缘，蓝胶囊外扩 2pt 后恰在 padding 处）；
+// 相邻候选内容间距恒为 gap（不再混入 padX*2），row.width 为该行的内容总宽（不含末尾 gap）。
 inline Result wrapRows(const std::vector<Box>& boxes, int maxContentW, int gap,
                        int itemH, int maxRows) {
     Result out;
     Row row;
-    int rowW = 0;
+    int rowW = 0;  // 本行从行首到最后一项右缘的内容宽（含已排项之间的 gap）
     for (const Box& b : boxes) {
         int w = boxWidth(b);
         if (w > maxContentW) w = maxContentW;  // 防御：单条绝不超上限
-        int add = (row.items.empty() ? 0 : gap) + w;
-        if (!row.items.empty() && rowW + add > maxContentW) {
+        int step = (row.items.empty() ? 0 : gap) + w;
+        if (!row.items.empty() && rowW + step > maxContentW) {
             row.width = rowW;
             out.rows.push_back(row);
             row = Row{};
             rowW = 0;
             if (static_cast<int>(out.rows.size()) >= maxRows) break;
-            add = w;
+            step = w;
         }
         Rect r;
-        r.x = rowW;
+        r.x = rowW + (row.items.empty() ? 0 : gap);
         r.w = w;
         r.h = itemH;
         row.items.push_back(r);
-        rowW += add;
+        rowW = r.x + w;
     }
     if (!row.items.empty() && static_cast<int>(out.rows.size()) < maxRows) {
         row.width = rowW;

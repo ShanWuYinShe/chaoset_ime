@@ -92,9 +92,8 @@ final class CandidatePanelView: NSView {
         self.cachedRows = []
         self.cachedLineH = Layout.textH + Layout.lineSpacing
         let dotsW = ceil(("..." as NSString).size(withAttributes: [.font: textFont]).width)
-        let naturalW = ceil(Layout.padding * 2 + Layout.firstPadLeft + dotsW
-                            + Layout.itemPadX + Layout.chevronBoxW + SettingsGear.boxW)
-        let minW = Layout.padding * 2 + Layout.chevronBoxW + SettingsGear.boxW + 8
+        let naturalW = ceil(Layout.padding + Layout.firstPadLeft + dotsW + Layout.singleRightReserve)
+        let minW = Layout.padding + Layout.singleRightReserve + 40
         let width = min(ceil(max(max(naturalW, minW), preserveWidth)), Layout.maxWidth)
         let height = ceil(max(Layout.padding * 2 + Layout.textH, 20))
         contentHeight = height
@@ -115,51 +114,47 @@ final class CandidatePanelView: NSView {
     private func layoutRows() -> (rows: [Row], lineHeight: CGFloat) {
         let textH = Layout.textH
         let lineH = textH + Layout.lineSpacing
-        // 单项布局：键帽(可选) + 文本 + 学习标记
         struct Piece {
-            let indexText: String?
+            let indexText: String
             let text: String
             let fromUser: Bool
-            let highlight: Bool
-            let padX: CGFloat
         }
-        var pieces: [Piece] = []
-        for (i, item) in items.enumerated() {
-            pieces.append(Piece(
-                indexText: String(i + 1),
-                text: item.text,
-                fromUser: item.fromUser,
-                highlight: i == 0,
-                padX: i == 0 ? Layout.firstPadLeft : Layout.itemPadX
-            ))
+        let pieces: [Piece] = items.enumerated().map {
+            Piece(indexText: String($0.offset + 1), text: $0.element.text, fromUser: $0.element.fromUser)
         }
-        // 多页时附页码（按简单项处理，无键帽）
         var rows: [Row] = []
         var next = 0
-        let maxContent = Layout.maxWidth - Layout.padding * 2 - Layout.chevronBoxW
-            - SettingsGear.boxW - Layout.pillMargin * 2 - 2
+        // 统一坐标契约（与 candidate_layout.hpp、Slint 预览完全同公式）：
+        // box 只表示「键帽左缘 → 候选尾部」内容宽（不含 padX*2，消除旧算法首行第1→2项
+        // 漏加 gap 紧贴、其余项间距漂移的问题）；首项内容左缘 = padding + firstPadLeft(10pt)
+        // = 10pt（蓝胶囊左外扩 pillMargin=2pt 后恰在 8pt），其余行首也从 10pt 起排，
+        // 相邻内容间距恒为 gap(14pt)，蓝胶囊与左右相邻内容的距离恒为 gap - pillMargin = 12pt。
+        // 折行可用宽度统一按最宽控制区（multiRightReserve）预留，确保 3 行面板翻到任意页
+        // 分页胶囊都不会压字。
+        let maxRowRight = Layout.maxWidth - Layout.multiRightReserve
         var rowFrames: [(rect: NSRect, index: Int)] = []
-        var rowW: CGFloat = 0
+        var rowW: CGFloat = 0  // 当前行已排内容（含行间 gap）的宽度
         var y: CGFloat = Layout.padding
+        let contentOriginX = Layout.padding + Layout.pillMargin  // = 10pt
+
         func newRow() {
             rows.append(Row(frames: rowFrames, width: rowW))
             rowFrames = []
             rowW = 0
             y += lineH
         }
+
         while next < pieces.count, rows.count < Layout.maxRows {
             let p = pieces[next]
-            let idxW = p.indexText.map { ceil(($0 as NSString).size(withAttributes: [.font: indexFont]).width) } ?? 0
+            let idxW = ceil((p.indexText as NSString).size(withAttributes: [.font: indexFont]).width)
             let chipW = idxW + Layout.chipPadX * 2
             let chipTextGap = max(3, idxW * 45 / 100)
             let markW: CGFloat = p.fromUser ? ceil(("*" as NSString).size(withAttributes: [.font: textFont]).width) + 2 : 0
             var textW = ceil((p.text as NSString).size(withAttributes: [.font: textFont]).width)
-            var boxW = p.padX * 2 + chipW + chipTextGap + textW + markW
-            // 首项独超宽：单条候选宽于内容上限时会把面板撑破 720pt、甚至越出
-            // 屏幕（Windows 壳已按「单条超宽逐字截断 + …」处理）。mac 是多行
-            // 折行，只有「一条候选自己就超宽」这一种情况需要截断，对齐 Windows 策略。
-            if rowFrames.isEmpty, boxW > maxContent {
-                let avail = maxContent - p.padX * 2 - chipW - chipTextGap - markW
+            var boxW = chipW + chipTextGap + textW + markW
+            let availFirstW = maxRowRight - contentOriginX
+            if rowFrames.isEmpty, boxW > availFirstW {
+                let avail = availFirstW - chipW - chipTextGap - markW
                 let ellipsis = "…"
                 let ellipsisW = ceil((ellipsis as NSString).size(withAttributes: [.font: textFont]).width)
                 var display = ellipsis
@@ -175,21 +170,21 @@ final class CandidatePanelView: NSView {
                     }
                     if chars.isEmpty { display = ellipsis }
                 } else {
-                    display = "" // 极窄（理论上不会发生）：宁可不显示也不溢出
+                    display = ""
                 }
                 displayTexts[next] = display
                 textW = ceil((display as NSString).size(withAttributes: [.font: textFont]).width)
-                boxW = p.padX * 2 + chipW + chipTextGap + textW + markW
-                if boxW > maxContent { boxW = maxContent } // 防御：绝不突破内容上限
+                boxW = max(0, min(availFirstW, chipW + chipTextGap + textW + markW))
             }
             let add = (rowFrames.isEmpty ? 0 : Layout.gap) + boxW
-            if !rowFrames.isEmpty, rowW + add > maxContent {
+            let rightAfter = contentOriginX + rowW + add
+            if !rowFrames.isEmpty, rightAfter > maxRowRight {
                 newRow()
                 continue
             }
-            let x = Layout.padding + rowW
+            let x = contentOriginX + (rowFrames.isEmpty ? 0 : rowW + Layout.gap)
             rowFrames.append((NSRect(x: x, y: y, width: boxW, height: textH), next))
-            rowW += add
+            rowW = (x - contentOriginX) + boxW
             next += 1
         }
         if !rowFrames.isEmpty { newRow() }
@@ -197,16 +192,16 @@ final class CandidatePanelView: NSView {
     }
 
     private func contentSize(rows: [Row], lineH: CGFloat) -> NSSize {
-        var width: CGFloat = 0
+        // 右侧预留按当前页态取值：多页放横向分页胶囊+齿轮，单页只放齿轮。
+        let reserve = pageCount > 1 ? Layout.multiRightReserve : Layout.singleRightReserve
+        let minW = Layout.padding + Layout.singleRightReserve + 40
+        var width: CGFloat = minW
         for row in rows {
-            // 面板宽度必须包含齿轮区（SettingsGear.boxW）——漏加会让齿轮
-            // 叠在最后一个候选/首选胶囊上（2026-10-28 实机截图「你是谁啊」
-            // 单候选时齿轮压字）。
-            let w = row.width + Layout.padding * 2 + Layout.chevronBoxW + SettingsGear.boxW
-            width = max(width, w)
+            // 最右内容右缘 = padding + pillMargin + row.width（row.width 为含行间 gap 的
+            // 内容总宽，右端不再多算一个末尾 gap）。
+            let rightEdge = Layout.padding + Layout.pillMargin + row.width
+            width = max(width, rightEdge + reserve)
         }
-        // 最小宽度也要容纳 控制区(chevron+gear)+padding：60 连控制区都不够
-        let minW = Layout.padding * 2 + Layout.chevronBoxW + SettingsGear.boxW + 8
         contentHeight = Layout.padding * 2 + CGFloat(rows.count) * lineH - Layout.lineSpacing
         return NSSize(width: ceil(max(width, minW)), height: ceil(max(contentHeight, 20)))
     }
@@ -274,8 +269,8 @@ final class CandidatePanelView: NSView {
                     pillPath.fill()
                 }
 
-                let padX = p ? Layout.firstPadLeft : Layout.itemPadX
-                var curX = frame.rect.minX + padX
+                // 键帽左缘与 frame.rect.minX 重合（布局与绘制共用同一坐标，切换预选零位移）。
+                var curX = frame.rect.minX
 
                 // 序号键帽：未选中为白/深蓝键帽 + 细描边；选中项在蓝胶囊内用
                 // 不透明白键帽 + 品牌蓝数字（对比度 5.1:1，避免半透明白字发虚）。
@@ -338,75 +333,68 @@ final class CandidatePanelView: NSView {
             y += lineH
         }
 
-        // 右侧折叠区：分割线 + chevron + 页码。页码固定钉在折叠区内——面板
-        // 宽度随候选变化时它的相对位置恒定，不再浮在候选行尾随宽度漂移。
-        // 折叠区可点击：翻到下一页（与 = / ] 键等效）。
+        // 右侧控制区（与设置中心预览、Windows D2D/GDI 同一几何契约）：
+        // 双滑杆设置图标固定在最右（gearBoxW=28）；多页时在齿轮左侧 10pt 放
+        // 68×24pt 横向分页胶囊「‹ 3/12 ›」，胶囊左侧 10pt 处画细分割线。
+        // 单页（pageCount<=1）与 loading 不画分页胶囊与「1/1」，只保留细分割线 + 设置图标。
         let width = bounds.width
-        // 设置齿轮在折叠区（chevron）左侧：参考微信输入法候选栏右侧的
-        // 设置入口。divider 右侧依次为齿轮 → 翻页/页码。
-        let gearX = width - Layout.chevronBoxW - SettingsGear.boxW
-        let dividerX = gearX + 2
+        let gearSlotLeft = width - Layout.padding - SettingsGear.boxW
+        let gearCenterX = gearSlotLeft + SettingsGear.boxW / 2
         let divH = Layout.textH * 55 / 100
-        theme.divider.setFill()
-        // 分割线**垂直居中**（与 Windows 壳 win32.cpp 的定位约定一致）。
-        // 此前这里是「贴底」（bounds.height - divH - padding），同一条竖线在
-        // macOS 原生候选窗与 Windows 贴图端位置不同（2026-10-26 审查发现）。
-        // 两端各写一份布局又无黄金对比测试，正是漂移的温床——双端视觉
-        // 差分见 tests/visual-parity.sh。
-        NSRect(x: dividerX, y: (bounds.height - divH) / 2, width: 1, height: divH).fill()
-
-        // 折叠区内容整体垂直居中：上箭头 / 页码 / 下箭头。divider 右侧依次为
-        // 设置图标 → 翻页区，分页器以翻页子区中点居中。
-        let flipZoneX = dividerX + SettingsGear.boxW
-        let chevX = flipZoneX + (width - flipZoneX) / 2
         let hasPrev = page > 0
         let hasNext = page + 1 < pageCount
-        let pageText = pageCount > 0 ? "\(page + 1)/\(pageCount)" : nil
-        let pageAttrs: [NSAttributedString.Key: Any] = [.font: indexFont, .foregroundColor: theme.pageColor]
-        let pageSize = pageText.map { ($0 as NSString).size(withAttributes: pageAttrs) }
-        let pageLineH = ceil(indexFont.ascender - indexFont.descender)
-        // 分页器（2026-12 视觉重做）：去掉小胶囊徽章底框，页码用中等字重
-        // pageColor 直接排在两枚箭头之间，更轻更干净；两枚箭头始终在位，
-        // 不可用方向置灰、只有可用方向注册命中区（单页显示 1/1 + 双箭头置灰）。
-        // 页码槽 16pt、箭头槽各 9pt（留足呼吸间距，避免箭头贴字）。
-        let pageH: CGFloat = pageCount > 0 ? 16 : 0
-        let arrowH: CGFloat = 9
-        let blockH = arrowH * 2 + pageH
-        let blockTop = (bounds.height - blockH) / 2
-        if pageCount == 0 {
-            // loading 占位：不画分页器（与 Windows loading 分支清空矩形同语义）。
-        } else {
-            if let pageText, let pageSize {
-                let pageW = ceil(pageSize.width)
-                (pageText as NSString).draw(
-                    at: NSPoint(x: chevX - pageW / 2,
-                                y: blockTop + arrowH + (pageH - pageLineH) / 2),
-                    withAttributes: pageAttrs)
-            }
-            let dimColor = theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)
-            drawChevron(x: chevX, y: blockTop + arrowH / 2, arm: 3,
-                        color: hasPrev ? theme.chevron : dimColor, dirDown: false)
-            drawChevron(x: chevX, y: blockTop + arrowH + pageH + arrowH / 2, arm: 3,
-                        color: hasNext ? theme.chevron : dimColor, dirDown: true)
-        }
+        theme.divider.setFill()
 
-        // 两枚箭头各自的命中区（只有可用方向可点）：上箭头 -2 翻上一页、
-        // 下箭头 -1 翻下一页；单页/不可用方向不注册（点空白无动作）。
-        if pageCount > 1 {
-            let half = blockH / 2
+        if !isLoading, pageCount > 1 {
+            let pagerLeft = gearSlotLeft - Layout.pagerSideGap - Layout.pagerCapW
+            let dividerX = pagerLeft - Layout.pagerSideGap
+            NSRect(x: dividerX, y: (bounds.height - divH) / 2, width: 1, height: divH).fill()
+
+            let capRect = NSRect(x: pagerLeft, y: (bounds.height - Layout.pagerCapH) / 2,
+                                 width: Layout.pagerCapW, height: Layout.pagerCapH)
+            let capBg = isDark ? NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1)
+                               : NSColor(srgbRed: 0xF1 / 255.0, green: 0xF5 / 255.0, blue: 0xFA / 255.0, alpha: 1)
+            let capBorder = isDark ? NSColor(white: 1, alpha: 0.10) : NSColor(white: 0, alpha: 0.06)
+            let capPath = NSBezierPath(roundedRect: capRect, xRadius: 8, yRadius: 8)
+            capBg.setFill()
+            capPath.fill()
+            capBorder.setStroke()
+            capPath.lineWidth = 1
+            capPath.stroke()
+
+            let capMidY = capRect.midY
+            let dimColor = theme.chevron.withAlphaComponent(0.25)
+            drawHorizontalChevron(x: capRect.minX + 13, y: capMidY, arm: 3,
+                                  dirRight: false, color: hasPrev ? theme.pageColor : dimColor)
+            drawHorizontalChevron(x: capRect.maxX - 13, y: capMidY, arm: 3,
+                                  dirRight: true, color: hasNext ? theme.pageColor : dimColor)
+
+            let pageText = "\(page + 1)/\(pageCount)" as NSString
+            let pageAttrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold),
+                .foregroundColor: theme.text,
+            ]
+            let pageSize = pageText.size(withAttributes: pageAttrs)
+            pageText.draw(
+                at: NSPoint(x: capRect.midX - ceil(pageSize.width) / 2,
+                            y: capMidY - ceil(pageSize.height) / 2),
+                withAttributes: pageAttrs)
+
             if hasPrev {
-                hitAreas.append((NSRect(x: flipZoneX, y: blockTop, width: width - flipZoneX, height: half), -2))
+                hitAreas.append((NSRect(x: capRect.minX, y: capRect.minY, width: capRect.width / 2, height: capRect.height), -2))
             }
             if hasNext {
-                hitAreas.append((NSRect(x: flipZoneX, y: blockTop + half, width: width - flipZoneX, height: blockH - half), -1))
+                hitAreas.append((NSRect(x: capRect.midX, y: capRect.minY, width: capRect.width / 2, height: capRect.height), -1))
             }
+        } else {
+            let dividerX = gearSlotLeft - Layout.pagerSideGap
+            NSRect(x: dividerX, y: (bounds.height - divH) / 2, width: 1, height: divH).fill()
         }
 
-        // 设置入口：拖杆设置图标（见 drawGear），hitArea -3 由 mouseDown 记录、
-        // mouseUp 仍在设置区才转发 onSettings（设置入口不用按下触发）。颜色用
-        // pageColor 次级色，安静不抢候选文字焦点。
-        let gearRect = NSRect(x: dividerX, y: 0, width: SettingsGear.boxW, height: bounds.height)
-        drawGear(center: NSPoint(x: dividerX + SettingsGear.boxW / 2, y: bounds.height / 2),
+        // 设置入口：双滑杆矢量，始终钉在最右（gearBoxW 槽位内居中）。
+        // 设置图标位于分页胶囊右侧，hitArea -3 由 mouseDown 记录、mouseUp 仍在设置区才转发 onSettings。
+        let gearRect = NSRect(x: gearSlotLeft, y: 0, width: SettingsGear.boxW, height: bounds.height)
+        drawGear(center: NSPoint(x: gearCenterX, y: bounds.height / 2),
                  color: theme.pageColor)
         hitAreas.append((gearRect, -3))
     }
@@ -445,21 +433,22 @@ final class CandidatePanelView: NSView {
         }
     }
 
-    /// 折叠指示箭头：dirDown=true 画 ⌄（翻下页），false 画 ⌃（翻上页）。
-    /// 视图 isFlipped（y 向下），两种形状的顶点分别在下方/上方。
-    private func drawChevron(x: CGFloat, y: CGFloat, arm: CGFloat, color: NSColor, dirDown: Bool) {
+    /// 横向分页指示箭头：dirRight=true 画 ›（下一页），false 画 ‹（上一页）。
+    private func drawHorizontalChevron(x: CGFloat, y: CGFloat, arm: CGFloat, dirRight: Bool, color: NSColor) {
         let path = NSBezierPath()
-        if dirDown {
-            path.move(to: NSPoint(x: x - arm, y: y - arm * 0.7))
-            path.line(to: NSPoint(x: x, y: y + arm * 0.7))
-            path.line(to: NSPoint(x: x + arm, y: y - arm * 0.7))
+        let d = arm * 0.72
+        if dirRight {
+            path.move(to: NSPoint(x: x - d, y: y - arm))
+            path.line(to: NSPoint(x: x + d, y: y))
+            path.line(to: NSPoint(x: x - d, y: y + arm))
         } else {
-            path.move(to: NSPoint(x: x - arm, y: y + arm * 0.7))
-            path.line(to: NSPoint(x: x, y: y - arm * 0.7))
-            path.line(to: NSPoint(x: x + arm, y: y + arm * 0.7))
+            path.move(to: NSPoint(x: x + d, y: y - arm))
+            path.line(to: NSPoint(x: x - d, y: y))
+            path.line(to: NSPoint(x: x + d, y: y + arm))
         }
         path.lineWidth = 1.5
         path.lineCapStyle = .round
+        path.lineJoinStyle = .round
         color.setStroke()
         path.stroke()
     }
@@ -601,7 +590,9 @@ extension CandidatePanelView {
         let chipPadX: Double
         let chipPadY: Double
         let chipRadius: Double
-        let chevronBoxW: Double
+        let pagerCapW: Double
+        let pagerCapH: Double
+        let pagerSideGap: Double
         let gearBoxW: Double
         let pillMargin: Double
         let maxRows: Int
@@ -623,11 +614,13 @@ extension CandidatePanelView {
                 chipPadX: Layout.chipPadX,
                 chipPadY: Layout.chipPadY,
                 chipRadius: Layout.chipRadius,
-                chevronBoxW: Layout.chevronBoxW,
+                pagerCapW: Layout.pagerCapW,
+                pagerCapH: Layout.pagerCapH,
+                pagerSideGap: Layout.pagerSideGap,
                 gearBoxW: SettingsGear.boxW,
                 pillMargin: Layout.pillMargin,
                 maxRows: Layout.maxRows,
-                minWidth: Layout.padding * 2 + Layout.chevronBoxW + SettingsGear.boxW + 8
+                minWidth: Layout.padding + Layout.singleRightReserve + 40
             )
         }
     }

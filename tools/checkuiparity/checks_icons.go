@@ -27,7 +27,7 @@ func checkIconRules(fsys fs.FS, problems *[]string) {
 	const group = groupIconRules
 
 	// 1) Slint 页面不得把 emoji/符号当图标。
-	slintFiles := []string{slintApp, slintComponents, slintTokens, "shims/settings/ui/candidate_preview.slint"}
+	slintFiles := []string{slintApp, slintComponents, slintTokens, "shims/settings/ui/candidate_preview.slint", "shims/settings/ui/candidate_preview_parts.slint"}
 	for _, f := range slintFiles {
 		data, err := fs.ReadFile(fsys, f)
 		if err != nil {

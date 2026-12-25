@@ -12,7 +12,7 @@
   `candidate_layout.hpp` 提供折行布局数学；
 - 候选窗不能依赖 Slint 自带 `winit` 后端创建第二个顶层窗口：独立窗口无法加入平台已有的
   候选宿主，丢失 owner/无激活/层级/DPI、鼠标命中、UIA/VoiceOver 与失焦即收生命周期。
-  Slint 继续用于独立设置中心与设置页内的候选窗微预览；
+  Slint 继续用于独立设置中心与设置页内的候选窗交互预览；
 - 基准期望值（布局常量 + 浅/深各 13 色）：内联在 shims/macos/tests/visual-parity.sh；
 - macOS 窗口承载：`shims/macos/src/CandidatePanel.swift`（NSPanel 层级/焦点守卫）、
   `CandidatePanelView.swift`（布局/绘制/鼠标命中/右键删除/VoiceOver）与
@@ -40,16 +40,18 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 | :--- | ---: | ---: | ---: | ---: |
 | padding 8 | 11 | 13 | 16 | 21 |
 | firstPadLeft 10 | 13 | 17 | 20 | 27 |
-| itemPadX 8 | 11 | 13 | 16 | 21 |
-| gap 12 | 16 | 20 | 24 | 32 |
+| itemPadX 0 | 0 | 0 | 0 | 0 |
+| gap 14 | 19 | 23 | 28 | 37 |
 | chipPadX/Y 4/2 | 5/3 | 7/3 | 8/4 | 11/5 |
 | pillMargin 2 | 3 | 3 | 4 | 5 |
-| chevronBoxW 40 | 53 | 67 | 80 | 107 |
+| pagerCapW 68 | 91 | 113 | 136 | 181 |
+| pagerCapH 24 | 32 | 40 | 48 | 64 |
+| pagerSideGap 10 | 13 | 17 | 20 | 27 |
 | gearBoxW 28 | 37 | 47 | 56 | 75 |
 | panelRadius 10（直径 20） | 27 | 33 | 40 | 53 |
 | textH 21 | 28 | 35 | 42 | 56 |
 | maxWidth 720 | 960 | 1200 | 1440 | 1920 |
-| minWidth 92 | 123 | 153 | 184 | 245 |
+| minWidth 104 | 139 | 173 | 208 | 277 |
 | caretGap 6 | 8 | 10 | 12 | 16 |
 
 窗宽另有显示器工作区钳制，面板不会溢出屏幕。
@@ -61,19 +63,19 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 | 正文字号 | 15pt（常规） | pt(15) |
 | 序号字号 | 11pt（中等字重） | pt(11) FW_MEDIUM |
 | 面板内边距 | 8pt | pt(8) |
-| 首项左内边距 | 10pt | pt(10) |
-| 候选内边距 | 8pt | pt(8) |
-| 候选间距 | 12pt | pt(12) |
+| 首项左内边距 | 10pt（内容左缘，蓝胶囊外扩 2pt 后恰在 8pt） | pt(10) |
+| 候选内边距 | 0pt（键帽左缘即内容左缘） | pt(0) |
+| 候选间距 | 14pt（纯内容间距：蓝胶囊与相邻内容恒距 12pt） | pt(14) |
 | 行高 | textH=21pt + lineSpacing=4pt | pt(21) + pt(4) |
 | 光标下间距 | 6pt | pt(6) |
 | 键帽 | 序号胶囊，圆角 4pt；不透明白键帽 + 蓝序号（选中） | pt(4) 圆角，FW_MEDIUM |
-| 分页器 | 页码槽 16pt + 上下箭头槽各 9pt（整块垂直居中；单页显示 1/1） | pt(16) + pt(9)×2 |
+| 分页器 | 横向分页胶囊 68×24pt（圆角 8pt，`‹ 3/12 ›`），仅多页绘制 | pt(68)×pt(24)，圆角 pt(8) |
 | 面板圆角 | 10pt | pt(10) 圆角（RoundRect 传直径 20pt） |
-| 折叠区 | chevron 40pt | pt(40) |
-| 齿轮区 | 28pt | pt(28) |
-| 内容最大宽 | 630pt | pt(630) |
-| 窗宽上限 | 720pt | 内容 + pad×2 + 折叠/齿轮区，≤720pt |
-| 最小窗宽 | 92pt | pad*2 + chevronBoxW + gearBoxW + pt(8) |
+| 右侧预留 | 多页 134pt / 单页 56pt（分割线 + 分页胶囊 + 齿轮） | pt(134) / pt(56) |
+| 齿轮区 | 28pt（钉在最右侧，分页胶囊左侧 10pt 处） | pt(28) |
+| 内容最大宽 | 720 - 10 - 134 = 576pt（按多页控制区预留折行） | pt(576) |
+| 窗宽上限 | 720pt | 10 + 内容宽 + 右侧预留，≤720pt |
+| 最小窗宽 | 104pt | pt(8) + pt(56) + pt(40) |
 | 最大行数 | 3 行折行 | 3 行折行（同一纯布局函数） |
 | 首项超长 | 截断加「…」 | 截断加「…」 |
 | 描边线宽 | 1pt | max(1, pt(1)) |
@@ -81,28 +83,40 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 布局函数在 candidate_layout.hpp 中只做纯数学计算，macOS 单测与 Windows 渲染共用
 同一套换行/宽度规则；修改常量必须同步 macOS 测试、Windows 静态契约与本表。
 
-## 折叠区几何
+## 折叠区几何（横向分页胶囊 + 最右双滑杆设置图标）
 
-- 设置图标区：gearX = width - chevronBoxW - gearBoxW；分隔线 dividerX = gearX + 2；
-  图标中心 = dividerX + gearBoxW / 2，颜色用 pageColor（次级色，不抢候选文字焦点）；
-- 翻页/页码区：flipZoneX = dividerX + gearBoxW，chevX = flipZoneX + (width - flipZoneX) / 2；
-- 分页器（2026-12 重做）：去掉小胶囊底框，页码（medium 11pt、pageColor）直接排在两枚
-  箭头之间；页码槽 16pt、上下箭头槽各 9pt，blockH = 9 + 16 + 9 = 34pt，
-  blockTop = (height - blockH) / 2（整块垂直居中）。两枚箭头始终绘制：可用方向用
-  chevron、不可用方向向底色淡化（mac alpha/3；Windows fadeToward 85）；只有可用方向
-  注册命中区（首页上箭头置灰只有下箭头可点、末页相反、中间页两枚可点）；单页显示
-  「1/1」+ 双箭头置灰且不注册命中区；loading（pageCount=0）不画分页器；
-- 两枚箭头命中区上下分开（各占翻页块一半）：上箭头 = 翻上一页、下箭头 = 翻下一页，
-  左键仍遵守「按下只记录、抬起仍在同一命中区才触发」的 mouseUp 契约；
-- 分隔线高 = textH * 55%，垂直居中；
+候选行与右侧控制区在 macOS（`CandidatePanelView`）、Windows（D2D 主路径 + GDI 回退）与
+设置中心预览（`ui/candidate_preview.slint` + `ui/candidate_preview_parts.slint`）共用同一几何契约：
+
+- **行内容坐标**：`box` 只包含「键帽左缘 → 候选尾部（含学习星号）」的真实内容宽，
+  不再把左右内边距混入 `boxW`；所有行的内容起点 `contentOriginX = padding + pillMargin = 10pt`
+  （第二行折行起也左对齐于 10pt）。相邻候选内容间距恒为 `gap = 14pt`；
+  高亮胶囊在候选框四周外扩 `pillMargin = 2pt`（高 25pt、圆角 8pt），因此**蓝胶囊左右边缘与
+  相邻候选内容的距离恒为 `14 - 2 = 12pt`**，切换页内预选时蓝胶囊与文字坐标都不漂移。
+  键帽左缘严格画在 `frame.rect` 左缘（不再按「是否选中」切换 `firstPadLeft`/`itemPadX`）。
+- **右侧槽位**（从面板最右往左排）：
+  - 齿轮区：距右缘 `padding = 8pt` 放置宽 `gearBoxW = 28pt` 的槽位，图标中心
+    `gearCenterX = width - 8 - 14`，始终钉在最右侧，翻页/单页切换时位置不动；
+  - 多页分页胶囊（`pageCount > 1` 且非 loading）：宽 `68pt`、高 `24pt`、圆角 `8pt`，
+    位于 `pagerLeft = gearSlotLeft - 10 - 68`，`y = (height - 24) / 2` 垂直居中；
+    胶囊内左侧 `13pt` 处画 `‹`（arm 3pt），右侧 `13pt` 处画 `›`，中央绘制等宽半粗 `10.5pt`
+    页码 `N/M`（文本居中）；底色浅 `#F1F5FA` / 深 `#223353`，描边同 divider；
+    胶囊左侧 `10pt` 处画细分割线（高 `textH * 55% = 11.55pt`，垂直居中）。
+  - 单页或 loading（`pageCount <= 1`）：**不画分页胶囊、不显示 1/1 或箭头**，只在
+    `dividerX = gearSlotLeft - 10` 画细分割线，齿轮仍画在最右固定位置。
+
+交互契约：
+
+- 鼠标命中：横向胶囊左半（`[pagerLeft, pagerLeft+34)`）= 翻上一页、右半（`[pagerLeft+34, pagerLeft+68)`）
+  = 翻下一页；macOS `hitAreas` 用 `-2`（上/前页）/ `-1`（下/后页），Windows 用 `chevronUpRect_` /
+  `chevronDownRect_` 与 `chevronPressed_ = -1/+1`（左向为 -1 上页、右向为 +1 下页）区分；
+  只有可用方向（`hasPrev` / `hasNext`）注册命中区，不可用方向置灰（浅色/深色箭头 alpha 0.25）
+  且点击无动作；仍严格遵守「按下只记录、抬起仍在同一目标才触发」的 mouseup 契约。
+- 键盘方向键语义不变：**上/下 = 翻页、左/右 = 页内预选移动**，页边界保持不动仍消费、
+  翻页后预选归零、空格确认预选项。
+- 左键动作（候选上屏 / 翻页 / 打开设置）统一在**鼠标抬起**触发：按下后拖走再松开不触发。
 - 设置图标 = 双滑杆矢量（两条圆头横轨 + 两个空心旋钮，12×10.6pt）：半宽 6pt、轨距 3pt、
-  旋钮半径 2.2pt、旋钮位移 1.5pt、线宽 1.6pt，颜色 pageColor；macOS/Windows 同几何参数、
-  同色值；Linux 无设置图标（旧「圆环 + 8 辐条」小尺寸像太阳，2026-12 已替换）；
-- 左键动作（候选上屏 / 翻页 / 打开设置）统一在**鼠标抬起**（mouseUp/WM_LBUTTONUP）
-  触发：按下（mouseDown/WM_LBUTTONDOWN）只记录命中目标，抬起点仍在同一目标上才
-  执行；按下后拖走再松开不触发（2026-11-06 用户要求：鼠标抬起触发才符合常规
-  按钮语义，按下即上屏/即弹窗属误触）；
-- 面板圆角、键帽圆角、Toast 圆角按 pt 统一。
+  旋钮半径 2.2pt、旋钮位移 1.5pt、线宽 1.6pt，颜色 pageColor（或主题次级色）；Linux ibus 无设置图标。
 
 ## 色值
 
@@ -252,7 +266,7 @@ GDI 回退路径为不透明底 + DWM/region 圆角。macOS 为半透明白玻�
 | 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认自绘（Direct2D，失败回退 GDI；通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
 | 齿轮 hover | 无 | 无 | 刻意不做随输入变色 |
 | 齿轮触发时机 | mouseDown 只记录命中，mouseUp 仍在齿轮区才打开设置窗 | 同左（gearPressed_） | 不适用（ibus 面板无齿轮） | 同一条 mouseup 契约也适用于候选词点选/翻页：按下只记录、抬起才执行，按下后拖走不触发（2026-11-06 用户要求） |
-| 翻页箭头显示 | 两枚箭头始终绘制：可用方向高亮、不可用方向置灰；单页显示 1/1 且两枚置灰不可点 | 同左（同几何：9pt 箭头槽 + 16pt 页码槽 + 9pt 箭头槽，无底框） | ibus 面板自绘，壳拿不到箭头绘制/命中回调，无法控制箭头显隐（按键语义一致） | Windows 像素效果需真机验收 |
+| 翻页器显示 | 多页绘制横向胶囊 `‹ N/M ›`（在左），双滑杆设置图标固定最右；不可用方向置灰、仅可用方向可点；单页只留齿轮不画分页器 | 同左（同几何：68×24pt 胶囊 + 28pt 齿轮槽 + 10pt 间距） | ibus 面板自绘，壳拿不到箭头绘制/命中回调（按键语义一致） | 预览与真机几何同源（checkuiparity 断言）；Windows 像素效果需真机验收 |
 | 设置中心 | Slint 统一设置中心：640×560、148pt 导航、三页卡片、页脚版本号；深浅主题跟随系统或用户选择；唯一 UI 实现 | 同左（同一份 Slint UI） | 同左（同一份 Slint UI） | 三端不再各自绘制；入口见「设置入口」行 |
 
 ## 非激活与托盘可见性（2026-11-07 用户要求）
@@ -641,7 +655,7 @@ Backspace/Delete 按音节回退、Shift/Ctrl/Super+Backspace/Delete 全部删�
 ## 机器检查
 
 - shims/macos/tests/visual-parity.sh：macOS 布局 5 项 + 参考常量（含 divider）+
-  浅/深各 13 色；故意改字号/色值会 FAIL。E 段（源码级，issue#2）：折叠区双箭头
+  浅/深各 13 色；故意改字号/色值会 FAIL。E 段（源码级）：横向分页胶囊（可用性/左右命中区/单页不画分页器）
   可用性/命中区分开/预选高亮跟随。
 - shims/macos/tests/equivalence.sh：图标 keycap 契约、universal 架构、TIS 图标键。
 - tools/checkuiparity：三端设置窗文案/单例、「设置核心（Rust 单一真源）」

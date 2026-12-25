@@ -100,16 +100,26 @@ extension CandidatePanelView {
         static let fontSize: CGFloat = 15
         static let indexFontSize: CGFloat = 11      // 键帽序号：比正文小、中等字重更精致（整数 pt：Windows MulDiv 取整一致）
         static let padding: CGFloat = 8
+        // 首项内容左缘 = padding + pillMargin（=10pt），使蓝胶囊左缘恰好落在 padding(8pt)。
         static let firstPadLeft: CGFloat = 10
-        static let itemPadX: CGFloat = 8
-        static let gap: CGFloat = 12
+        static let itemPadX: CGFloat = 0
+        // 相邻候选项「纯内容」间距（14pt）：蓝胶囊左右外扩 pillMargin(2pt) 后，
+        // 高亮胶囊与相邻项内容的距离恒为 gap - pillMargin = 12pt，左右对称。
+        static let gap: CGFloat = 14
         static let lineSpacing: CGFloat = 4
         static let maxWidth: CGFloat = 720
         static let maxRows = 3
         // 行高用 CJK 安全值：NSFont 的 ascender/descender 是西文 metrics，不含
         // 中文字形的上下延展，按它算的面板高度会把第二行文字下半裁掉。
         static let textH: CGFloat = ceil(fontSize * 1.4)
-        static let chevronBoxW: CGFloat = 40
+        // 横向分页胶囊与右侧控制区几何（与 Windows layoutAndPosition 同名常量一致）：
+        // 分页胶囊在左（‹ 3/12 ›），双滑杆设置图标固定在最右；单页只留设置图标。
+        static let pagerCapW: CGFloat = 68
+        static let pagerCapH: CGFloat = 24
+        static let pagerSideGap: CGFloat = 10
+        // 右侧从最后一项内容右缘到面板右缘的总预留（含分割线、胶囊、齿轮与内边距）。
+        static let multiRightReserve: CGFloat = 134
+        static let singleRightReserve: CGFloat = 56
         static let chipPadX: CGFloat = 4
         static let chipPadY: CGFloat = 2
         static let chipRadius: CGFloat = 4
@@ -118,8 +128,8 @@ extension CandidatePanelView {
     }
 }
 
-// 齿轮区宽度（pt，折叠区内、chevron 左侧）：
-// 齿轮矢量直径 14.4pt + 两侧留白 = 28pt（与 Windows candidate_window.cpp 的 pt(28) 对应）。
+// 齿轮区宽度（pt，钉在面板最右侧、分页胶囊左侧 10pt 处）：
+// 齿轮矢量宽 12pt + 两侧留白 = 28pt（与 Windows candidate_window.cpp 的 pt(28) 对应）。
 enum SettingsGear {
     static let boxW: CGFloat = 28
 }

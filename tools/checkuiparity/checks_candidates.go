@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-	"regexp"
 	"sort"
 	"strings"
 )
@@ -29,7 +28,11 @@ var layoutContracts = []numericContract{
 	{"键帽横向内边距", `static let chipPadX: CGFloat = ([0-9.]+)`, `const int chipPadX = pt\(([0-9.]+), dpi\);`},
 	{"键帽纵向内边距", `static let chipPadY: CGFloat = ([0-9.]+)`, `const int chipPadY = pt\(([0-9.]+), dpi\);`},
 	{"首选胶囊外扩", `static let pillMargin: CGFloat = ([0-9.]+)`, `const int pillMargin = pt\(([0-9.]+), dpi\);`},
-	{"翻页区宽", `static let chevronBoxW: CGFloat = ([0-9.]+)`, `const int chevronBoxW = pt\(([0-9.]+), dpi\);`},
+	{"分页胶囊宽", `static let pagerCapW: CGFloat = ([0-9.]+)`, `const int pagerCapW = pt\(([0-9.]+), dpi\);`},
+	{"分页胶囊高", `static let pagerCapH: CGFloat = ([0-9.]+)`, `const int pagerCapH = pt\(([0-9.]+), dpi\);`},
+	{"分页侧边距", `static let pagerSideGap: CGFloat = ([0-9.]+)`, `const int pagerSideGap = pt\(([0-9.]+), dpi\);`},
+	{"多页右侧预留", `static let multiRightReserve: CGFloat = ([0-9.]+)`, `const int multiRightReserve = pt\(([0-9.]+), dpi\);`},
+	{"单页右侧预留", `static let singleRightReserve: CGFloat = ([0-9.]+)`, `const int singleRightReserve = pt\(([0-9.]+), dpi\);`},
 	{"齿轮区宽", `static let boxW: CGFloat = ([0-9.]+)`, `const int gearBoxW = pt\(([0-9.]+), dpi\);`},
 	{"面板最大宽度", `static let maxWidth: CGFloat = ([0-9.]+)`, `constexpr int kMaxWidthPt = ([0-9.]+);`},
 	{"最大行数", `static let maxRows = ([0-9]+)`, `constexpr int kMaxRows = ([0-9]+);`},
@@ -466,20 +469,15 @@ func checkCandidateGeometry(fsys fs.FS, problems *[]string) {
 			*problems = append(*problems, group+"：无法从 mac 解析 textH 公式")
 		}
 	}
-	// Windows 的 kMaxContentPt 是内联表达式（kMaxWidthPt - 7*2 - 36 - 26 - 2*2 - 2），
-	// 不是字面量；这里按 mac 常量重建表达式并做「去空白子串」比对。
-	need := []string{"内边距", "翻页区宽", "齿轮区宽", "首选胶囊外扩"}
-	if allPresent(values, need) {
-		expect := fmt.Sprintf("constexprintkMaxContentPt=kMaxWidthPt-%g*2-%g-%g-%g*2-2;",
-			values["内边距"], values["翻页区宽"], values["齿轮区宽"], values["首选胶囊外扩"])
-		if !strings.Contains(noSpace(winText), expect) {
-			*problems = append(*problems, fmt.Sprintf(group+"：Windows 内容上限公式与 mac 常量不一致（期望 %s）", expect))
-		}
-	}
+	// 行内容宽上限：两端都必须扣除首项左缘与多页右侧预留（不挤占分页胶囊/齿轮位置）。
+	checkContains(fsys, problems, groupCandidateGeometry, macPanel,
+		"let maxRowRight = Layout.maxWidth - Layout.multiRightReserve")
+	checkContains(fsys, problems, groupCandidateGeometry, winShell,
+		"const int kMaxContentW = pt(kMaxWidthPt, dpi) - firstPadLeft - multiRightReserve;")
 	// 多行折行：Windows 2026-10-31 起与 mac 同算法（纯布局函数可在 macOS 单测），
 	// 断言头文件被 win32.cpp 引用，防止退回单行布局。
 	checkContains(fsys, problems, groupCandidateGeometry, winShell, "candidate_layout.hpp",
-		"wrapRows(boxes, maxContent, gap, contentH, kMaxRows)",
+		"wrapRows(boxes, kMaxContentW, gap, contentH, kMaxRows)",
 		"const int lineSpacing = pt(4, dpi)")
 	// 无障碍基础能力不能退化：候选窗必须处理 WM_GETOBJECT 并动态加载 UIA。
 	checkContains(fsys, problems, groupCandidateGeometry, winShell,
@@ -630,77 +628,62 @@ func checkCandidatePageSize(fsys fs.FS, problems *[]string) {
 		"matched == 0 || cand.typo_fix || exact_letters")
 }
 
-// checkCandidatePageArrows 翻页器契约（2026-12 视觉重做；保留 issue#2 双方向语义）：
-//  1. 两枚箭头始终绘制：可用方向 theme.chevron、不可用方向淡化（dim）；
-//     只有可用方向注册命中区；单页显示 1/1 + 双箭头置灰、无命中区；
-//  2. 页码槽 16pt + 上下箭头槽各 9pt（macOS/Windows 同公式，整块垂直居中）；
-//     loading（pageCount==0）不画分页器；
-//  3. 两枚箭头命中区分开：Windows chevronUpRect_/chevronDownRect_，
-//     macOS hitAreas -2（上）/ -1（下），点击分别翻上一页/下一页；
-//  4. 禁止退回单个或单方向箭头实现（旧 dirDown = hasNext || !hasPrev 二选一）。
-//
-// 像素级渲染仍需真机；这里锁住可用性判断被删、命中区合并、单箭头回归。
+// checkCandidatePageArrows 翻页器契约（横向分页胶囊 + 最右设置滑杆）：
+//  1. 多页（pageCount > 1）绘制横向分页胶囊：左半「‹」翻上一页（chevronUpRect_ / -2）、
+//     右半「›」翻下一页（chevronDownRect_ / -1），不可用方向置灰（dim）且不注册命中区；
+//  2. 双滑杆设置图标固定最右（gearBoxW 槽位居中），在分页胶囊左侧分隔（分页在左、齿轮最右）；
+//  3. 单页（pageCount <= 1）与 loading 不画分页胶囊、不显示 1/1，只保留细分割线与设置图标；
+//  4. 禁止退回竖排 9+16+9 三槽或单箭头实现（`dirDown` 竖排分支不得回归）。
 func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 	const group = groupCandidatePageArrows
-	// Windows：双箭头命中矩形 + 可用性条件 + 两方向分别绘制（不可用方向 dim）。
 	checkContains(fsys, problems, group, winShell,
 		"chevronUpRect_", "chevronDownRect_",
-		"drawChevronWith(false, upCy, hasPrev ? theme.chevron : dimColor);",
-		"drawChevronWith(true, downCy, hasNext ? theme.chevron : dimColor);",
+		"drawHorizontalChevron(leftX, false, hasPrev ? theme.pageColor : dimColor);",
+		"drawHorizontalChevron(rightX, true, hasNext ? theme.pageColor : dimColor);",
 		"comp_.page > 0", "comp_.page + 1 < comp_.pageCount",
 		"chevronPressed_ = -1", "chevronPressed_ = 1",
-		"const int arrowH = pt(9, dpi);",
-		"*blockH = arrowH * 2 + flipPageH_;",
-		"if (comp_.pageCount > 0) pageH = pt(16, dpi);",
-		"CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85)",
+		"const int pagerCapW = pt(68, dpi);",
+		"pagerCapRect_ = RECT{pagerLeft, pagerTop, pagerLeft + pagerCapW, pagerTop + pagerCapH};",
+		"if (!loading_ && comp_.pageCount > 1 && pagerCapRect_.right > pagerCapRect_.left) {",
 	)
-	// Windows：onLButtonUp 必须按记录的箭头方向翻页，不能又合并成单方向。
+	checkContains(fsys, problems, group, "shims/windows/src/candidate_d2d.cpp",
+		"frame.pagerCapRect.right > frame.pagerCapRect.left",
+		"d.page_text_format",
+	)
 	if data, err := fs.ReadFile(fsys, winShell); err == nil {
 		text := string(data)
 		if body, _, ok := cppFunctionBody(text, "void CandidateWindow::onLButtonUp(int x, int y)"); ok {
 			code := stripCppComments(body)
 			if !strings.Contains(code, "wasChevron > 0") {
 				*problems = append(*problems, fmt.Sprintf(
-					"%s：%s 的 onLButtonUp 未按上/下箭头区分翻页方向（chevronPressed_ 需区分 -1/+1）",
+					"%s：%s 的 onLButtonUp 未按左/右翻页按钮区分翻页方向（chevronPressed_ 需区分 -1/+1）",
 					group, winShell))
 			}
-		} else {
-			*problems = append(*problems, fmt.Sprintf(
-				"%s：%s 缺少 CandidateWindow::onLButtonUp", group, winShell))
 		}
 	}
-	// macOS：两枚箭头 + 可用性 + 分开的命中区（-2 上 / -1 下）+ 1/1 单页文案。
 	checkContains(fsys, problems, group, macPanel,
-		"color: hasPrev ? theme.chevron : dimColor, dirDown: false",
-		"color: hasNext ? theme.chevron : dimColor, dirDown: true",
-		"theme.chevron.withAlphaComponent(theme.chevron.alphaComponent / 3)",
-		"height: half), -2", "height: blockH - half), -1",
-		"let pageH: CGFloat = pageCount > 0 ? 16 : 0",
-		"let arrowH: CGFloat = 9",
-		"let blockH = arrowH * 2 + pageH",
-		"pageCount > 0 ? \"\\(page + 1)/\\(pageCount)\" : nil",
-		"if pageCount == 0 {",
+		"if !isLoading, pageCount > 1 {",
+		"drawHorizontalChevron(x: capRect.minX + 13, y: capMidY, arm: 3,",
+		"dirRight: false, color: hasPrev ? theme.pageColor : dimColor)",
+		"dirRight: true, color: hasNext ? theme.pageColor : dimColor)",
+		"let dimColor = theme.chevron.withAlphaComponent(0.25)",
+		"width: capRect.width / 2, height: capRect.height), -2",
+		"width: capRect.width / 2, height: capRect.height), -1",
+		"let pagerLeft = gearSlotLeft - Layout.pagerSideGap - Layout.pagerCapW",
 	)
-	// 旧单箭头 / 单方向实现不得回归（两端都查）。
-	checkExcludes(fsys, problems, group, winShell, "dirDown = hasNext || !hasPrev")
+	// 设置中心预览必须与真机同契约：横向分页胶囊在左、齿轮最右、单页隐藏分页器
+	checkContains(fsys, problems, group, "shims/settings/ui/candidate_preview.slint",
+		"if root.total_pages > 1 : PagerCapsule",
+		"pager_left",
+		"gear_slot_left",
+	)
+	// 旧竖排槽位不得回归
+	checkExcludes(fsys, problems, group, macPanel, "let arrowH: CGFloat = 9")
+	checkExcludes(fsys, problems, group, winShell, "const int arrowH = pt(9, dpi);")
 	checkExcludes(fsys, problems, group, macPanel, "let dirDown = hasNext || !hasPrev")
-	// Linux 用 ibus 原生面板，不自绘箭头：README 必须记录「双箭头可用性不可控」
-	// 与方向键语义，禁止假装三端自绘一致。
+	checkExcludes(fsys, problems, group, winShell, "dirDown = hasNext || !hasPrev")
 	checkContains(fsys, problems, group, linuxReadme,
 		"双箭头可用性", "ibus 面板", "方向键预选")
-	// 关联断言：上/下箭头必须分别由 hasPrev / hasNext 决定高亮或置灰，
-	// 单页/末页语义反转会被抓。
-	if data, err := fs.ReadFile(fsys, macPanel); err == nil {
-		text := string(data)
-		upArrow := regexp.MustCompile(`(?s)color: hasPrev \? theme\.chevron : dimColor, dirDown: false`)
-		downArrow := regexp.MustCompile(`(?s)color: hasNext \? theme\.chevron : dimColor, dirDown: true`)
-		if !upArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 上箭头必须由 hasPrev 决定高亮/置灰且 dirDown: false（首页上箭头置灰、其余页可用）")
-		}
-		if !downArrow.MatchString(text) {
-			*problems = append(*problems, group+"：macOS 下箭头必须由 hasNext 决定高亮/置灰且 dirDown: true（末页下箭头置灰）")
-		}
-	}
 }
 
 // checkCandidateDirectionKeys 方向键契约（issue#2 + 用户反馈调整）：

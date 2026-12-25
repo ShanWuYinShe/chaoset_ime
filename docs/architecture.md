@@ -244,7 +244,8 @@ Windows 只有 `chaosetctl.exe`。）
 | :--- | :--- | :--- |
 | `ui/tokens.slint` | 21 项视觉令牌定义（深色/浅色配色、卡片圆角、几何尺寸） | ≤100 |
 | `ui/components.slint` | 自绘组件（ChaosSwitch 开关、ChoicePill 胶囊、ChaosButton、Card 卡片、ShortcutRow 快捷键行） | ≤400 |
-| `ui/candidate_preview.slint` | 设置中心「外观主题」内的候选窗微预览条（与真实候选窗同视觉语言） | ≤160 |
+| `ui/candidate_preview.slint` | 设置中心「外观主题」内的候选窗 1:1 交互预览浮窗（与真实候选窗同几何，左对齐不随窗宽漂移） | ≤160 |
+| `ui/candidate_preview_parts.slint` | 候选窗预览的候选项、横向分页胶囊与双滑杆图标子组件（同几何契约） | ≤160 |
 | `ui/app.slint` | 主设置窗口：640×560pt，148pt 左导航列（输入、词库、关于），右侧卡片式分组布局（卡片按内容自然高度、底部 spacer 吸收多余高度） | ≤500 |
 | `src/bridge.rs` | CLI 桥接：经同目录 `chaosetctl` 读写 `config`/`userdict`/`import`，并重启 daemon | ≤300 |
 | `src/open_url.rs` | 系统默认浏览器打开链接（检查更新/项目主页，用户点击冷路径） | ≤60 |

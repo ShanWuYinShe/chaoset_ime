@@ -337,17 +337,19 @@ int CandidateWindow::getDpi() const { return layoutDpi_ > 0 ? layoutDpi_ : syste
 //   参数             pt    96dpi  120dpi  144dpi  192dpi
 //   padding           8     11      13      16      21
 //   firstPadLeft     10     13      17      20      27
-//   itemPadX          8     11      13      16      21
-//   gap              12     16      20      24      32
+//   itemPadX          0      0       0       0       0
+//   gap              14     19      23      28      37
 //   chipPadX          4      5       7       8      11
 //   chipPadY          2      3       3       4       5
 //   pillMargin        2      3       3       4       5
-//   chevronBoxW      40     53      67      80     107
+//   pagerCapW        68     91      113     136     181
+//   pagerCapH        24     32      40      48      64
+//   pagerSideGap     10     13      17      20      27
 //   gearBoxW         28     37      47      56      75
 //   panelRadius      10     27      33      40      53（RoundRect 传直径 20pt）
 //   textH            21     28      35      42      56
 //   maxWidth        720    960    1200    1440    1920
-//   minWidth         92    123     153     184     245
+//   minWidth        104    139     173     208     277
 //   caret gap         6      8      10      12      16
 //
 // 均为正整数像素且远小于 720pt 上限；窗口定位仍按显示器 rcWork 钳制，
@@ -539,21 +541,6 @@ LRESULT CALLBACK CandidateWindow::CandidateWndProc(HWND hwnd, UINT msg, WPARAM w
 }
 
 
-// 折叠区翻页块的垂直几何（layoutAndPosition 与 onPaint 共用同一公式，
-// 避免「命中区与绘制」两处各自实现导致漂移；与 mac CandidatePanelView.draw
-// 同几何）：上箭头槽 9pt + 页码槽 16pt + 下箭头槽 9pt，整块在窗口内垂直居中。
-// 单页也显示 1/1 与两枚置灰箭头（不注册命中区）；loading（pageCount=0）不画。
-void CandidateWindow::flipBlockMetrics(int dpi, int h, int* blockTop, int* blockH,
-                                       int* upCy, int* downCy, int* pageTop) const {
-    const int arrowH = pt(9, dpi);
-    *blockH = arrowH * 2 + flipPageH_;
-    *blockTop = (h - *blockH) / 2;
-    *upCy = *blockTop + arrowH / 2;
-    *pageTop = *blockTop + arrowH;
-    *downCy = *blockTop + arrowH + flipPageH_ + arrowH / 2;
-}
-
-
 void CandidateWindow::layoutAndPosition() {
     ScopedPerMonitorDpi dpiGuard(physicalDpi_);
     const int dpi = dpiForPoint(targetPos_);
@@ -574,13 +561,18 @@ void CandidateWindow::layoutAndPosition() {
     // 排版参数（与 macOS Layout 1:1；统一 pt 口径，见 pt() 注释）
     const int pad = pt(8, dpi);
     const int firstPadLeft = pt(10, dpi);
-    const int itemPadX = pt(8, dpi);
-    const int gap = pt(12, dpi);
+    const int itemPadX = pt(0, dpi);   // 键帽左缘相对内容框内边距（统一为 0）
+    const int gap = pt(14, dpi);
     const int chipPadX = pt(4, dpi);
     const int chipPadY = pt(2, dpi);
     const int pillMargin = pt(2, dpi);
-    const int chevronBoxW = pt(40, dpi);
+    // 横向分页胶囊在左（68×24pt，内嵌 ‹ 3/12 ›），双滑杆设置齿轮固定最右（28pt）。
+    const int pagerCapW = pt(68, dpi);
     const int gearBoxW = pt(28, dpi);
+    const int pagerCapH = pt(24, dpi);
+    const int pagerSideGap = pt(10, dpi);
+    const int singleRightReserve = pt(56, dpi);
+    const int multiRightReserve = pt(134, dpi);
 
     TEXTMETRICW tmText{}, tmIdx{};
     SelectObject(memDC, fontNormal);
@@ -601,32 +593,33 @@ void CandidateWindow::layoutAndPosition() {
     //（与 mac 一致：数字键仍可能选中不可见项，文档记录为已知边角）。
     items_.clear();
 
-    // 面板最大内容宽度：与 macOS 630pt 口径对齐。
+    // 面板最大内容宽度：按最宽多页右侧控制区预留（与 mac maxContent 同口径）。
     constexpr int kMaxWidthPt = 720;
-    constexpr int kMaxContentPt = kMaxWidthPt - 8 * 2 - 40 - 28 - 2 * 2 - 2;  // 630pt
+    const int kMaxContentW = pt(kMaxWidthPt, dpi) - firstPadLeft - multiRightReserve;
     constexpr int kMaxRows = 3;  // mac Layout.maxRows
-    const int maxContent = pt(kMaxContentPt, dpi);
     const int lineSpacing = pt(4, dpi);  // mac Layout.lineSpacing
-    const int minW = pad * 2 + chevronBoxW + gearBoxW + pt(8, dpi);
+    const int minW = pad + singleRightReserve + pt(40, dpi);
     int winW = minW;
     int winH = (std::max)(pad * 2 + contentH, pt(20, dpi));
+    settingsRect_ = RECT{winW - gearBoxW - pad, 0, winW - pad, winH};
+    pagerCapRect_ = {};
+    dividerX_ = settingsRect_.left - pagerSideGap;
+    chevronUpRect_ = {};
+    chevronDownRect_ = {};
 
     if (loading_) {
         selectedIndex_ = 0;
-        chevronUpRect_ = {};
-        chevronDownRect_ = {};
-        flipPageH_ = 0;
         SelectObject(memDC, fontNormal);
         SIZE szDots{};
         GetTextExtentPoint32W(memDC, L"...", 3, &szDots);
-        const int totalW = pad * 2 + firstPadLeft * 2 + szDots.cx + chevronBoxW + gearBoxW;
+        const int totalW = firstPadLeft + szDots.cx + singleRightReserve;
         winW = (std::max)(totalW, minW);
         if (IsWindowVisible(hwnd_) && lastRealWinW_ > 0) winW = (std::max)(winW, lastRealWinW_);
         const int dotsTop = pad + (contentH - tmText.tmHeight) / 2;
-        loadingDotRect_ = RECT{pad + firstPadLeft, dotsTop,
-                               pad + firstPadLeft + szDots.cx, dotsTop + tmText.tmHeight};
-        settingsRect_ = RECT{winW - chevronBoxW - gearBoxW, 0, winW - chevronBoxW, winH};
-        dividerX_ = settingsRect_.left + pt(2, dpi);
+        loadingDotRect_ = RECT{firstPadLeft, dotsTop,
+                               firstPadLeft + szDots.cx, dotsTop + tmText.tmHeight};
+        settingsRect_ = RECT{winW - gearBoxW - pad, 0, winW - pad, winH};
+        dividerX_ = settingsRect_.left - pagerSideGap;
     } else {
         const wchar_t* kEllipsis = L"…";
         std::vector<chaoset::layout::Box> boxes;
@@ -640,8 +633,6 @@ void CandidateWindow::layoutAndPosition() {
             item.fromUser = comp_.candidates[i].fromUser;
             item.indexStr = std::to_wstring(i + 1);
             item.textStr = toWide(comp_.candidates[i].text);
-            int padX = item.isFirst ? firstPadLeft : itemPadX;
-
             SelectObject(memDC, fontIndex);
             SIZE szIdx{};
             GetTextExtentPoint32W(memDC, item.indexStr.c_str(), static_cast<int>(item.indexStr.size()), &szIdx);
@@ -657,10 +648,12 @@ void CandidateWindow::layoutAndPosition() {
             }
             int chipW = szIdx.cx + chipPadX * 2;
             int chipTextGap = (std::max)(pt(3, dpi), static_cast<int>(szIdx.cx * 45 / 100));
-            const int itemW = padX * 2 + chipW + chipTextGap + szTxt.cx + markW;
-            if (itemW > maxContent) {
+            // boxW 只含真实内容宽（键帽 + 间距 + 文本 + 星号），不混入 padX*2（与 mac 同契约）。
+            const int maxRowContentW = kMaxContentW;
+            const int itemW = chipW + chipTextGap + szTxt.cx + markW;
+            if (itemW > maxRowContentW) {
                 const int avail = (std::max)(
-                    maxContent - padX * 2 - chipW - chipTextGap - markW, pt(20, dpi));
+                    maxRowContentW - chipW - chipTextGap - markW, pt(20, dpi));
                 if (szTxt.cx > avail) {
                     SIZE szEll{};
                     SelectObject(memDC, fontNormal);
@@ -680,18 +673,19 @@ void CandidateWindow::layoutAndPosition() {
                     GetTextExtentPoint32W(memDC, item.textStr.c_str(), static_cast<int>(item.textStr.size()), &szTxt);
                 }
             }
-            chaoset::layout::Box box{padX, chipW, chipTextGap, szTxt.cx, markW};
+            chaoset::layout::Box box{chipW, chipTextGap, szTxt.cx, markW};
             boxes.push_back(box);
             measured.push_back(std::move(item));
         }
 
-        const auto rowsLayout = chaoset::layout::wrapRows(boxes, maxContent, gap, contentH, kMaxRows);
+        const auto rowsLayout = chaoset::layout::wrapRows(boxes, kMaxContentW, gap, contentH, kMaxRows);
         int rowCount = static_cast<int>(rowsLayout.rows.size());
         if (rowCount == 0) rowCount = 1;
         const int rowH = contentH + lineSpacing;
         int contentW = 0;
         for (const auto& row : rowsLayout.rows) contentW = (std::max)(contentW, row.width);
         winH = (std::max)(pad * 2 + rowCount * rowH - lineSpacing, pt(20, dpi));
+        const int reserveW = comp_.pageCount > 1 ? multiRightReserve : singleRightReserve;
 
         std::size_t flat = 0;
         for (int r = 0; r < static_cast<int>(rowsLayout.rows.size()); ++r) {
@@ -701,12 +695,12 @@ void CandidateWindow::layoutAndPosition() {
                 if (flat >= measured.size() || flat >= boxes.size()) break;
                 ItemPos item = std::move(measured[flat]);
                 const chaoset::layout::Box& box = boxes[flat];
-                const int x = pad + boxRect.x;
+                const int x = firstPadLeft + boxRect.x;
                 ++flat;
                 item.itemRect = RECT{x, rowTop, x + boxRect.w, rowTop + contentH};
                 item.pillRect = RECT{x - pillMargin, rowTop - pillMargin,
                                      x + boxRect.w + pillMargin, rowTop + contentH + pillMargin};
-                const int chipLeft = x + box.padX;
+                const int chipLeft = x + itemPadX;
                 const int chipTop = rowTop + (contentH - chipH) / 2;
                 item.chipRect = RECT{chipLeft, chipTop, chipLeft + box.chipW, chipTop + chipH};
                 const int textLeft = item.chipRect.right + box.chipTextGap;
@@ -716,26 +710,23 @@ void CandidateWindow::layoutAndPosition() {
                 items_.push_back(std::move(item));
             }
         }
-        winW = (std::max)(pad * 2 + contentW + chevronBoxW + gearBoxW, minW);
+        winW = (std::max)(firstPadLeft + contentW + reserveW, minW);
         lastRealWinW_ = winW;
-        settingsRect_ = RECT{winW - chevronBoxW - gearBoxW, 0, winW - chevronBoxW, winH};
-        dividerX_ = settingsRect_.left + pt(2, dpi);
-
-        // 页码槽固定 16pt 高（与 mac pageH=16 对应）；单页也显示 1/1，loading 为 0。
-        int pageH = 0;
-        if (comp_.pageCount > 0) pageH = pt(16, dpi);
-        flipPageH_ = pageH;
-        int blockTop = 0, blockH = 0, upCy = 0, downCy = 0, pageTop = 0;
-        flipBlockMetrics(dpi, winH, &blockTop, &blockH, &upCy, &downCy, &pageTop);
+        settingsRect_ = RECT{winW - gearBoxW - pad, 0, winW - pad, winH};
         chevronUpRect_ = {};
         chevronDownRect_ = {};
-        const int flipZoneX = dividerX_ + gearBoxW;
         if (comp_.pageCount > 1) {
-            const int halfH = blockH / 2;
-            if (comp_.page > 0) chevronUpRect_ = RECT{flipZoneX, blockTop, winW, blockTop + halfH};
+            const int pagerLeft = settingsRect_.left - pagerSideGap - pagerCapW;
+            const int pagerTop = (winH - pagerCapH) / 2;
+            pagerCapRect_ = RECT{pagerLeft, pagerTop, pagerLeft + pagerCapW, pagerTop + pagerCapH};
+            dividerX_ = pagerLeft - pagerSideGap;
+            if (comp_.page > 0) chevronUpRect_ = RECT{pagerLeft, pagerTop, pagerLeft + pagerCapW / 2, pagerTop + pagerCapH};
             if (comp_.page + 1 < comp_.pageCount) {
-                chevronDownRect_ = RECT{flipZoneX, blockTop + halfH, winW, blockTop + blockH};
+                chevronDownRect_ = RECT{pagerLeft + pagerCapW / 2, pagerTop, pagerLeft + pagerCapW, pagerTop + pagerCapH};
             }
+        } else {
+            pagerCapRect_ = {};
+            dividerX_ = settingsRect_.left - pagerSideGap;
         }
         if (items_.empty()) selectedIndex_ = 0;
         else if (selectedIndex_ >= static_cast<int>(items_.size())) {
@@ -901,12 +892,10 @@ void CandidateWindow::onPaint(HWND hwnd) {
         }
     }
 
-    // 绘制右侧折叠区：垂直分割线 + 设置齿轮 + 翻页箭头 chevron + 页码。
-    // 全部按 pt 口径（与 macOS CandidatePanel.draw 同几何）。
-    //
-    // 分割线高度：mac Layout.textH*55% = 21pt*0.55 = 11.55pt（此前用整个
-    // 窗高的 55%，高约 21-22px≈16pt，明显偏长——2026-10-30 审计 R18/A6）。
-    const int textH = pt(21, dpi);  // 与 CandidatePanel Layout.textH 一致
+    // 右侧控制区（与 mac CandidatePanelView、Slint 预览同一几何契约）：
+    // 细分割线 + 横向分页胶囊（多页时 ‹ 3/12 ›）+ 固定最右的双滑杆设置图标。
+    // 单页只画分割线与设置图标，不再显示 1/1 和置灰箭头。
+    const int textH = pt(21, dpi);
     const int divH = textH * 55 / 100;
     const int divY = (h - divH) / 2;
     HPEN divPen = CreatePen(PS_SOLID, strokePx(dpi), theme.divider);
@@ -916,15 +905,67 @@ void CandidateWindow::onPaint(HWND hwnd) {
     if (prevPen != nullptr) SelectObject(memDC, prevPen);
     if (divPen != nullptr) DeleteObject(divPen);
 
-    // 设置入口图标（分割线右侧、翻页箭头左侧）：与 macOS 端完全相同的
-    // 双滑杆矢量（两条圆头横轨 + 两个空心旋钮，12×10.6pt）；旧「圆环 + 8 辐条」
-    // 在小尺寸下像太阳/亮度符号，2026-12 视觉复审改为滑杆。颜色用 theme.pageColor。
-    // GDI 几何笔（ExtCreatePen PS_GEOMETRIC）才有圆头线帽与真实线宽。
+    const bool hasNext = comp_.page + 1 < comp_.pageCount;
+    const bool hasPrev = comp_.page > 0;
+    if (!loading_ && comp_.pageCount > 1 && pagerCapRect_.right > pagerCapRect_.left) {
+        const COLORREF capBg = theme.pagerCapBg();
+        HBRUSH capBrush = CreateSolidBrush(capBg);
+        HPEN capPen = CreatePen(PS_SOLID, strokePx(dpi), theme.divider);
+        HGDIOBJ oldB = SelectObject(memDC, capBrush);
+        HGDIOBJ oldP = SelectObject(memDC, capPen);
+        const int rad = pt(16, dpi);  // 8pt 圆角半径 → RoundRect 直径 16pt
+        RoundRect(memDC, pagerCapRect_.left, pagerCapRect_.top,
+                  pagerCapRect_.right, pagerCapRect_.bottom, rad, rad);
+        SelectObject(memDC, oldB);
+        SelectObject(memDC, oldP);
+        DeleteObject(capBrush);
+        DeleteObject(capPen);
+
+        const int capCy = (pagerCapRect_.top + pagerCapRect_.bottom) / 2;
+        const int leftX = pagerCapRect_.left + pt(13, dpi);
+        const int rightX = pagerCapRect_.right - pt(13, dpi);
+        const COLORREF dimColor = CandidateColors::fadeToward(theme.pageColor, capBg, 64);
+        const int arm = pt(3, dpi);
+        const int chevDx = pt(2, dpi);
+        int chevPenW = (pt(3, dpi) + 1) / 2;
+        if (chevPenW < 1) chevPenW = 1;
+        auto drawHorizontalChevron = [&](int cx, bool rightDir, COLORREF color) {
+            HPEN pen = createRoundCapPen(chevPenW, color);
+            if (pen == nullptr) return;
+            HGDIOBJ saved = SelectObject(memDC, pen);
+            if (rightDir) {
+                MoveToEx(memDC, cx - chevDx, capCy - arm, nullptr);
+                LineTo(memDC, cx + chevDx, capCy);
+                LineTo(memDC, cx - chevDx, capCy + arm);
+            } else {
+                MoveToEx(memDC, cx + chevDx, capCy - arm, nullptr);
+                LineTo(memDC, cx - chevDx, capCy);
+                LineTo(memDC, cx + chevDx, capCy + arm);
+            }
+            SelectObject(memDC, saved);
+            DeleteObject(pen);
+        };
+        drawHorizontalChevron(leftX, false, hasPrev ? theme.pageColor : dimColor);
+        drawHorizontalChevron(rightX, true, hasNext ? theme.pageColor : dimColor);
+
+        const std::wstring pageStr = std::to_wstring(comp_.page + 1) + L"/" + std::to_wstring(comp_.pageCount);
+        RECT pageRc{pagerCapRect_.left + pt(22, dpi), pagerCapRect_.top,
+                    pagerCapRect_.right - pt(22, dpi), pagerCapRect_.bottom};
+        SetTextColor(memDC, theme.text);
+        HFONT pageFont = CreateFontW(-MulDiv(10, dpi, 72), 0, 0, 0, 600, FALSE, FALSE, FALSE,
+                                     DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                     CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei UI");
+        HGDIOBJ prevFontObj = pageFont != nullptr ? SelectObject(memDC, pageFont) : nullptr;
+        DrawTextW(memDC, pageStr.c_str(), -1, &pageRc, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        if (prevFontObj != nullptr) SelectObject(memDC, prevFontObj);
+        if (pageFont != nullptr) DeleteObject(pageFont);
+    }
+
+    // 设置入口：双滑杆矢量（settingsRect_ 槽位内居中，始终位于面板最右）。
     {
         const COLORREF gearColor = theme.pageColor;
-        const double u = dpi / 72.0; // mac 端 pt 值 → 设备像素
-        // 与 mac 对齐：图标中心 = dividerX + gearBoxW/2（settingsRect 宽 = gearBoxW）。
-        const double cx = dividerX_ + (settingsRect_.right - settingsRect_.left) / 2.0;
+        const double u = dpi / 72.0;
+        const double cx = settingsRect_.left + (settingsRect_.right - settingsRect_.left) / 2.0;
         const double cy = h / 2.0;
         const double halfW = 6.0 * u;
         const double railY = 3.0 * u;
@@ -935,7 +976,6 @@ void CandidateWindow::onPaint(HWND hwnd) {
             HGDIOBJ oldBrush = SelectObject(memDC, static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
             HGDIOBJ oldPen = SelectObject(memDC, railPen);
             auto sx = [](double v) { return static_cast<int>(v + 0.5); };
-            // 上轨（滑钮在右）与下轨（滑钮在左）在旋钮两侧断开，空心圆环不压线。
             MoveToEx(memDC, sx(cx - halfW), sx(cy - railY), nullptr);
             LineTo(memDC, sx(cx + knobShift - knobR), sx(cy - railY));
             MoveToEx(memDC, sx(cx + knobShift + knobR), sx(cy - railY), nullptr);
@@ -954,66 +994,6 @@ void CandidateWindow::onPaint(HWND hwnd) {
             SelectObject(memDC, oldPen);
             DeleteObject(railPen);
         }
-    }
-
-    // 折叠子区（齿轮右侧的翻页/页码区）：两枚箭头与页码的水平中心都取
-    // 该子区中点——与 mac CandidatePanelView.draw 的 flipZoneX/chevX 公式一致
-    // （flipZoneX = dividerX + gearBoxW，chevX = flipZoneX + (w-flipZoneX)/2）。
-    // 2026-10-30 审计 R17：此前页码 RECT 从 dividerX_ 到窗口右缘居中，
-    // 中心落在 w-30，比 mac 的 chevX 左移约 13px，且与代码自身注释矛盾。
-    const int flipZoneX = dividerX_ + (settingsRect_.right - settingsRect_.left);
-    const int chevX = flipZoneX + (w - flipZoneX) / 2;
-    const bool hasNext = comp_.page + 1 < comp_.pageCount;
-    const bool hasPrev = comp_.page > 0;
-    std::wstring pageStr;
-    int pageW = 0;
-    if (comp_.pageCount > 0) {
-        pageStr = std::to_wstring(comp_.page + 1) + L"/" + std::to_wstring(comp_.pageCount);
-        SelectObject(memDC, fontIndex);
-        SIZE szPage{};
-        GetTextExtentPoint32W(memDC, pageStr.c_str(), static_cast<int>(pageStr.size()), &szPage);
-        pageW = szPage.cx;
-    }
-    int blockTop = 0, blockH = 0, upCy = 0, downCy = 0, pageTop = 0;
-    flipBlockMetrics(dpi, h, &blockTop, &blockH, &upCy, &downCy, &pageTop);
-    const int arm = pt(3, dpi);
-    const int chevDy = pt(2, dpi);  // mac arm*0.7 ≈ 2.1pt
-    // mac 线宽 1.5pt：pt(3)/2 四舍五入，保证任意 DPI 下 ≥1px。
-    int chevPenW = (pt(3, dpi) + 1) / 2;
-    if (chevPenW < 1) chevPenW = 1;
-    // 分页器（2026-12 视觉重做，与 mac 一致）：去掉小胶囊底框，页码直接排在
-    // 两枚箭头之间；两枚箭头始终绘制，不可用方向置灰（只有可用方向注册命中区）。
-    // 单页显示 1/1 + 双箭头置灰；loading（pageCount=0）不画。
-    if (comp_.pageCount > 0) {
-        const COLORREF dimColor = CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85);
-        auto drawChevronWith = [&](bool down, int cy, COLORREF color) {
-            HPEN pen = CreatePen(PS_SOLID, chevPenW, color);
-            if (pen == nullptr) return;
-            HGDIOBJ saved = SelectObject(memDC, pen);
-            if (down) {
-                MoveToEx(memDC, chevX - arm, cy - chevDy, nullptr);
-                LineTo(memDC, chevX, cy + chevDy);
-                LineTo(memDC, chevX + arm, cy - chevDy);
-            } else {
-                MoveToEx(memDC, chevX - arm, cy + chevDy, nullptr);
-                LineTo(memDC, chevX, cy - chevDy);
-                LineTo(memDC, chevX + arm, cy + chevDy);
-            }
-            SelectObject(memDC, saved);
-            DeleteObject(pen);
-        };
-        drawChevronWith(false, upCy, hasPrev ? theme.chevron : dimColor);
-        drawChevronWith(true, downCy, hasNext ? theme.chevron : dimColor);
-    }
-
-    // 页码：16pt 页码槽内居中绘制，pageColor 中等字重（与 mac 同几何同色）。
-    if (comp_.pageCount > 0) {
-        RECT pageRc{ chevX - pageW / 2 - 1, pageTop,
-                     chevX + pageW / 2 + 1, pageTop + flipPageH_ };
-        SetTextColor(memDC, theme.pageColor);
-        SelectObject(memDC, fontIndex);
-        DrawTextW(memDC, pageStr.c_str(), -1, &pageRc,
-                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 
     BitBlt(hdc, 0, 0, w, h, memDC, 0, 0, SRCCOPY);

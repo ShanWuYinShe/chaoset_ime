@@ -333,7 +333,7 @@ chaosetctl.exe version
 | :--- | :--- |
 | 64/32 位 TSF COM，注册/卸载/类别配置 | 已实现；CI 校验导出 |
 | 命名管道、当前用户按需启动、AppContainer ACL | 已实现；Windows 真机需验收 |
-| 原生 Direct2D + DirectWrite 候选窗（失败回退 GDI）、页内预选（左/右移动、上/下翻页、空格确认）、上下双翻页箭头、学习标记、鼠标点选 | 已实现；视觉/交互静态契约由 `checkuiparity` 校验；D2D 观感需 Windows 真机验收 |
+| 原生 Direct2D + DirectWrite 候选窗（失败回退 GDI）、页内预选（左/右移动、上/下翻页、空格确认）、横向分页胶囊（左/右箭头翻页、最右设置滑杆）、学习标记、鼠标点选 | 已实现；视觉/交互静态契约由 `checkuiparity` 校验；D2D 观感需 Windows 真机验收 |
 | 中英状态指示器（任务栏「中/英」） | 单例 UI 宿主 `chaoset-ui.exe` 的唯一托盘图标；托盘显示当前输入上下文实际状态（system 权威 / process 镜像）；**可见性＝系统当前选中的输入法是否为本输入法**（失焦/无输入焦点不隐藏，切到其它输入法才隐藏）；TIP 经命名管道在 TSF 事件下上报 active 与模式，UI 宿主按 owner 事件驱动显示/隐藏（无周期定时器）；无浮动提示兜底 |
 | 设置中心（统一 Slint `chaoset-settings.exe`）：联想、学习数据、词库导入、深浅色、per-monitor DPI | 唯一设置 UI（与 macOS/Linux 共用同一份 Slint UI），由单例 UI 宿主按候选栏齿轮/托盘菜单请求启动（开始菜单/搜索等 AC 宿主里也能打开）；壳内已删除原生设置窗与回退；交互需真机验收 |
 | Shift 空按中英切换、全/半角、双拼 `;`、渐进上屏 | 编译级 + 核心行为测试；Shift 记账有静态契约断言（`checkuiparity`）；投递层仍需真机验收 |
