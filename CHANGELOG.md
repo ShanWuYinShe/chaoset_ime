@@ -2,6 +2,10 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
+## v0.7.12（2026-12-25）
+
+- **修复(候选窗/设置中心)：翻页改为横向胶囊并统一设置中心预览与真机几何**：① 候选窗行布局不再把 `padX*2` 混入 `boxW`，修正首→二项漏加间距与行尾虚增空白，键帽左缘与内容框左缘统一、切换预选零漂移；② 鼠标翻页器改为 68×24pt 横向分页胶囊（`‹ N/M ›` 在左，不可用方向置灰、只有可用半区可点），双滑杆设置图标固定最右，单页（`pageCount<=1`）与 loading 不画分页胶囊、不显示 1/1，只保留细分割线与最右设置图标；macOS（`CandidatePanelView.swift` / `CandidateTheme.swift`）与 Windows（`candidate_window.cpp`、Direct2D `candidate_d2d.cpp` 与 GDI 回退）同步更新；③ 设置中心「外观主题」候选窗微预览重写为 1:1 左对齐浮窗（锚定预览舞台左侧、不随窗口宽度居中漂移），与真机同行高/胶囊/键帽/齿轮位置，支持点击候选切换预选与试看单页/多页；④ `docs/ui-parity.md`、`docs/architecture.md`、`AGENTS.md`、README、`shims/macos/tests/visual-parity.sh` 与 `checkuiparity` 静态契约同步，补布局间距与预览测试。
+
 ## v0.7.11（2026-12-24）
 
 - **改进(Windows/候选窗)：候选窗绘制升级为 Direct2D + DirectWrite 离屏分层渲染（GDI 保留为回退）**：保留现有原生 Win32 弹窗的 owner/z 序、`WS_EX_NOACTIVATE`、鼠标命中与 UIA 生命周期，只把绘制后端换成新增的 `shims/windows/src/candidate_d2d.cpp`：动态加载 `d2d1.dll`/`dwrite.dll`（不增加 PE 静态导入），在 32bpp 预乘 ARGB DIB 上用 Direct2D 绘制圆角面板/选中胶囊/键帽/分割线/双滑杆设置图标/上下翻页箭头，用 DirectWrite 绘制候选文本与页码，开启几何抗锯齿与灰度文字抗锯齿，最终以 `UpdateLayeredWindow` 呈现每像素 alpha（圆角不再依赖 GDI region 裁剪，消除圆角/图标/文字锯齿）。初始化或运行时绘制失败时立即释放 D2D 并去掉 `WS_EX_LAYERED`，回退既有 `candidate_window.cpp` 的 GDI 自绘路径（不空窗）。同步在 `winutil` 增加 Per-Monitor V2 线程 DPI 上下文与锚点物理坐标转换（`SetThreadDpiAwarenessContext` / `LogicalToPhysicalPointForPerMonitorDPI` 均动态加载；宿主坐标无法转换时保持宿主上下文），混合 DPI 下候选窗按物理像素 1:1 布局与呈现。`checkuiparity` 锁定 D2D 主路径与 GDI 回退同时存在、构建脚本断言无 d2d1/dwrite 静态导入；`docs/ui-parity.md`、`docs/architecture.md`、`shims/windows/README.md` 同步。macOS AppKit 候选窗与 Linux ibus 面板不变；CI 验证 MSVC x64/x86 编译与静态契约，D2D 视觉/混合 DPI 仍需 Windows 真机验收。
