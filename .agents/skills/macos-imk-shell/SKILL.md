@@ -1,6 +1,6 @@
 ---
 name: macos-imk-shell
-description: chaoset_ime 的 macOS 输入法壳（IMK 控制器 + AppKit 候选窗）UI 生命周期与排障：候选窗失焦不消失/截走鼠标、切应用或切 Space 后候选窗残留、联想候选窗关不掉、IMK 回调覆盖不到的场景、非 IMK 回调里取 client 崩溃。触发：候选窗留在别的应用上面、鼠标事件被候选窗吃掉、Cmd+Tab / 切换 Space 后候选窗不消失、联想候选窗残留、输入法进程崩溃栈里出现 IMKInputController client。
+description: chaoset_ime 的 macOS 输入法壳（IMK 控制器 + AppKit 候选窗）UI 生命周期与排障：候选窗失焦不消失/截走鼠标、切应用或切 Space 后候选窗残留、联想候选窗关不掉、IMK 回调覆盖不到的场景、非 IMK 回调里取 client 崩溃。触发：改输入源图标或排查 TIS/菜单栏/HUD 显示差异；候选窗留在别的应用上面、鼠标事件被候选窗吃掉、Cmd+Tab / 切换 Space 后候选窗不消失、联想候选窗残留、输入法进程崩溃栈里出现 IMKInputController client。
 ---
 
 # macOS 输入法壳（IMK）UI 生命周期
@@ -97,3 +97,24 @@ if body, line, ok := cppFunctionBody(stripCppComments(mustRead(fsys, path)), "vo
 
 Swift 没有 `cppFunctionBody`，用 `strings.Contains(text, "整段特征串")` 且特征串要包含函数名与
 相邻语句，保证变异后唯一失配。
+
+## macOS 输入源图标（禁止回退）
+
+输入源图标统一为 **22×16 宽扁 keycap**（满幅实心圆角按键 + alpha 挖空单字符「C」），
+五个 TIS 图标键全部指向 `ChaosetIME-input.tiff`：System Settings、菜单栏（系统栏）、
+快捷键切换 HUD 共用同一形态。该形态是硬性要求，不做拆分。
+
+图标键只有 bundle / mode 两级，第三方输入法无法同时满足「系统栏 keycap + HUD 无边框字形」：
+- System Settings 读 **bundle 级**图标键（`tsInputMethodIconFileKey` / `Alternate`）；
+- 快捷键切换 HUD 与**菜单栏（系统栏）**读 **mode 级**图标键
+  （`tsInputModeMenuIconFileKey` / `Alternate`、palette 键）；
+- macOS 没有第三套图标键可把「菜单栏」与「HUD」再分开（`InputSource`
+  的菜单栏标题图取 mode 级图标；`kTISPropertyIconImageURL` 对 mode 返回 mode 级文件），
+  因此统一采用扁平带边框 keycap 版本，不做「HUD 无边框」变体（避免同一输入法在不同系统位置形态不一致）。
+
+- 规格：22×16@72dpi + 44×32@144dpi 双帧、RGB 全黑、ExtraSamples=2、LZW 模板 TIFF；
+  不要改成 16×16 正方形、描边空心块或纯色方块。
+- 改动图标（尺寸/形态/配色/键映射）**前必须先问用户**；改完必须跑
+  `./shims/macos/tests/equivalence.sh`（D 段 keycap 契约 + 五个键指向同一文件断言、
+  E 段与系统渲染尺寸比对）与 `./shims/macos/build/icon-size`，不许改测试/降断言来“通过”。
+- 详细要求与验收清单见 `shims/macos/README.md`「输入源图标（已确认，禁止回退）」。
