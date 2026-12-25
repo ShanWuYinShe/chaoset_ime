@@ -36,6 +36,7 @@ struct CandidateD2DFrame {
     int page = 0;
     int pageCount = 0;
     int dividerX = 0;
+    RECT pagerCapRect{};
     RECT loadingDotRect{};
     std::vector<CandidateD2DItem> items;
 };

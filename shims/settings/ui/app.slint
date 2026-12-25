@@ -243,14 +243,7 @@ export component MainWindow inherits Window {
                                 clicked => { root.theme_changed("dark"); }
                             }
                         }
-                        Rectangle {
-                            height: 46px;
-                            width: 100%;
-                            VerticalLayout {
-                                alignment: center;
-                                CandidatePreview {}
-                            }
-                        }
+                        CandidatePreview {}
                     }
                     Rectangle { vertical-stretch: 1; }
                 }

@@ -138,17 +138,19 @@ layout_expect = {
     "cornerRadius": 10,  # Swift 导出名（对应 Layout.panelRadius）
     "indexFontSize": 11,
     "firstPadLeft": 10,
-    "itemPadX": 8,
-    "gap": 12,
+    "itemPadX": 0,
+    "gap": 14,
     "chipPadX": 4,
     "chipPadY": 2,
     "chipRadius": 4,
-    "chevronBoxW": 40,
+    "pagerCapW": 68,
+    "pagerCapH": 24,
+    "pagerSideGap": 10,
     "gearBoxW": 28,
     "pillMargin": 2,
     "maxRows": 3,
     "textH": 21,
-    "minWidth": 92,
+    "minWidth": 104,
 }
 for k, want in layout_expect.items():
     expect(f"layout.{k}", sw["skin"].get(k), want)
@@ -209,10 +211,8 @@ PY
 
 note ""
 note "== E. 折叠区双箭头与预选高亮契约（源码级，issue#2）=="
-# 期望值来源：docs/ui-parity.md「折叠区几何」+ 2026-12 翻页器重做。
-# 两枚箭头始终绘制：可用方向高亮、不可用方向置灰（dim）；命中区分开
-# （-2 翻上一页 / -1 翻下一页）；高亮 pill 跟随页内预选（不再固定第一项）。
-# 单页显示 1/1 + 两枚置灰、不注册命中区。
+# 横向分页胶囊契约：多页绘制 ‹ › 横向胶囊、不可用方向置灰、左右独立命中区；
+# 单页只留设置图标（不画分页胶囊与 1/1）；高亮 pill 跟随页内预选。
 VIEW=src/CandidatePanelView.swift
 CTRL=src/CandidatePanel.swift
 fail_e=0
@@ -224,16 +224,16 @@ expect_src() {
     fail_e=1
   fi
 }
-expect_src "$VIEW" "color: hasPrev ? theme.chevron : dimColor, dirDown: false" "上箭头（不可用置灰 / 可用次级色）"
-expect_src "$VIEW" "color: hasNext ? theme.chevron : dimColor, dirDown: true" "下箭头（不可用置灰 / 可用次级色）"
-expect_src "$VIEW" "let pageH: CGFloat = pageCount > 0 ? 16 : 0" "页码槽 16pt（单页显示 1/1）"
-expect_src "$VIEW" "height: half), -2" "上箭头独立命中区（-2 翻上一页）"
-expect_src "$VIEW" "height: blockH - half), -1" "下箭头独立命中区（-1 翻下一页）"
+expect_src "$VIEW" "dirRight: false, color: hasPrev ? theme.pageColor : dimColor)" "左向 ‹ 翻上一页（首页置灰）"
+expect_src "$VIEW" "dirRight: true, color: hasNext ? theme.pageColor : dimColor)" "右向 › 翻下一页（末页置灰）"
+expect_src "$VIEW" "if !isLoading, pageCount > 1 {" "单页/loading 不画分页胶囊"
+expect_src "$VIEW" "width: capRect.width / 2, height: capRect.height), -2" "左半胶囊命中区（-2 翻上一页）"
+expect_src "$VIEW" "width: capRect.width / 2, height: capRect.height), -1" "右半胶囊命中区（-1 翻下一页）"
 expect_src "$VIEW" "frame.index == selectedIndex" "高亮 pill 跟随页内预选"
 expect_src "$CTRL" "static var selectedIndex" "候选面板页内预选状态"
 expect_src "$CTRL" "static func moveSelection" "页内预选移动 API"
 if [ "$fail_e" -ne 0 ]; then
-  note "折叠区/预选契约检查失败"
+  note "分页胶囊/预选契约检查失败"
   exit 1
 fi
-note "折叠区双箭头与预选高亮契约通过"
+note "横向分页胶囊与预选高亮契约通过"

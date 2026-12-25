@@ -165,6 +165,7 @@ var shimModuleBudgets = []shimModuleBudget{
 	{"shims/settings/ui/tokens.slint", 100},
 	{"shims/settings/ui/components.slint", 400},
 	{"shims/settings/ui/candidate_preview.slint", 160},
+	{"shims/settings/ui/candidate_preview_parts.slint", 160},
 	{"shims/settings/ui/app.slint", 500},
 	{"shims/settings/src/bridge.rs", 300},
 	{"shims/settings/src/open_url.rs", 60},

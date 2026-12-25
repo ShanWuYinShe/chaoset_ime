@@ -37,6 +37,7 @@ bool CandidateWindow::paintD2D() {
     frame.page = comp_.page;
     frame.pageCount = comp_.pageCount;
     frame.dividerX = dividerX_;
+    frame.pagerCapRect = pagerCapRect_;
     frame.loadingDotRect = loadingDotRect_;
     frame.items.reserve(items_.size());
     for (const auto& it : items_) {

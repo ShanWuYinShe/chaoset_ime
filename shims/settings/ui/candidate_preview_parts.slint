@@ -1,0 +1,90 @@
+import { Theme } from "tokens.slint";
+
+// 单个候选项：与 CandidatePanelView 行内几何一致（chipH=17px、textH=21px、
+// 高亮胶囊外扩 pillMargin=2px → 25px、圆角 8px）。宽度全部来自文本测量，
+// 不随窗口宽度拉伸，切换 selected 时框内文字位置不变。
+export component PreviewItem inherits Rectangle {
+    in property <string> index;
+    in property <string> label;
+    in property <bool> learned: false;
+    in property <bool> selected: false;
+    callback clicked();
+
+    property <length> idx_w: idx_txt.preferred-width;
+    property <length> chip_w: max(14px, idx_w + 8px);
+    property <length> chip_gap: max(3px, idx_w * 0.45);
+    width: chip_w + chip_gap + label_txt.preferred-width + (root.learned ? star_txt.preferred-width + 2px : 0px);
+    height: 21px;
+
+    if root.selected : Rectangle {
+        x: -2px; y: -2px; width: parent.width + 4px; height: 25px;
+        border-radius: 8px; background: #0066EB;
+    }
+    Rectangle {
+        x: 0px; y: 2px; width: root.chip_w; height: 17px; border-radius: 4px;
+        background: root.selected ? #FFFFFF : (Theme.is_dark ? #223353 : #FFFFFF);
+        border-width: root.selected ? 0px : 1px;
+        border-color: Theme.is_dark ? #FFFFFF33 : #0000003C;
+        idx_txt := Text {
+            text: root.index; x: 0px; y: 2.5px; width: 100%; height: 12px;
+            color: root.selected ? #0066EB : (Theme.is_dark ? #F2F6FC : #1D1D1F);
+            font-size: 11px; line-height-factor: 1; font-weight: 500;
+            horizontal-alignment: center; vertical-alignment: center;
+        }
+    }
+    label_txt := Text {
+        x: root.chip_w + root.chip_gap; y: 0px; height: 21px;
+        text: root.label; font-size: 15px; line-height-factor: 1; vertical-alignment: center;
+        color: root.selected ? #FFFFFF : (Theme.is_dark ? #F2F6FC : #1D1D1F);
+    }
+    star_txt := Text {
+        x: label_txt.x + label_txt.preferred-width + 1px; y: 0px; height: 21px;
+        text: "*"; font-size: 15px; line-height-factor: 1; vertical-alignment: center; visible: root.learned;
+        color: root.selected ? #FFFFFF : (Theme.is_dark ? #30D158 : #248A3D);
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// 横向分页胶囊（68×24px，‹ 页码 ›）+ 不可用方向置灰（alpha 0.25）
+export component PagerCapsule inherits Rectangle {
+    in property <int> current_page: 1;
+    in property <int> total_pages: 12;
+    callback prev_clicked();
+    callback next_clicked();
+    width: 68px; height: 24px; border-radius: 8px;
+    background: Theme.is_dark ? #223353 : #F1F5FA;
+    border-width: 1px;
+    border-color: Theme.is_dark ? #FFFFFF1A : #0000000F;
+
+    Path {
+        x: 7px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12;
+        commands: "M 7.2 3.4 L 4.8 6 L 7.2 8.6";
+        stroke: Theme.is_dark ? #9AB0CE : #636366;
+        stroke-width: 1.5px; stroke-line-cap: round; stroke-line-join: round;
+        fill: Colors.transparent;
+        opacity: root.current_page > 1 ? 1.0 : 0.25;
+    }
+    Path {
+        x: 49px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12;
+        commands: "M 4.8 3.4 L 7.2 6 L 4.8 8.6";
+        stroke: Theme.is_dark ? #9AB0CE : #636366;
+        stroke-width: 1.5px; stroke-line-cap: round; stroke-line-join: round;
+        fill: Colors.transparent;
+        opacity: root.current_page < root.total_pages ? 1.0 : 0.25;
+    }
+    Text {
+        x: 18px; y: 0px; width: 32px; height: 24px;
+        text: "\{root.current_page}/\{root.total_pages}";
+        font-size: 10.5px; line-height-factor: 1; font-weight: 600;
+        color: Theme.is_dark ? #F2F6FC : #1D1D1F;
+        horizontal-alignment: center; vertical-alignment: center;
+    }
+    TouchArea {
+        x: 0px; width: 34px; height: 100%; mouse-cursor: pointer;
+        clicked => { root.prev_clicked(); }
+    }
+    TouchArea {
+        x: 34px; width: 34px; height: 100%; mouse-cursor: pointer;
+        clicked => { root.next_clicked(); }
+    }
+}

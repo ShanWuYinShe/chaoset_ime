@@ -348,25 +348,33 @@ int main(int argc, char** argv) {
     // ---- 候选窗多行折行布局数学（纯函数，与 macOS layoutRows 同算法）----
     {
         using chaoset::layout::Box;
-        // 每项宽 = padX*2 + chipW + chipTextGap + textW + markW = 5*2+20+10+40 = 80
-        std::vector<Box> boxes(4, Box{5, 20, 10, 40, 0});
+        // 每项内容宽 = chipW + chipTextGap + textW + markW = 20+10+40 = 70（不混 padX）
+        std::vector<Box> boxes(4, Box{20, 10, 40, 0});
         auto r = chaoset::layout::wrapRows(boxes, 100, 10, 20, 3);
         check(r.rows.size() == 3, "折行：4 项/内容宽 100 → 3 行");
-        check(r.rows[0].items.size() == 1 && r.rows[0].width == 80,
-              "折行：首行 1 项、行宽 80");
+        check(r.rows[0].items.size() == 1 && r.rows[0].width == 70,
+              "折行：首行 1 项、行宽 70");
         int laid = 0;
         for (const auto& row : r.rows) laid += static_cast<int>(row.items.size());
         check(laid == 3, "折行：maxRows=3 时第 4 项不布局（与 mac 一致）");
 
-        // 窄项可同行：40 + gap10 + 40 = 90 <= 100
-        std::vector<Box> small(4, Box{0, 0, 0, 40, 0});
+        // 窄项可同行：40 + gap10 + 40 = 90 <= 100，第 2 项 x = 50（无首项漏加 gap）
+        std::vector<Box> small(4, Box{0, 0, 40, 0});
         auto r2 = chaoset::layout::wrapRows(small, 100, 10, 20, 3);
         check(r2.rows.size() == 2 && r2.rows[0].items.size() == 2 &&
-                  r2.rows[0].width == 90,
-              "折行：40+10+40=90 两项同行");
+                  r2.rows[0].width == 90 &&
+                  r2.rows[0].items[0].x == 0 && r2.rows[0].items[1].x == 50,
+              "折行：40+10+40=90 两项同行且相邻间距严格为 gap");
+
+        // 单行 3 项各宽 30、gap 14：x = 0, 44, 88，行总宽 = 118（末尾不带多余 gap）
+        std::vector<Box> tri(3, Box{0, 0, 30, 0});
+        auto r4 = chaoset::layout::wrapRows(tri, 200, 14, 21, 3);
+        check(r4.rows.size() == 1 && r4.rows[0].width == 118 &&
+                  r4.rows[0].items[1].x == 44 && r4.rows[0].items[2].x == 88,
+              "折行：多候选相邻间距一致且行尾无虚增空白");
 
         // 单条超宽防御：宽 200 钳到内容上限 100
-        auto r3 = chaoset::layout::wrapRows({Box{0, 0, 0, 200, 0}}, 100, 10, 20, 3);
+        auto r3 = chaoset::layout::wrapRows({Box{0, 0, 200, 0}}, 100, 10, 20, 3);
         check(r3.rows.size() == 1 && r3.rows[0].width == 100,
               "折行：单条超宽钳到内容上限");
     }

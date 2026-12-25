@@ -72,6 +72,7 @@ struct CandidateD2DPainter::Impl {
     IDWriteFactory* write_factory = nullptr;
     IDWriteTextFormat* body_format = nullptr;
     IDWriteTextFormat* index_format = nullptr;
+    IDWriteTextFormat* page_text_format = nullptr;
     ID2D1StrokeStyle* round_stroke = nullptr;
     ID2D1SolidColorBrush* panel_bg = nullptr;
     ID2D1SolidColorBrush* panel_border = nullptr;
@@ -87,6 +88,9 @@ struct CandidateD2DPainter::Impl {
     ID2D1SolidColorBrush* divider = nullptr;
     ID2D1SolidColorBrush* chevron = nullptr;
     ID2D1SolidColorBrush* chevron_dim = nullptr;
+    ID2D1SolidColorBrush* cap_bg = nullptr;
+    ID2D1SolidColorBrush* cap_border = nullptr;
+    ID2D1SolidColorBrush* chevron_dim_on_cap = nullptr;
 
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr;
@@ -141,7 +145,9 @@ struct CandidateD2DPainter::Impl {
         if (!createTextFormat(DWRITE_FONT_WEIGHT_NORMAL, ptToDip(15.0f),
                               DWRITE_TEXT_ALIGNMENT_LEADING, &body_format) ||
             !createTextFormat(DWRITE_FONT_WEIGHT_MEDIUM, ptToDip(11.0f),
-                              DWRITE_TEXT_ALIGNMENT_CENTER, &index_format)) {
+                              DWRITE_TEXT_ALIGNMENT_CENTER, &index_format) ||
+            !createTextFormat(DWRITE_FONT_WEIGHT_SEMI_BOLD, ptToDip(10.5f),
+                              DWRITE_TEXT_ALIGNMENT_CENTER, &page_text_format)) {
             return false;
         }
 
@@ -165,7 +171,9 @@ struct CandidateD2DPainter::Impl {
             !makeBrush(&chip_bg) || !makeBrush(&chip_border) ||
             !makeBrush(&chip_digit) || !makeBrush(&highlight_chip_bg) ||
             !makeBrush(&page_color) || !makeBrush(&user_mark) ||
-            !makeBrush(&divider) || !makeBrush(&chevron) || !makeBrush(&chevron_dim)) {
+            !makeBrush(&divider) || !makeBrush(&chevron) || !makeBrush(&chevron_dim) ||
+            !makeBrush(&cap_bg) || !makeBrush(&cap_border) ||
+            !makeBrush(&chevron_dim_on_cap)) {
             return false;
         }
         return true;
@@ -233,9 +241,13 @@ struct CandidateD2DPainter::Impl {
         safeRelease(divider);
         safeRelease(chevron);
         safeRelease(chevron_dim);
+        safeRelease(cap_bg);
+        safeRelease(cap_border);
+        safeRelease(chevron_dim_on_cap);
         safeRelease(round_stroke);
         safeRelease(body_format);
         safeRelease(index_format);
+        safeRelease(page_text_format);
         safeRelease(target);
         safeRelease(write_factory);
         safeRelease(factory);
@@ -304,6 +316,10 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     d.setBrushColor(d.chevron, theme.chevron);
     d.setBrushColor(d.chevron_dim,
                     CandidateColors::fadeToward(theme.chevron, theme.panelBg, 85));
+    d.setBrushColor(d.cap_bg, theme.pagerCapBg());
+    d.setBrushColor(d.cap_border, theme.divider);
+    d.setBrushColor(d.chevron_dim_on_cap,
+                    CandidateColors::fadeToward(theme.pageColor, theme.pagerCapBg(), 64));
 
     d.target->BeginDraw();
     d.target->Clear(D2D1_COLOR_F{0.0f, 0.0f, 0.0f, 0.0f});
@@ -401,50 +417,44 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
                               d.page_color, gear_stroke, d.round_stroke);
     }
 
-    // 翻页箭头 + 页码：上下两枚始终画，不可用方向置灰；单页 1/1。
-    if (frame.pageCount > 0) {
-        const int arrow_h = MulDiv(9, frame.dpi, 72);
-        const int page_h = MulDiv(16, frame.dpi, 72);
-        const int block_h = arrow_h * 2 + page_h;
-        const int block_top = (frame.height - block_h) / 2;
-        const int flip_zone_x = frame.dividerX + gear_box;
-        const int chev_x = flip_zone_x + (frame.width - flip_zone_x) / 2;
+    // 横向分页胶囊（多页时 ‹ 3/12 ›，设置滑杆已在上方画在最右侧；单页不画分页器）。
+    if (!frame.loading && frame.pageCount > 1 &&
+        frame.pagerCapRect.right > frame.pagerCapRect.left) {
+        const D2D1_ROUNDED_RECT cap{dipRect(frame.pagerCapRect, frame.dpi), ptToDip(8.0f), ptToDip(8.0f)};
+        d.target->FillRoundedRectangle(cap, d.cap_bg);
+        d.target->DrawRoundedRectangle(cap, d.cap_border, stroke);
+
+        const float cap_cy = pxToDip((frame.pagerCapRect.top + frame.pagerCapRect.bottom) * 0.5f, frame.dpi);
+        const float left_cx = pxToDip(frame.pagerCapRect.left + MulDiv(13, frame.dpi, 72), frame.dpi);
+        const float right_cx = pxToDip(frame.pagerCapRect.right - MulDiv(13, frame.dpi, 72), frame.dpi);
         const float arm = ptToDip(3.0f);
-        const float dy = ptToDip(2.0f);
+        const float dx = ptToDip(3.0f * 0.72f);
         const float chev_stroke = ptToDip(1.5f);
         const bool has_prev = frame.page > 0;
         const bool has_next = frame.page + 1 < frame.pageCount;
-        auto drawChevron = [&](bool down, float cy, ID2D1SolidColorBrush* brush) {
-            const float cx = pxToDip(chev_x, frame.dpi);
-            if (down) {
-                d.target->DrawLine(D2D1::Point2F(cx - arm, cy - dy),
-                                   D2D1::Point2F(cx, cy + dy), brush, chev_stroke,
-                                   d.round_stroke);
-                d.target->DrawLine(D2D1::Point2F(cx, cy + dy),
-                                   D2D1::Point2F(cx + arm, cy - dy), brush, chev_stroke,
-                                   d.round_stroke);
+        auto drawH = [&](float cx, bool right_dir, ID2D1SolidColorBrush* brush) {
+            if (right_dir) {
+                d.target->DrawLine(D2D1::Point2F(cx - dx, cap_cy - arm),
+                                   D2D1::Point2F(cx + dx, cap_cy), brush, chev_stroke, d.round_stroke);
+                d.target->DrawLine(D2D1::Point2F(cx + dx, cap_cy),
+                                   D2D1::Point2F(cx - dx, cap_cy + arm), brush, chev_stroke, d.round_stroke);
             } else {
-                d.target->DrawLine(D2D1::Point2F(cx - arm, cy + dy),
-                                   D2D1::Point2F(cx, cy - dy), brush, chev_stroke,
-                                   d.round_stroke);
-                d.target->DrawLine(D2D1::Point2F(cx, cy - dy),
-                                   D2D1::Point2F(cx + arm, cy + dy), brush, chev_stroke,
-                                   d.round_stroke);
+                d.target->DrawLine(D2D1::Point2F(cx + dx, cap_cy - arm),
+                                   D2D1::Point2F(cx - dx, cap_cy), brush, chev_stroke, d.round_stroke);
+                d.target->DrawLine(D2D1::Point2F(cx - dx, cap_cy),
+                                   D2D1::Point2F(cx + dx, cap_cy + arm), brush, chev_stroke, d.round_stroke);
             }
         };
-        drawChevron(false, pxToDip(block_top + arrow_h / 2, frame.dpi),
-                    has_prev ? d.chevron : d.chevron_dim);
-        drawChevron(true, pxToDip(block_top + arrow_h + page_h + arrow_h / 2, frame.dpi),
-                    has_next ? d.chevron : d.chevron_dim);
+        drawH(left_cx, false, has_prev ? d.page_color : d.chevron_dim_on_cap);
+        drawH(right_cx, true, has_next ? d.page_color : d.chevron_dim_on_cap);
 
         std::wstring page_text =
             std::to_wstring(frame.page + 1) + L"/" + std::to_wstring(frame.pageCount);
-        const int page_left = chev_x - MulDiv(20, frame.dpi, 72);
-        const int page_top = block_top + arrow_h;
-        RECT page_rect{page_left, page_top,
-                       chev_x + MulDiv(20, frame.dpi, 72), page_top + page_h};
+        D2D1_RECT_F page_rect = cap.rect;
+        page_rect.left += ptToDip(20.0f);
+        page_rect.right -= ptToDip(20.0f);
         d.target->DrawText(page_text.c_str(), static_cast<UINT32>(page_text.size()),
-                           d.index_format, dipRect(page_rect, frame.dpi), d.page_color);
+                           d.page_text_format, page_rect, d.text);
     }
 
     const HRESULT end_hr = d.target->EndDraw();

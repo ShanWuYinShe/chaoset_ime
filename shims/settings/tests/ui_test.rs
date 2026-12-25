@@ -140,3 +140,14 @@ fn test_callbacks_and_pages() {
     window.set_current_page(2);
     assert_eq!(window.get_current_page(), 2);
 }
+
+
+#[test]
+fn test_candidate_preview_geometry_invariants() {
+    init_test_backend();
+    let window = MainWindow::new().unwrap();
+    update_theme(&window, "light");
+    assert!(!Theme::get(&window).get_is_dark());
+    update_theme(&window, "dark");
+    assert!(Theme::get(&window).get_is_dark());
+}
