@@ -2,13 +2,14 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## 未发布
+## v0.7.13（2026-12-25）
 
 - **修复(Windows/候选窗)：设置图标固定最右、柔和阴影与几何质感对齐 macOS**：
   - **根因修复（设置按钮被分页胶囊遮挡）**：Direct2D 绘制齿轮时误用 `gear_cx = dividerX + gear_box/2`（分割线位于分页胶囊左侧），导致齿轮被后画的分页胶囊盖住、只露出两截轨道像冒号，右侧 28pt 设置槽位反而空白。现 `CandidateD2DFrame` 显式传入 `settingsRect`（由 `candidate_window_d2d.cpp` 从 `settingsRect_` 填充），齿轮圆心严格取 `settingsRect` 中心并在分页胶囊之后绘制，与鼠标命中区完全重合。
   - **柔和阴影与通透面板**：去掉候选窗窗口类的 `CS_DROPSHADOW`（对分层圆角窗只产生生硬直角阴影），改在 D2D 离屏位图内用多层同心圆角矩形 SourceOver 叠加逼近高斯阴影（`candidate_layout.hpp` 纯函数 `buildShadowLayers` 递推计算各层 alpha，不依赖 d2d1effects 额外组件），四周外扩留白由 `shadowMargins` 提供；`WM_NCHITTEST` 对阴影留白区返回 `HTTRANSPARENT` 实现鼠标穿透，面板内鼠标坐标统一减去留白偏移再交给原有命中逻辑，右键菜单屏幕坐标加回偏移。面板底色/描边、键帽描边、分割线、分页胶囊描边在 D2D 下改用与 macOS 同值的 alpha 原色；面板圆角与键帽/胶囊圆角描边内缩半线宽避免外溢。
   - **几何、字体与 DPI 对齐**：`textH` 固定 `pt(21)`（不再随 GDI `tmText.tmHeight` 跳动），键帽高对齐 17pt（`pt(17)`），文字绘制框统一为整行行框并去掉 D2D 硬裁切 `PushAxisAlignedClip`（防止汉字上下延展或西文降部被平切）；学习标记 `*` 改用 11pt medium 画在文字右上侧（贴近 mac SF 上标星号观感），D2D 页码用 Segoe UI 600 加 OpenType `tnum` 等宽数字；GDI 回退同步调整星号、页码字体与圆头圆角几何笔箭头（`Polyline` 一次成线）。`layoutAndPosition` / `paintD2D` 的 DPI 取值与窗口 `SetWindowPos`/PMv2 上下文严格一致，修复非 PMv2 宿主下用物理 DPI 布局虚拟窗口导致的 DWM 二次拉伸字体发虚；`toPhysicalScreenPoint` 在宿主句柄缺失时尝试用前台窗口作参考句柄。
   - **测试与契约**：新增 `shims/windows/tests/candidate_window_test.cpp` 与 `run_candidate_window_test.sh`（实例化真实 `CandidateWindow` 验证多页/单页/loading 几何、鼠标消息命中、阴影穿透，并用 `UpdateLayeredWindow` 抓帧做像素级断言：齿轮画在 settingsRect、胶囊前间隙无残留、外角 alpha=0），接入 CI `windows-build` job 并由 `checkuiparity` 锁定；`checkuiparity` 同步锁定 D2D `settingsRect` 传递、禁止 `dividerX + gear_box` 与候选窗 `CS_DROPSHADOW`。
+- **文档(规范)：常驻架构手册拆分为按需技能**：`AGENTS.md` 仅保留红线与入口，三端架构/IPC/零阻塞/候选窗/设置中心等长期契约迁入 `.agents/skills/chaoset-architecture/SKILL.md` 按需加载，减少每次会话的上下文占用。
 
 ## v0.7.12（2026-12-25）
 
