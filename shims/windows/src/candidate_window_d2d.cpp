@@ -25,19 +25,26 @@ void CandidateWindow::refreshWindow() {
 
 bool CandidateWindow::paintD2D() {
     if (!d2d_ || hwnd_ == nullptr || !IsWindow(hwnd_)) return false;
-    ScopedPerMonitorDpi dpiGuard(physicalDpi_);
+    // 与建窗/SetWindowPos 同一 PMv2 上下文取客户区，确保分层位图按物理像素 1:1 提交，
+    // 避免非 PMv2 宿主上下文下 GetClientRect 返回逻辑像素导致 DWM 二次拉伸文字。
+    ScopedPerMonitorDpi dpiGuard(true);
     RECT rc{};
     if (!GetClientRect(hwnd_, &rc) || rc.right <= rc.left || rc.bottom <= rc.top) return false;
     CandidateD2DFrame frame{};
     frame.width = rc.right;
     frame.height = rc.bottom;
-    frame.dpi = getDpi();
+    frame.panelWidth = panelW_ > 0 ? panelW_ : frame.width;
+    frame.panelHeight = panelH_ > 0 ? panelH_ : frame.height;
+    frame.originX = shadow_.left;
+    frame.originY = shadow_.top;
+    frame.dpi = layoutDpi_ > 0 ? layoutDpi_ : getDpi();
     frame.dark = cachedDarkTheme();
     frame.loading = loading_;
     frame.page = comp_.page;
     frame.pageCount = comp_.pageCount;
     frame.dividerX = dividerX_;
     frame.pagerCapRect = pagerCapRect_;
+    frame.settingsRect = settingsRect_;
     frame.loadingDotRect = loadingDotRect_;
     frame.items.reserve(items_.size());
     for (const auto& it : items_) {
@@ -60,14 +67,8 @@ void CandidateWindow::disableD2D() {
                      SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
                          SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
     }
-    if (!dwmRounded_) {
-        RECT rc{};
-        if (GetClientRect(hwnd_, &rc) && rc.right > 0 && rc.bottom > 0) {
-            const int dpi = getDpi();
-            SetWindowRgn(hwnd_, CreateRoundRectRgn(0, 0, rc.right + 1, rc.bottom + 1,
-                                                   pt(20, dpi), pt(20, dpi)), TRUE);
-        }
-    }
+    // 重排以清零柔和阴影留白、收回窗口尺寸到视觉面板矩形（供 GDI 满幅绘制）。
+    layoutAndPosition();
 }
 
 }  // namespace chaoset::win

@@ -25,10 +25,12 @@
 #include <vector>
 
 #include "core.hpp"
+#include "candidate_layout.hpp"
 
 namespace chaoset::win {
 
 class CandidateD2DPainter;
+struct CandidateWindowTestAccess;
 
 // 候选窗对 TIP 的唯一接触面（抽象接口，避免候选窗 TU 反向依赖 TIP 类型）。
 // 实现方：ChaosetTIP（同 DLL 内部类型，可继承；不影响 COM QI 返回的接口指针）。
@@ -141,7 +143,10 @@ private:
 
     // 候选窗按**锚点（光标）所在显示器**的 DPI 布局，而不是主屏 DPI。
     int getDpi() const;
-    int layoutDpi_ = 0;  // layoutAndPosition 时按 targetPos_ 计算并缓存，onPaint 复用
+    int layoutDpi_ = 0;  // layoutAndPosition 时按当前窗口 DPI 上下文计算并缓存
+    int panelW_ = 0;     // 视觉面板宽（不含阴影留白），layoutAndPosition 计算
+    int panelH_ = 0;     // 视觉面板高（不含阴影留白），layoutAndPosition 计算
+    chaoset::layout::ShadowMargins shadow_{};  // 分层窗四周柔和阴影留白（GDI 回退全 0）
     // 候选窗按 Per-Monitor V2 物理像素布局/绘制（beginShow 解析宿主坐标成功才启用）。
     bool physicalDpi_ = false;
     std::unique_ptr<CandidateD2DPainter> d2d_;  // 非空 = Direct2D 分层后端；空 = GDI
@@ -163,6 +168,17 @@ private:
     static LRESULT CALLBACK CandidateWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     void layoutAndPosition();
     void onPaint(HWND hwnd);
+    // 鼠标客户区坐标 → 面板局部坐标（扣掉柔和阴影留白；GDI 回退留白为 0 时为恒等变换）。
+    POINT toPanelPoint(int clientX, int clientY) const {
+        return POINT{clientX - shadow_.left, clientY - shadow_.top};
+    }
+    bool inPanelClient(int clientX, int clientY) const {
+        return clientX >= shadow_.left && clientX < shadow_.left + panelW_ &&
+               clientY >= shadow_.top && clientY < shadow_.top + panelH_;
+    }
+    // 候选窗运行期几何/命中回归测试（定义于 tests/candidate_window_test.cpp；不进 DLL 符号表）。
+    friend struct CandidateWindowTestAccess;
+    friend int candidateWindowTestMain(HINSTANCE hinst);
     // 刷新候选窗：D2D 可用且可见时直接合成一帧（UpdateLayeredWindow），
     // 其余情况 InvalidateRect 走 WM_PAINT（内含 D2D/GDI 选择）。
     void refreshWindow();
@@ -207,7 +223,7 @@ private:
     int chevronPressed_ = 0;       // -1 上箭头 / +1 下箭头 / 0 无
     bool lastDark_ = false;        // 上次渲染主题，供 show() 无变更早退判定
     bool loading_ = false;         // 异步加载中：显示 1 条不可选「...」占位
-    int lastRealWinW_ = 0;         // 上一次真实候选窗宽：loading 期间保持宽度不抖动
+    int lastRealWinW_ = 0;         // 上一次真实候选窗视觉面板宽：loading 期间保持宽度不抖动
     RECT loadingDotRect_{};        // loading 占位文字绘制矩形
     RECT lastWindowRect_{};        // 上次窗口屏幕坐标：几何未变时跳过 SetWindowPos
 };

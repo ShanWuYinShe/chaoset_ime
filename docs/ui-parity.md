@@ -50,6 +50,7 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 | gearBoxW 28 | 37 | 47 | 56 | 75 |
 | panelRadius 10（直径 20） | 27 | 33 | 40 | 53 |
 | textH 21 | 28 | 35 | 42 | 56 |
+| chipH 17 | 23 | 28 | 34 | 45 |
 | maxWidth 720 | 960 | 1200 | 1440 | 1920 |
 | minWidth 104 | 139 | 173 | 208 | 277 |
 | caretGap 6 | 8 | 10 | 12 | 16 |
@@ -68,7 +69,7 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 | 候选间距 | 14pt（纯内容间距：蓝胶囊与相邻内容恒距 12pt） | pt(14) |
 | 行高 | textH=21pt + lineSpacing=4pt | pt(21) + pt(4) |
 | 光标下间距 | 6pt | pt(6) |
-| 键帽 | 序号胶囊，圆角 4pt；不透明白键帽 + 蓝序号（选中） | pt(4) 圆角，FW_MEDIUM |
+| 键帽 | 序号胶囊，高 17pt，圆角 4pt；不透明白键帽 + 蓝序号（选中） | 高 pt(17)，圆角 pt(4)，FW_MEDIUM |
 | 分页器 | 横向分页胶囊 68×24pt（圆角 8pt，`‹ 3/12 ›`），仅多页绘制 | pt(68)×pt(24)，圆角 pt(8) |
 | 面板圆角 | 10pt | pt(10) 圆角（RoundRect 传直径 20pt） |
 | 右侧预留 | 多页 134pt / 单页 56pt（分割线 + 分页胶囊 + 齿轮） | pt(134) / pt(56) |
@@ -152,8 +153,10 @@ chipBg=controlBg #223353、text/chipDigit=textPrimary #F2F6FC；Toast 深色同�
 面板底 + 白 alpha 描边（描边与候选窗同款）。高亮蓝 #0066EB 两版统一；学习标记绿为语义色
 （浅色 #248A3D 白底 4.4:1 / 深色 #30D158），选中项内改用 highlightText 白以避免绿压蓝底。
 
-macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows 的 GDI 回退路径无逐字形 alpha，
-按 round(bg*(1-a)+fg*a) 预混合成不透明常量（D2D 主路径同样使用这些静态有效色）。常用派生有效值：
+macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows **D2D 主路径**利用分层窗逐像素 alpha
+直接绘制带 alpha 的原色（`panelBg` FA/F5、`panelBorder` 1A/24、`chipBorder` 3C/33、`divider` 12/1E，
+分页胶囊描边浅黑 `0F` / 深白 `1A`），文字/键帽底/滑杆与页码使用 `theme.hpp` 有效色；**GDI 回退路径**
+无逐像素 alpha，按 `round(bg*(1-a)+fg*a)` 预混合成不透明常量。常用派生有效值（用于 GDI 回退与页码/箭头）：
 
 | 派生色 | 浅色 | 深色 |
 | :--- | :--- | :--- |
@@ -163,8 +166,17 @@ macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows 的 GDI 回退
 | chevron（翻页箭头） | #848489 | #798BA8 |
 | divider | #EDEDED | #354056 |
 
-Windows 面板由 Direct2D 画圆角面板与 1pt 描边（透明圆角外缘经分层窗每像素 alpha 合成）；
-GDI 回退路径为不透明底 + DWM/region 圆角。macOS 为半透明白玻璃/海军蓝底 + 1pt 描边 + 系统阴影。
+Windows 面板由 Direct2D 画圆角面板与 1pt 描边，并在离屏位图内以多层同心圆角矩形 SourceOver
+叠加绘制高斯逼近柔和阴影（窗口四周外扩 `shadowMargins` 留白，面板外透明区 `WM_NCHITTEST` 返回
+`HTTRANSPARENT` 让鼠标穿透；不注册 `CS_DROPSHADOW`，避免直角硬阴影）；GDI 回退不外扩阴影留白、
+不外扩 `dividerX` 坐标，面板为不透明底 + DWM/region 圆角。macOS 为半透明白玻璃/海军蓝底 + 1pt 描边 + 系统阴影。
+
+D2D 的 `CandidateD2DFrame` 携带 `settingsRect`（与鼠标命中的 `settingsRect_` 同值）、
+`panelWidth`/`panelHeight`（视觉面板尺寸）与 `originX`/`originY`（阴影留白偏移）。绘制时整体
+`Translation(originX, originY)` 平移到面板坐标系，齿轮圆心取 `settingsRect` 中心并在分页胶囊之后绘制，
+保证「画出来的位置 == 鼠标点得到的位置」。学习标记 `*` 两端统一占位宽度 `markW`（15pt 星号宽 + 2pt），
+Windows 绘制时用 11pt medium 画在文字右上侧（贴近 mac SF 上标星号位置，选中项白色、未选中绿色）。
+页码使用 `Segoe UI` semibold 10.5pt 加 OpenType `tnum` 等宽数字。
 
 ## Toast 配色（macOS ModeToastView / Windows mode_toast，两端同值）
 
@@ -214,8 +226,9 @@ GDI 回退路径为不透明底 + DWM/region 圆角。macOS 为半透明白玻�
 
 ## 学习标记与按词删除
 
-- 学习标记：macOS/Windows 原生候选窗在候选文本后绘制 *，宽度
-  markW = 字符宽 + pt(2)；未选中项为学习绿（浅 #248A3D / 深 #30D158），选中项内改用
+- 学习标记：macOS/Windows 原生候选窗在候选文本后绘制 *，布局宽度
+  markW = 15pt 字符宽 + pt(2)；macOS 用正文字体绘制，Windows 用 11pt medium 绘制在文字右上侧
+  （贴近 mac SF 上标星号观感）；未选中项为学习绿（浅 #248A3D / 深 #30D158），选中项内改用
   highlightText（白）保证蓝底对比；ibus 面板没有独立装饰层，不追加 *（学习加权仍生效）。
 - 学习数据按词删除：macOS/Windows 候选行右键 →「删除该词」，经 IPC userDelete
   删除本机学习记录，不上屏、不结束组词；Linux ibus 面板没有右键菜单回调，
@@ -257,10 +270,10 @@ GDI 回退路径为不透明底 + DWM/region 圆角。macOS 为半透明白玻�
 | 候选窗空白区点击 | 收起候选窗，不静默吞掉点击；命中候选/齿轮/翻页时不收起 | 同左（onLButtonUp 空白区 hide；翻页命中分支 return） | ibus 面板自绘，不可控 | 2026-10-29 鼠标零干扰契约；2026-11-06 改 mouseup 时漏回，现恢复；空白区 hide 必须在所有命中分支之后，翻页后保持候选窗；loading 占位（单条 `...`）期间点空白区同样收起，不静默吞掉 |
 | 滚轮翻页 | 未实现 | 不可行：候选窗不获得焦点，需全局鼠标钩子 | 不适用 | 三端不做，避免干扰游戏鼠标 |
 | 无障碍 | VoiceOver 候选文字/窗口级 | UIA 窗口级 provider | 由 ibus/桌面读屏决定 | Windows 候选子项未实现 |
-| Windows per-monitor DPI | 系统自动 | 候选窗在锚点宿主坐标可转换时以 Per-Monitor V2 线程上下文 + 物理像素布局/绘制（`winutil` 动态加载 `SetThreadDpiAwarenessContext`/`LogicalToPhysicalPointForPerMonitorDPI`，处理 WM_DPICHANGED）；宿主坐标无法转换时保持宿主上下文走既有虚拟化路径 | 由桌面环境决定 | 混合 DPI 多屏需真机验收 |
+| Windows per-monitor DPI | 系统自动 | 锚点可转物理坐标时以 Per-Monitor V2 线程上下文 + `dpiForPoint` 物理 DPI 布局/绘制；宿主坐标无法转换而保持非 PMv2 上下文时，`layoutAndPosition` 用 `systemDpi()`（与 `SetWindowPos` 虚拟坐标一致，防止 DWM 二次拉伸字体发虚），处理 `WM_DPICHANGED` 重排重绘 | 由桌面环境决定 | 混合 DPI 多屏需真机验收 |
 | 双拼 mspy ; | 支持 | 支持 | 支持 | 引擎下发 shuangpin，壳路由到 input |
 | 学习标记 * | 显示（组词与联想候选都显示） | 显示 | 不适用 | ibus 无独立装饰层 |
-| 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | **Direct2D + DirectWrite 离屏抗锯齿主路径**：32bpp 预乘 ARGB + `UpdateLayeredWindow` 每像素 alpha，圆角面板/键帽/双滑杆图标/翻页箭头/文字均矢量抗锯齿，不套 GDI region；D2D/DWrite 不可用或绘制失败回退既有 GDI 自绘（Win11 DWM 圆角或 Win10 SetWindowRgn，后者有锯齿属旧系统限制） | 候选窗与 Toast 同处理（Toast 仍为 GDI）；D2D 观感/阴影需 Windows 真机验收；Windows 无毛玻璃 |
+| 面板质感 | 半透明 sRGB 底 + 1pt 描边 + 系统阴影 | **Direct2D + DirectWrite 离屏抗锯齿主路径**：32bpp 预乘 ARGB + `UpdateLayeredWindow` 每像素 alpha，alpha 原色面板/1pt 内描边/圆角文字均矢量抗锯齿，位图内多层圆角叠加柔和阴影（无 `CS_DROPSHADOW` 直角阴影，阴影留白区鼠标穿透）；D2D/DWrite 不可用或绘制失败回退 GDI 自绘并收回阴影留白重排 | 候选窗与 Toast 同处理（Toast 仍为 GDI）；Windows 无毛玻璃；CI `windows-build` 跑候选窗运行期几何/像素回归，桌面观感仍需真机走查 |
 | 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口；显示/改尺寸用 `SWP_NOOWNERZORDER`，不得重排 owner 的 z 序或带动其布局/输入框尺寸 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
 | 全屏免打扰 | 无 AppKit 对应机制 | D3D 全屏/演示模式抑制候选窗；FullscreenSuppress 注册表可关 | 只抑制显示，不改变按键/组词；无边框全屏不触发 |
 | 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认自绘（Direct2D，失败回退 GDI；通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |

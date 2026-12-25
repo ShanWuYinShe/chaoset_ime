@@ -28,8 +28,12 @@ struct CandidateD2DItem {
 };
 
 struct CandidateD2DFrame {
-    int width = 0;
-    int height = 0;
+    int width = 0;       // 分层窗口位图总宽（含柔和阴影留白）
+    int height = 0;      // 分层窗口位图总高（含柔和阴影留白）
+    int panelWidth = 0;  // 视觉面板宽（不含阴影留白）；<=0 时退回 width
+    int panelHeight = 0; // 视觉面板高（不含阴影留白）；<=0 时退回 height
+    int originX = 0;     // 视觉面板在分层位图中的 X 偏移（等于左侧阴影留白）
+    int originY = 0;     // 视觉面板在分层位图中的 Y 偏移（等于上侧阴影留白）
     int dpi = 96;
     bool dark = false;
     bool loading = false;
@@ -37,6 +41,7 @@ struct CandidateD2DFrame {
     int pageCount = 0;
     int dividerX = 0;
     RECT pagerCapRect{};
+    RECT settingsRect{};  // 设置滑杆槽位（钉在视觉面板最右；绘制与鼠标命中共用）
     RECT loadingDotRect{};
     std::vector<CandidateD2DItem> items;
 };

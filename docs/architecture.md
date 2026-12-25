@@ -170,8 +170,8 @@ Windows 只有 `chaosetctl.exe`。）
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
 | `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
 | `candidate_window.cpp` `.hpp` | 候选窗原生 HWND 编排：DPI/鼠标与右键菜单/UIA 宿主 provider/防卸载计数；Direct2D 分层主路径与既有 GDI 回退（D2D 接入在 candidate_window_d2d，绘制在 candidate_d2d）；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, candidate_d2d, core | ≤1200 / ≤300 |
-| `candidate_window_d2d.cpp` | CandidateWindow 的 Direct2D 分层接入：组装 CandidateD2DFrame（布局结果→D2D 项）、刷新入口与绘制失败时去掉 WS_EX_LAYERED/补 region 的 GDI 回退；成员函数定义，可访问私有布局结果 | candidate_window, candidate_d2d, winutil | ≤160 |
-| `candidate_d2d.cpp` `.hpp` | Direct2D + DirectWrite 离屏分层绘制：32bpp 预乘 ARGB DIB + `UpdateLayeredWindow`；动态加载 d2d1/dwrite（无静态导入），初始化/绘制失败返回 false 由 CandidateWindow 回退 GDI；不创建窗口、不接管焦点 | theme | ≤600 / ≤100 |
+| `candidate_window_d2d.cpp` | CandidateWindow 的 Direct2D 分层接入：组装 CandidateD2DFrame（布局结果→D2D 项，含 settingsRect 与阴影留白 origin/面板宽高）、刷新入口与绘制失败时去 WS_EX_LAYERED、清零阴影留白重排回退 GDI；成员函数定义，可访问私有布局结果 | candidate_window, candidate_d2d, winutil | ≤160 |
+| `candidate_d2d.cpp` `.hpp` | Direct2D + DirectWrite 离屏分层绘制：32bpp 预乘 ARGB DIB + `UpdateLayeredWindow`，位图内多层圆角矢量叠加柔和阴影（不含 `CS_DROPSHADOW`），alpha 原色面板/描边、齿轮按 `settingsRect` 中心绘制、页码 `tnum` 等宽数字、星号 11pt 右上侧；动态加载 d2d1/dwrite（无静态导入），初始化/绘制失败返回 false 由 CandidateWindow 回退 GDI；不创建窗口、不接管焦点 | theme, candidate_layout | ≤600 / ≤100 |
 | `shell_worker.cpp` `.hpp` | 每进程后台 worker 任务队列、post* 投递、daemon 懒启动/连接、设置窗拉起、tsf.log 异步落盘；线程句柄保留至 signaled（卸载判定 `shellWorkerThreadExited`），`start()` 对退出中的旧线程有界等待再建新线程 | winutil, core, transport, daemon, ui_client, diagnostics, tip_thread | ≤600 / ≤250 |
 | `tip_thread.cpp` `.hpp` | kTip* 消息常量、worker→TIP 线程回投、message-only 窗口过程/创建销毁、按线程 TIP 注册表与前台钩子表；对 TIP 只经 TipThreadSink 抽象接口分发（不依赖具体 TIP 类；分发按注册表快照 + 逐个复核注册，sink 回调可重入增删注册表） | winutil | ≤350 / ≤200 |
 | `tip_registration.cpp` `.hpp` | COM/TSF 注册与反注册（DllRegisterServer/DllUnregisterServer/DllUninstallServer，冷路径） | tip_ids, winutil | ≤300 / ≤120 |
@@ -188,7 +188,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `settings_launcher.cpp` `.hpp` | 统一设置中心启动器：定位/前置/启动 `chaoset-settings.exe`（不创建窗口、不在 TIP 进程调用） | diagnostics, winutil | ≤200 / ≤100 |
 | `ui_host.cpp` `.hpp` | 单例 UI 宿主：UiTray、托盘菜单、runUiHost、命令管道线程、设置中心入口 | ui_client, settings_launcher, config, diagnostics, mode_hotkey | ≤1000 |
 | `mode_hotkey.cpp` `.hpp` | 无文本输入焦点时的中英切换热键（issue #132）：`RegisterHotKey` 注册/注销与 WM_HOTKEY 判定；叶子模块，不引用 TIP/候选窗/托盘类型 | diagnostics | ≤200 |
-| `candidate_layout.hpp` | 候选窗纯布局数学（与 macOS 测试共用） | — | ≤200 |
+| `candidate_layout.hpp` | 候选窗纯布局数学（折行 `wrapRows` 与 macOS 测试共用；分层窗阴影留白 `shadowMargins` 与高斯阴影多层递推 `buildShadowLayers`） | — | ≤200 |
 | `ui_main.cpp` | 几十行 UI 宿主入口（LoadLibrary + ChaosetRunUi） | — | ≤120 |
 
 ### 3.3 macOS（`shims/macos/src/`）

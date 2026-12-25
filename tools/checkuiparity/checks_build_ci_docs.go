@@ -324,6 +324,9 @@ func checkCICoverage(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, groupCICoverage, ciYML, "associate/run.sh")
 	// 安装包自检：日常 CI 必须构建 Linux 包并断言设置入口与 Slint 设置中心随包。
 	checkContains(fsys, problems, groupCICoverage, ciYML, "make package-linux", "Linux 安装包自检")
+	// Windows 候选窗运行期测试（齿轮位置/分页不重叠/像素级命中）必须接入 windows-build job。
+	checkExists(fsys, problems, groupCICoverage, "shims/windows/tests/run_candidate_window_test.sh")
+	checkContains(fsys, problems, groupCICoverage, ciYML, "run_candidate_window_test.sh")
 	// 日常 macos-build 必须跑真实打包链（zip），不能只 build。
 	checkContains(fsys, problems, groupCICoverage, ciYML, "make package-macos", "macOS 构建 + 安装包")
 	checkContains(fsys, problems, groupCICoverage, ciYML, "make build")
