@@ -1970,11 +1970,19 @@ impl Session {
                                 // 数目不限、全部展示；它们经排序置顶且不受词典封顶约束）。
                                 let (u_exacts, u_prefixes) =
                                     user_cache.query_tokens(&qp_pairs, USER_PHRASES_UNLIMITED);
+                                // 纯首字母（每个 token 都不是完整音节）且 query_tokens
+                                // 返回 exact，说明输入已用首字母覆盖候选的每个音节：
+                                // 这是完整简拼，不是部分前缀。允许完整的整句学习记录
+                                // 参与召回（xzsj → 学过的「现在时间」）。混有完整音节
+                                // 的输入仍保守过滤：jintianxingqiy 的末段 y 可能是还没
+                                // 打完的 yi，不能借首字母匹配提前放出整句。
+                                let initials_only = qp.iter().all(|t| !t.is_exact);
                                 for hit in u_exacts {
-                                    // is_full 只表示 token 数走到了末尾；末段是碎片
-                                    // （jintianxingqiy 的 y）时仍属部分输入，整句学习
-                                    // 记录不能借“精确命中”的层位顶到首选。
+                                    // 只有全简拼能把整句记录当作完整输入；混有完整
+                                    // 音节的末段碎片（jintianxingqiy 的 y）仍保守视为
+                                    // 部分输入，不能借“精确命中”的层位放出整句。
                                     if has_fragment_in_pat
+                                        && !initials_only
                                         && self.is_sentence_continuation_entry(
                                             &hit.word,
                                             &hit.syllables,

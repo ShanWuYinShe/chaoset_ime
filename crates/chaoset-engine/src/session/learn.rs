@@ -435,6 +435,40 @@ mod tests {
         );
     }
 
+    /// 用户完整选过一次多段词后，同音节数的完整简拼也应召回并置顶；
+    /// 少一位的首字母仍属于前缀输入，不能把整条学习记录带出来。
+    #[test]
+    fn learned_multi_segment_word_reappears_for_complete_initials() {
+        let user = Arc::new(UserDict::new::<&str>(None));
+        let mut sess = fresh(Some(Arc::clone(&user)));
+        let comp = sess.input("xianzaishijian", false).unwrap();
+        let rest = sess.select_prefix(pick(&comp, "现在", "xian'zai")).unwrap();
+        assert_eq!(rest.input, "shijian");
+        let done = sess.select_prefix(pick(&rest, "时间", "shi'jian")).unwrap();
+        assert!(done.input.is_empty());
+        assert_eq!(
+            user.word_segs("现在时间"),
+            vec!["现在".to_string(), "时间".to_string()],
+            "渐进选词后应记住用户确认过的分段"
+        );
+
+        let mut again = fresh(Some(Arc::clone(&user)));
+        let comp = again.input("xzsj", false).unwrap();
+        assert_eq!(
+            comp.candidates[0].text, "现在时间",
+            "完整简拼应命中刚学过的多段词: {:?}",
+            comp.candidates
+        );
+        assert!(comp.candidates[0].from_user);
+
+        let mut partial = fresh(Some(user));
+        let all = all_candidates(&mut partial, "xzs");
+        assert!(
+            !all.iter().any(|(text, ..)| text == "现在时间"),
+            "少一个音节的首字母仍是前缀输入，不得带出整条学习记录: {all:?}"
+        );
+    }
+
     /// 省写韵母（niou→niu）与纯错拼修正（lianxiagn→联想）都要按整串消费：
     /// 前者不能按 token 规范拼写的字母数切原输入，后者残留的字母不是待续拼音。
     #[test]
