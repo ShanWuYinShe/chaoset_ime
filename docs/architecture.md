@@ -123,7 +123,7 @@ CLI 契约（供 shim/脚本调用；**冷路径**使用，热路径仍读本机
 | `chaoset-engine/src/syllable.rs` | 音节表、切分、续接、纠错生成 | ≤950 |
 | `chaoset-engine/src/typo.rs` | 错拼修正与组合候选的 DP | ≤250 |
 | `chaoset-engine/src/dict_binary.rs` | CSDB 二进制词库编解码 | ≤550 |
-| `chaoset-engine/src/{punct,fuzzy,s2t}.rs` / `lib.rs` | 标点映射 / 模糊音 / 简繁 / 导出 | ≤200 / ≤50 |
+| `chaoset-engine/src/{punct,fuzzy,s2t}.rs` / `lib.rs` | 标点映射 / 模糊音 / 简繁 / 导出 / 确定性搜索预算 `SearchBudget`（单次查询最多 `MAX_SEARCH_STEPS` 步，不靠超时） | ≤200 / ≤50 |
 | `chaoset-engine/src/bin/{dictc,replay}.rs` | 构建期词库编译 / 41 场景回放 | ≤150 / ≤350 |
 | `chaosetd/src/main.rs` | daemon 参数、词库/用户词典加载、启动编排、退出信号（Unix SIGINT/SIGTERM/SIGHUP）、2s 后台刷盘线程 | ≤600 |
 | `chaosetd/src/flush_log.rs` | 后台刷盘失败日志节流（同一错误 60s 一次、恢复后记一条） | ≤100 |

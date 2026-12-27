@@ -6,6 +6,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::SearchBudget;
+
 use super::{
     decay, split_sylls, token_matches, TokenHit, UserFile, WordPrefixHit, USER_BOOST_PER_COUNT,
 };
@@ -47,10 +49,17 @@ impl UserIndex {
         let total = file.words.len() + file.phrases.len();
         idx.entries.reserve(total);
         idx.lookup.reserve(total);
-        for (word, rec) in &file.words {
+        // 预算触顶时只能返回遍历到的子集，因此索引分配顺序也必须稳定：
+        // HashMap 的随机遍历序不能让同一份用户词典在不同进程里命中断点前后
+        // 不同的词条。查询结果本来还会按得分排序，这里只固定枚举的基准序。
+        let mut words: Vec<(&String, &super::UserRecord)> = file.words.iter().collect();
+        words.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (word, rec) in words {
             idx.upsert(EntryTable::Word, word.clone(), word.chars().count(), &rec.sylls);
         }
-        for (key, rec) in &file.phrases {
+        let mut phrases: Vec<(&String, &super::PhraseRecord)> = file.phrases.iter().collect();
+        phrases.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (key, rec) in phrases {
             idx.upsert(
                 EntryTable::Phrase,
                 key.clone(),
@@ -242,7 +251,11 @@ fn collect_matching_nodes<'a>(
     tokens: &[(&str, bool)],
     depth: usize,
     out: &mut Vec<&'a TrieNode>,
+    budget: &mut SearchBudget,
 ) {
+    if !budget.tick() {
+        return;
+    }
     if depth == tokens.len() {
         out.push(node);
         return;
@@ -250,27 +263,50 @@ fn collect_matching_nodes<'a>(
     let (tok, exact) = tokens[depth];
     if exact {
         if let Some(child) = node.children.get(tok) {
-            collect_matching_nodes(child, tokens, depth + 1, out);
+            collect_matching_nodes(child, tokens, depth + 1, out, budget);
         }
     } else {
-        for (syl, child) in &node.children {
+        let mut children: Vec<(&String, &TrieNode)> = node.children.iter().collect();
+        children.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (syl, child) in children {
+            if !budget.tick() {
+                return;
+            }
             if token_matches(syl, tok, false) {
-                collect_matching_nodes(child, tokens, depth + 1, out);
+                collect_matching_nodes(child, tokens, depth + 1, out, budget);
             }
         }
     }
 }
 
-fn collect_subtree_ids(node: &TrieNode, out: &mut Vec<u32>) {
-    out.extend_from_slice(&node.exact);
-    for child in node.children.values() {
-        collect_subtree_ids(child, out);
+fn collect_subtree_ids(node: &TrieNode, out: &mut Vec<u32>, budget: &mut SearchBudget) {
+    if !budget.tick() {
+        return;
+    }
+    for &id in &node.exact {
+        if !budget.tick() {
+            return;
+        }
+        out.push(id);
+    }
+    let mut children: Vec<(&String, &TrieNode)> = node.children.iter().collect();
+    children.sort_by(|(a, _), (b, _)| a.cmp(b));
+    for (_, child) in children {
+        if budget.is_exhausted() {
+            return;
+        }
+        collect_subtree_ids(child, out, budget);
     }
 }
 
-fn collect_descendant_ids(node: &TrieNode, out: &mut Vec<u32>) {
-    for child in node.children.values() {
-        collect_subtree_ids(child, out);
+fn collect_descendant_ids(node: &TrieNode, out: &mut Vec<u32>, budget: &mut SearchBudget) {
+    let mut children: Vec<(&String, &TrieNode)> = node.children.iter().collect();
+    children.sort_by(|(a, _), (b, _)| a.cmp(b));
+    for (_, child) in children {
+        if budget.is_exhausted() {
+            return;
+        }
+        collect_subtree_ids(child, out, budget);
     }
 }
 
@@ -282,10 +318,14 @@ fn materialize_unique<'a>(
     ids: &[u32],
     now: i64,
     phrases_first: bool,
+    budget: &mut SearchBudget,
 ) -> Vec<LiveEntry<'a>> {
     let mut primary = Vec::new();
     let mut secondary = Vec::new();
     for &id in ids {
+        if !budget.tick() {
+            break;
+        }
         let Some(entry) = resolve_entry(index, file, id, now) else {
             continue;
         };
@@ -350,6 +390,7 @@ pub(super) fn query_joined_pinyin(
     input: &str,
     max_results: usize,
     now: i64,
+    budget: &mut SearchBudget,
 ) -> Vec<WordPrefixHit> {
     if input.is_empty() {
         return Vec::new();
@@ -358,7 +399,7 @@ pub(super) fn query_joined_pinyin(
         return Vec::new();
     };
     let limit = if max_results == 0 { 20 } else { max_results };
-    let mut entries = materialize_unique(index, file, ids, now, false);
+    let mut entries = materialize_unique(index, file, ids, now, false, budget);
     entries.sort_by(|a, b| {
         b.freq
             .cmp(&a.freq)
@@ -383,21 +424,30 @@ pub(super) fn query_tokens_exact(
     tokens: &[(&str, bool)],
     max_results: usize,
     now: i64,
+    budget: &mut SearchBudget,
 ) -> Vec<TokenHit> {
     let limit = if max_results == 0 { 20 } else { max_results };
     let mut nodes = Vec::new();
-    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes);
+    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes, budget);
     if nodes.is_empty() {
         return Vec::new();
     }
     let mut ids = Vec::new();
     for node in nodes {
-        ids.extend_from_slice(&node.exact);
+        for &id in &node.exact {
+            if !budget.tick() {
+                break;
+            }
+            ids.push(id);
+        }
+        if budget.is_exhausted() {
+            break;
+        }
     }
     if ids.is_empty() {
         return Vec::new();
     }
-    let entries = materialize_unique(index, file, &ids, now, true);
+    let entries = materialize_unique(index, file, &ids, now, true, budget);
     rank_and_build_token_hits(entries, limit)
 }
 
@@ -407,29 +457,44 @@ pub(super) fn query_tokens(
     tokens: &[(&str, bool)],
     max_results: usize,
     now: i64,
+    budget: &mut SearchBudget,
 ) -> (Vec<TokenHit>, Vec<TokenHit>) {
     let limit = if max_results == 0 { 20 } else { max_results };
     let mut nodes = Vec::new();
-    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes);
+    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes, budget);
     if nodes.is_empty() {
         return (Vec::new(), Vec::new());
     }
     let mut exact_ids = Vec::new();
     let mut prefix_ids = Vec::new();
     for node in nodes {
-        exact_ids.extend_from_slice(&node.exact);
-        collect_descendant_ids(node, &mut prefix_ids);
+        for &id in &node.exact {
+            if !budget.tick() {
+                break;
+            }
+            exact_ids.push(id);
+        }
+        if budget.is_exhausted() {
+            break;
+        }
+        collect_descendant_ids(node, &mut prefix_ids, budget);
+        if budget.is_exhausted() {
+            break;
+        }
     }
     let exacts = if exact_ids.is_empty() {
         Vec::new()
     } else {
-        rank_and_build_token_hits(materialize_unique(index, file, &exact_ids, now, true), limit)
+        rank_and_build_token_hits(
+            materialize_unique(index, file, &exact_ids, now, true, budget),
+            limit,
+        )
     };
     let prefixes = if prefix_ids.is_empty() {
         Vec::new()
     } else {
         rank_and_build_token_hits(
-            materialize_unique(index, file, &prefix_ids, now, true),
+            materialize_unique(index, file, &prefix_ids, now, true, budget),
             limit,
         )
     };
@@ -443,13 +508,14 @@ pub(super) fn query_continuation(
     frag: &str,
     max_results: usize,
     now: i64,
+    budget: &mut SearchBudget,
 ) -> Vec<(TokenHit, String)> {
     if frag.is_empty() || tokens.is_empty() {
         return Vec::new();
     }
     let limit = if max_results == 0 { 8 } else { max_results };
     let mut nodes = Vec::new();
-    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes);
+    collect_matching_nodes(&index.trie, tokens, 0, &mut nodes, budget);
     if nodes.is_empty() {
         return Vec::new();
     }
@@ -459,13 +525,21 @@ pub(super) fn query_continuation(
     let mut sub_ids = Vec::new();
 
     for node in nodes {
-        for (next_syl, child) in &node.children {
+        let mut children: Vec<(&String, &TrieNode)> = node.children.iter().collect();
+        children.sort_by(|(a, _), (b, _)| a.cmp(b));
+        for (next_syl, child) in children {
+            if !budget.tick() {
+                break;
+            }
             let Some(remain) = next_syl.strip_prefix(frag) else {
                 continue;
             };
             sub_ids.clear();
-            collect_subtree_ids(child, &mut sub_ids);
+            collect_subtree_ids(child, &mut sub_ids, budget);
             for &id in &sub_ids {
+                if !budget.tick() {
+                    break;
+                }
                 let Some(entry) = resolve_entry(index, file, id, now) else {
                     continue;
                 };
@@ -474,6 +548,9 @@ pub(super) fn query_continuation(
                 } else {
                     secondary.push((entry, remain));
                 }
+            }
+            if budget.is_exhausted() {
+                break;
             }
         }
     }
@@ -516,4 +593,25 @@ pub(super) fn query_continuation(
             )
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subtree_search_stops_at_search_budget() {
+        let mut child = TrieNode::default();
+        child.exact.push(7);
+        let mut root = TrieNode::default();
+        root.children.insert("a".to_string(), child);
+        root.exact.push(3);
+
+        let mut budget = SearchBudget::new(1);
+        let mut ids = Vec::new();
+        collect_subtree_ids(&root, &mut ids, &mut budget);
+        assert!(ids.is_empty(), "根节点耗尽预算后不得继续收集词条");
+        assert!(budget.is_exhausted());
+        assert_eq!(budget.remaining(), 0);
+    }
 }

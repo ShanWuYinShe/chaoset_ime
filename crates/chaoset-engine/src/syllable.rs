@@ -2,6 +2,8 @@
 
 use std::borrow::Cow;
 
+use crate::{SearchBudget, MAX_SEARCH_STEPS};
+
 /// 无声调标准普通话音节表（约 420 个，字母序排列，ü 统一以 v 记写：nv=女、lve=略）。
 pub const SYLLABLE_TABLE: &[&str] = &[
     "a", "ai", "an", "ang", "ao", "ba", "bai", "ban", "bang", "bao", "bei", "ben", "beng", "bi",
@@ -345,6 +347,11 @@ fn is_initial_token(s: &str) -> bool {
 ///
 /// 复杂度：failedFull/failedMixed dead-end 记忆化，杜绝指数回溯。
 pub fn tokenize_chunk(input: &str) -> Vec<Vec<Token>> {
+    let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+    tokenize_chunk_bounded(input, &mut budget)
+}
+
+fn tokenize_chunk_bounded(input: &str, budget: &mut SearchBudget) -> Vec<Vec<Token>> {
     if input.is_empty() {
         return Vec::new();
     }
@@ -355,7 +362,14 @@ pub fn tokenize_chunk(input: &str) -> Vec<Vec<Token>> {
     let mut full_paths: Vec<Vec<Token>> = Vec::new();
     let mut cur_full: Vec<Token> = Vec::new();
     let mut failed_full = vec![false; n + 1];
-    dfs_full(&chars, 0, &mut cur_full, &mut full_paths, &mut failed_full);
+    dfs_full(
+        &chars,
+        0,
+        &mut cur_full,
+        &mut full_paths,
+        &mut failed_full,
+        budget,
+    );
 
     if !full_paths.is_empty() {
         // 单字母零声母（a/o/e）本身是独立音节（啊/哦/饿），亦作为该元音
@@ -379,6 +393,7 @@ pub fn tokenize_chunk(input: &str) -> Vec<Vec<Token>> {
         &mut cur_mixed,
         &mut mixed_paths,
         &mut failed_mixed,
+        budget,
     );
     mixed_paths
 }
@@ -389,8 +404,12 @@ fn dfs_full(
     cur: &mut Vec<Token>,
     paths: &mut Vec<Vec<Token>>,
     failed: &mut [bool],
+    budget: &mut SearchBudget,
 ) -> bool {
     let n = chars.len();
+    if !budget.tick() {
+        return false;
+    }
     if pos == n {
         paths.push(cur.clone());
         return true;
@@ -411,7 +430,7 @@ fn dfs_full(
                 text: canon.to_string(),
                 is_exact: true,
             });
-            if dfs_full(chars, pos + l, cur, paths, failed) {
+            if dfs_full(chars, pos + l, cur, paths, failed, budget) {
                 any_success = true;
             }
             cur.pop();
@@ -432,8 +451,12 @@ fn dfs_mixed(
     cur: &mut Vec<Token>,
     paths: &mut Vec<Vec<Token>>,
     failed: &mut [bool],
+    budget: &mut SearchBudget,
 ) -> bool {
     let n = chars.len();
+    if !budget.tick() {
+        return false;
+    }
     if pos == n {
         paths.push(cur.clone());
         return true;
@@ -457,7 +480,7 @@ fn dfs_mixed(
                 text: sub,
                 is_exact: true,
             });
-            if dfs_mixed(chars, pos + l, cur, paths, failed) {
+            if dfs_mixed(chars, pos + l, cur, paths, failed, budget) {
                 any_success = true;
             }
             cur.pop();
@@ -476,7 +499,7 @@ fn dfs_mixed(
                     text: sub,
                     is_exact: false,
                 });
-                if dfs_mixed(chars, pos + 2, cur, paths, failed) {
+                if dfs_mixed(chars, pos + 2, cur, paths, failed, budget) {
                     any_success = true;
                 }
                 cur.pop();
@@ -492,7 +515,7 @@ fn dfs_mixed(
                     text: sub,
                     is_exact: false,
                 });
-                if dfs_mixed(chars, pos + 1, cur, paths, failed) {
+                if dfs_mixed(chars, pos + 1, cur, paths, failed, budget) {
                     any_success = true;
                 }
                 cur.pop();
@@ -511,6 +534,15 @@ fn dfs_mixed(
 
 /// 支持 ' 显式分段的多段切分组合方案
 pub fn tokenize_pinyin(input: &str) -> Vec<Vec<Token>> {
+    let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+    tokenize_pinyin_budgeted(input, &mut budget)
+}
+
+/// 供 `Session::compose` 使用：与后续词典/用户词典查询共享同一份搜索预算。
+pub(crate) fn tokenize_pinyin_budgeted(
+    input: &str,
+    budget: &mut SearchBudget,
+) -> Vec<Vec<Token>> {
     let raw_chunks: Vec<&str> = input.split('\'').filter(|s| !s.is_empty()).collect();
     if raw_chunks.is_empty() {
         return Vec::new();
@@ -518,7 +550,7 @@ pub fn tokenize_pinyin(input: &str) -> Vec<Vec<Token>> {
 
     let mut patterns: Vec<Vec<Token>> = vec![vec![]];
     for chunk in raw_chunks {
-        let chunk_paths = tokenize_chunk(chunk);
+        let chunk_paths = tokenize_chunk_bounded(chunk, budget);
         if chunk_paths.is_empty() {
             return Vec::new();
         }
@@ -1192,5 +1224,14 @@ mod tests {
                 .any(|f| f.text == "zhongguo"),
             "修正不得包含输入自身"
         );
+    }
+
+    #[test]
+    fn test_tokenizer_stops_at_search_budget() {
+        let input = "xianxianxianxianxianxianxianxian";
+        let mut budget = SearchBudget::new(3);
+        let _ = tokenize_chunk_bounded(input, &mut budget);
+        assert!(budget.is_exhausted());
+        assert_eq!(budget.remaining(), 0);
     }
 }

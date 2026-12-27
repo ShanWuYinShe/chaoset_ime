@@ -5,6 +5,8 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Result as IoResult};
 use std::path::Path;
 
+use crate::{SearchBudget, MAX_SEARCH_STEPS};
+
 /// 词条对象
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct WordEntry {
@@ -226,30 +228,72 @@ impl Dictionary {
     /// 沿音节序列下钻：整音节精确匹配子节点；声母碎片则展开所有以该
     /// 声母开头的音节子树（ze/zan/zi… 都算「z」的命中）。prefix=true
     /// 时叶子收集整棵子树（词级前缀），否则只收叶子节点的精确词条。
-    fn walk<'a>(node: &'a TrieNode, sylls: &[&str], prefix: bool, out: &mut Vec<usize>) {
+    fn walk<'a>(
+        node: &'a TrieNode,
+        sylls: &[&str],
+        prefix: bool,
+        out: &mut Vec<usize>,
+        budget: &mut SearchBudget,
+    ) {
+        if !budget.tick() {
+            return;
+        }
         if sylls.is_empty() {
             if prefix {
-                fn collect_all(n: &TrieNode, o: &mut Vec<usize>) {
-                    o.extend_from_slice(&n.exact_words);
-                    for child in n.children.values() {
-                        collect_all(child, o);
+                fn collect_all(n: &TrieNode, o: &mut Vec<usize>, budget: &mut SearchBudget) {
+                    if !budget.tick() {
+                        return;
+                    }
+                    for &id in &n.exact_words {
+                        if !budget.tick() {
+                            return;
+                        }
+                        o.push(id);
+                    }
+                    let mut children: Vec<(&String, &TrieNode)> = n.children.iter().collect();
+                    children.sort_by(|(ka, a), (kb, b)| {
+                        a.subtree_min
+                            .cmp(&b.subtree_min)
+                            .then_with(|| ka.cmp(kb))
+                    });
+                    for (_, child) in children {
+                        if budget.is_exhausted() {
+                            return;
+                        }
+                        collect_all(child, o, budget);
                     }
                 }
-                collect_all(node, out);
+                collect_all(node, out, budget);
             } else {
-                out.extend_from_slice(&node.exact_words);
+                for &id in &node.exact_words {
+                    if !budget.tick() {
+                        break;
+                    }
+                    out.push(id);
+                }
             }
             return;
         }
         let syll = sylls[0];
         match node.children.get(syll) {
-            Some(next) => Self::walk(next, &sylls[1..], prefix, out),
+            Some(next) => Self::walk(next, &sylls[1..], prefix, out, budget),
             None => {
                 if Self::is_initial_fragment(syll) {
-                    for (k, child) in node.children.iter() {
-                        if k.starts_with(syll) {
-                            Self::walk(child, &sylls[1..], prefix, out);
+                    let mut children: Vec<(&String, &TrieNode)> = node
+                        .children
+                        .iter()
+                        .filter(|(k, _)| k.starts_with(syll))
+                        .collect();
+                    children.sort_by(|(ka, a), (kb, b)| {
+                        a.subtree_min
+                            .cmp(&b.subtree_min)
+                            .then_with(|| ka.cmp(kb))
+                    });
+                    for (_, child) in children {
+                        if budget.is_exhausted() {
+                            break;
                         }
+                        Self::walk(child, &sylls[1..], prefix, out, budget);
                     }
                 }
             }
@@ -260,17 +304,33 @@ impl Dictionary {
     /// 导航**）。对齐 Go Dictionary.QueryExact：错拼 DP 的分段查询要求
     /// 「每一段都是词库里真实存在的词」，用碎片导航会造出假词段。
     pub fn exact_words(&self, syllables: &[&str]) -> Vec<&WordEntry> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.exact_words_budgeted(syllables, &mut budget)
+    }
+
+    pub(crate) fn exact_words_budgeted<'a>(
+        &'a self,
+        syllables: &[&str],
+        budget: &mut SearchBudget,
+    ) -> Vec<&'a WordEntry> {
         let mut node = &self.trie;
         for syll in syllables {
+            if !budget.tick() {
+                return Vec::new();
+            }
             match node.children.get(*syll) {
                 Some(next) => node = next,
                 None => return Vec::new(),
             }
         }
-        node.exact_words
-            .iter()
-            .map(|&idx| &self.entries[idx])
-            .collect()
+        let mut out = Vec::new();
+        for &idx in &node.exact_words {
+            if !budget.tick() {
+                break;
+            }
+            out.push(&self.entries[idx]);
+        }
+        out
     }
 
     /// 词库中是否存在「词 + 音节序列」精确词条（Go Dictionary.Contains）。
@@ -285,6 +345,16 @@ impl Dictionary {
     /// 对齐音节边界。用于兜住切分枚举上限导致的漏匹配（用户要求：词库里有的
     /// 词仍要能用 DP 匹配到）。空输入返回空。
     pub fn query_joined_pinyin(&self, input: &str, max_results: usize) -> Vec<&WordEntry> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_joined_pinyin_budgeted(input, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_joined_pinyin_budgeted<'a>(
+        &'a self,
+        input: &str,
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<&'a WordEntry> {
         if input.is_empty() {
             return Vec::new();
         }
@@ -298,9 +368,16 @@ impl Dictionary {
             pos: usize,
             out: &mut Vec<usize>,
             seen: &mut std::collections::HashSet<usize>,
+            budget: &mut SearchBudget,
         ) {
+            if !budget.tick() {
+                return;
+            }
             if pos == bytes.len() {
                 for &id in &node.exact_words {
+                    if !budget.tick() {
+                        return;
+                    }
                     if seen.insert(id) {
                         out.push(id);
                     }
@@ -308,16 +385,19 @@ impl Dictionary {
                 return;
             }
             for l in 1..=crate::syllable::MAX_SYLLABLE_LEN {
+                if budget.is_exhausted() {
+                    break;
+                }
                 if pos + l > bytes.len() {
                     break;
                 }
                 let key = std::str::from_utf8(&bytes[pos..pos + l]).unwrap_or_default();
                 if let Some(child) = node.children.get(key) {
-                    dfs(child, bytes, pos + l, out, seen);
+                    dfs(child, bytes, pos + l, out, seen, budget);
                 }
             }
         }
-        dfs(&self.trie, bytes, 0, &mut out, &mut seen);
+        dfs(&self.trie, bytes, 0, &mut out, &mut seen, budget);
         if out.is_empty() {
             return Vec::new();
         }
@@ -373,8 +453,18 @@ impl Dictionary {
     /// 多个子树，按词频降序截断到 limit——对齐 Go QueryTokensExact 的上限
     /// 口径：单音节全拼/单段声母/单字兜底 300、多段简拼 120、回退层 10）
     pub fn query_exact(&self, syllables: &[&str], limit: usize) -> Vec<&WordEntry> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_exact_budgeted(syllables, limit, &mut budget)
+    }
+
+    pub(crate) fn query_exact_budgeted<'a>(
+        &'a self,
+        syllables: &[&str],
+        limit: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<&'a WordEntry> {
         let mut indices = Vec::new();
-        Self::walk(&self.trie, syllables, false, &mut indices);
+        Self::walk(&self.trie, syllables, false, &mut indices, budget);
         let entries = &self.entries;
         // 同频词必须用字/音节做次级键：碎片导航（z 展开 zi/zhi/zhe…）的输入序来自
         // HashMap 迭代，不稳定排序在 limit 截断边界（zzz 的首段 z 兜底单字恰好截在
@@ -397,8 +487,18 @@ impl Dictionary {
     /// 前缀匹配音节序列的所有词条（包含以其为前缀的多字词；碎片导航
     /// 展开的多个子树按词频降序合并去重）
     pub fn query_prefix(&self, syllables: &[&str], limit: usize) -> Vec<&WordEntry> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_prefix_budgeted(syllables, limit, &mut budget)
+    }
+
+    pub(crate) fn query_prefix_budgeted<'a>(
+        &'a self,
+        syllables: &[&str],
+        limit: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<&'a WordEntry> {
         let mut indices = Vec::new();
-        Self::walk(&self.trie, syllables, true, &mut indices);
+        Self::walk(&self.trie, syllables, true, &mut indices, budget);
         let entries = &self.entries;
         indices.sort_by(|&a, &b| {
             entries[b]
@@ -432,7 +532,11 @@ impl Dictionary {
     /// 完整音节按子节点精确匹配；声母碎片按「音节以该声母开头」展开
     /// （z 兼容 zh、c 兼容 ch、s 兼容 sh，与 Go matchSyllable 同口径）。
     /// 简拼/混拼（n+h、zzz）能命中多个终点节点，后续双池各自合并。
-    fn walk_tokens_nodes<'a>(&'a self, tokens: &[&str]) -> Vec<&'a TrieNode> {
+    fn walk_tokens_nodes<'a>(
+        &'a self,
+        tokens: &[&str],
+        budget: &mut SearchBudget,
+    ) -> Vec<&'a TrieNode> {
         if tokens.is_empty() {
             return Vec::new();
         }
@@ -442,15 +546,30 @@ impl Dictionary {
             let exact = crate::syllable::is_syllable(tok);
             for node in &curr {
                 if exact {
+                    if !budget.tick() {
+                        return Vec::new();
+                    }
                     if let Some(child) = node.children.get(*tok) {
                         next.push(child);
                     }
                 } else {
+                    let mut matches: Vec<(&String, &TrieNode)> = Vec::new();
                     for (syl, child) in node.children.iter() {
+                        if !budget.tick() {
+                            return Vec::new();
+                        }
                         if Self::match_syllable(syl, tok) {
-                            next.push(child);
+                            matches.push((syl, child));
                         }
                     }
+                    // 预算可能在中途耗尽；稳定排序保证此时留下的节点集合不受
+                    // HashMap 随机遍历序影响。
+                    matches.sort_by(|(ka, a), (kb, b)| {
+                        a.subtree_min
+                            .cmp(&b.subtree_min)
+                            .then_with(|| ka.cmp(kb))
+                    });
+                    next.extend(matches.into_iter().map(|(_, child)| child));
                 }
             }
             if next.is_empty() {
@@ -483,6 +602,17 @@ impl Dictionary {
         frag: &str,
         max_results: usize,
     ) -> Vec<(usize, String)> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_continuation_budgeted(tokens, frag, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_continuation_budgeted(
+        &self,
+        tokens: &[&str],
+        frag: &str,
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<(usize, String)> {
         if frag.is_empty() || tokens.is_empty() {
             return Vec::new();
         }
@@ -500,11 +630,18 @@ impl Dictionary {
             out: &mut Vec<(usize, String)>,
             seen: &mut std::collections::HashSet<usize>,
             entries: &'a [WordEntry],
+            budget: &mut SearchBudget,
         ) {
-            if depth > 1 {
+            if depth > 1 || !budget.tick() {
                 return;
             }
-            for (syl, child) in node.children.iter() {
+            let mut children: Vec<(&String, &TrieNode)> = node.children.iter().collect();
+            children.sort_by(|(ka, a), (kb, b)| {
+                a.subtree_min
+                    .cmp(&b.subtree_min)
+                    .then_with(|| ka.cmp(kb))
+            });
+            for (syl, child) in children {
                 // 只有 depth 0 是「frag 补全成的那个音节」：它必须以 frag 开头。
                 // depth 1 是再往下的衍生音节（中国→中国人 的 ren），与 frag 无关——
                 // 旧实现在这里也要求 starts_with(frag)，第二层实际永远匹配不到，
@@ -519,17 +656,32 @@ impl Dictionary {
                     remain.to_string()
                 };
                 for &id in &child.exact_words {
+                    if !budget.tick() {
+                        return;
+                    }
                     if seen.insert(id) {
                         out.push((id, r.clone()));
                     }
                 }
                 if depth == 0 {
-                walk_layers(child, depth + 1, &r, frag, out, seen, entries);
+                walk_layers(child, depth + 1, &r, frag, out, seen, entries, budget);
             }
         }
         }
         for node in terminals {
-            walk_layers(node, 0, "", frag, &mut out, &mut seen, entries);
+            if budget.is_exhausted() {
+                break;
+            }
+            walk_layers(
+                node,
+                0,
+                "",
+                frag,
+                &mut out,
+                &mut seen,
+                entries,
+                budget,
+            );
         }
         // 补全越短越可能：remain 长度升序 → 词频降序 → 字典序
         out.sort_by(|a, b| {
@@ -590,8 +742,24 @@ impl Dictionary {
         exact_limit: usize,
         prefix_limit: usize,
     ) -> (Vec<&WordEntry>, Vec<&WordEntry>) {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_exact_and_prefix_budgeted(
+            syllables,
+            exact_limit,
+            prefix_limit,
+            &mut budget,
+        )
+    }
+
+    pub(crate) fn query_exact_and_prefix_budgeted<'a>(
+        &'a self,
+        syllables: &[&str],
+        exact_limit: usize,
+        prefix_limit: usize,
+        budget: &mut SearchBudget,
+    ) -> (Vec<&'a WordEntry>, Vec<&'a WordEntry>) {
         let entries = &self.entries;
-        let mut terminals: Vec<&TrieNode> = self.walk_tokens_nodes(syllables);
+        let mut terminals: Vec<&TrieNode> = self.walk_tokens_nodes(syllables, budget);
         if terminals.is_empty() {
             return (Vec::new(), Vec::new());
         }
@@ -607,15 +775,24 @@ impl Dictionary {
         let mut exact: Vec<(u32, usize)> = Vec::new();
         let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
         for node in &terminals {
+            if budget.is_exhausted() {
+                break;
+            }
             let words = &node.exact_words;
             let mut end = words.len().min(exact_limit);
             if exact_limit > 0 && end < words.len() {
                 let boundary = entries[words[exact_limit - 1]].freq;
                 while end < words.len() && entries[words[end]].freq == boundary {
+                    if !budget.tick() {
+                        break;
+                    }
                     end += 1;
                 }
             }
             for &id in &words[..end] {
+                if !budget.tick() {
+                    break;
+                }
                 if seen.insert(id) {
                     exact.push((entries[id].freq, id));
                 }
@@ -642,8 +819,9 @@ impl Dictionary {
         let max_prefix_scan = prefix_limit.saturating_mul(4);
         let mut prefix_ids: Vec<usize> = Vec::new();
         let mut prefix_seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut prefix_abandoned = false;
         const MAX_EXPAND_PER_LEVEL: usize = 12;
-        for _depth in 0..2 {
+        'levels: for _depth in 0..2 {
             if level_nodes.is_empty() || prefix_ids.len() >= max_prefix_scan {
                 break;
             }
@@ -651,6 +829,10 @@ impl Dictionary {
             let mut next_level: Vec<&TrieNode> = Vec::new();
             for node in &level_nodes {
                 for child in node.children.values() {
+                    if !budget.tick() {
+                        prefix_abandoned = true;
+                        break 'levels;
+                    }
                     // 节点最高词频读缓存（sort_nodes 复核）：旧实现每次对子节点
                     // 全部词条求 max，碎片导航下一个声母就要扫上万个词条。
                     let top = child.max_freq;
@@ -662,6 +844,10 @@ impl Dictionary {
                 for (_, _, child) in &ranked {
                     next_level.push(*child);
                     for &id in &child.exact_words {
+                        if !budget.tick() {
+                            prefix_abandoned = true;
+                            break 'levels;
+                        }
                         if prefix_seen.insert(id) {
                             prefix_ids.push(id);
                         }
@@ -669,6 +855,11 @@ impl Dictionary {
                 }
             }
             level_nodes = next_level;
+        }
+        if prefix_abandoned {
+            // 在半层中途触顶时不能按 HashMap 遍历顺序留下偏向前缀；
+            // 整个衍生池放弃，已按稳定顺序收齐的 exact 池不受影响。
+            prefix_ids.clear();
         }
         prefix_ids.sort_by(|&a, &b| {
             entries[b]
