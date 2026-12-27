@@ -488,6 +488,33 @@ check("异步：快打后空格按完整输入选词（不是原始拼音）",
       && orderedPick.unicodeScalars.contains(where: { $0.value >= 0x4E00 && $0.value <= 0x9FFF }),
       "picked=\(orderedPick)")
 
+// 2b) 全拼快打积压合并：连续 input 合并文本并取末 seq；双拼/跨纪元/异类操作不合并。
+var mergeFirst = EngineOp(kind: .input)
+mergeFirst.text = "ni"
+mergeFirst.seq = 11
+mergeFirst.epoch = 7
+var mergeNext = EngineOp(kind: .input)
+mergeNext.text = "hao"
+mergeNext.seq = 12
+mergeNext.epoch = 7
+check("异步：同连接全拼连续 input 合并并取末 seq",
+      EnginePipeline.coalesceInput(&mergeFirst, with: mergeNext, fullPinyin: true)
+      && mergeFirst.text == "nihao" && mergeFirst.seq == 12,
+      "text=\(mergeFirst.text) seq=\(mergeFirst.seq)")
+var mergeShuangpin = mergeFirst
+mergeShuangpin.text = "ni"
+check("异步：双拼连续 input 不合并",
+      !EnginePipeline.coalesceInput(&mergeShuangpin, with: mergeNext, fullPinyin: false)
+      && mergeShuangpin.text == "ni")
+var mergeOtherEpoch = mergeNext
+mergeOtherEpoch.epoch = 8
+check("异步：跨纪元连续 input 不合并",
+      !EnginePipeline.coalesceInput(&mergeFirst, with: mergeOtherEpoch, fullPinyin: true))
+var mergeBackspace = EngineOp(kind: .backspace)
+mergeBackspace.epoch = 7
+check("异步：input 后接退格不合并",
+      !EnginePipeline.coalesceInput(&mergeFirst, with: mergeBackspace, fullPinyin: true))
+
 // 3) 异步加载占位与 daemon 失败：乐观预编辑、候选窗保持可见（在飞显示单条 "..." 占位）。
 _ = c.handle(ev("", 53), client: m)
 c.settleEngineForTests()
@@ -740,9 +767,8 @@ restoreDefaults()
 
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 100 = 89 + 空组词标点同步上屏 7（同步/不二次/句号/引号配对 3/Shift+空格不切宽度/失败不补ASCII）
-// + 切换激活模式提示 4。
-let expectedChecks = 100
+// 104 = 100 + 全拼输入合并 4（合并/双拼/跨纪元/异类）。
+let expectedChecks = 104
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")
