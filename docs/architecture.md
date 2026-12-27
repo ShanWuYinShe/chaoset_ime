@@ -203,7 +203,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `CandidateTheme.swift` | 颜色/Layout 几何/齿轮参数 | ≤500 |
 | `CandidateSettings.swift` | 联想开关热路径模型（其余设置由设置中心写同一 UserDefaults 域） | ≤200 |
 | `EngineClient.swift` | 引擎 IPC 对外 API | ≤600 |
-| `DaemonTransport.swift` | Unix socket 连接/帧读写/重连 | ≤500 |
+| `DaemonTransport.swift` | Unix socket 连接/帧读写/重连（无界 poll 严格处理 wake 与 POLLNVAL，禁止失效 fd 空转） | ≤500 |
 | `SettingsLauncher.swift` | 设置入口：拉起 app 内 `Contents/Resources/ChaosetSettings.app/Contents/MacOS/chaoset-settings`（找不到/启动失败只弹错误，不回退旧窗） | ≤200 |
 | `main.swift` | 入口 | ≤100 |
 

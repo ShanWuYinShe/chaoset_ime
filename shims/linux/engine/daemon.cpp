@@ -120,7 +120,6 @@ bool UnixTransport::writeAll(const std::uint8_t* data, std::size_t len) {
     }
     return true;
 }
-
 bool UnixTransport::readAll(std::uint8_t* buf, std::size_t len) {
     lastReadTimedOut_ = false;
     if (fd_ < 0 || aborted_.load()) return false;
@@ -136,11 +135,11 @@ bool UnixTransport::readAll(std::uint8_t* buf, std::size_t len) {
             const int pr = ::poll(pfds, nfds, -1);
             if (pr < 0) {
                 if (errno == EINTR) continue;
-                closeConn();
-                return false;
+                closeConn(); return false;
             }
-            if (nfds == 2 && (pfds[1].revents & POLLIN) != 0) return false;
-            if ((pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) == 0) continue;
+            if (nfds == 2 && pfds[1].revents != 0) return false;
+            if ((pfds[0].revents & POLLNVAL) != 0 ||
+                (pfds[0].revents & (POLLIN | POLLHUP | POLLERR)) == 0) { closeConn(); return false; }
         }
         const ssize_t n = ::recv(fd_, buf + off, len - off, 0);
         if (n < 0 && errno == EINTR) continue;

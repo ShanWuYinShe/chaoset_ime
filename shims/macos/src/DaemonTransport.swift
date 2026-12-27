@@ -1,6 +1,11 @@
 import Foundation
 import os
 
+func daemonPollReadable(dataEvents: Int16, wakeEvents: Int16) -> Bool {
+    wakeEvents == 0 && (dataEvents & Int16(POLLNVAL)) == 0
+        && (dataEvents & Int16(POLLIN | POLLHUP | POLLERR)) != 0
+}
+
 // DaemonTransport.swift：chaosetd 的 Unix socket 传输层（连接/帧读写/重连/懒启动）。
 //
 // 从 EngineClient.swift 拆出（2026-11-06 架构拆分，纯移动、行为零改动）。
@@ -335,11 +340,12 @@ final class DaemonTransport {
                     logFailure("IPC poll 失败 errno=\(errno) fd=\(fd)")
                     return nil
                 }
-                if pfds.count > 1 && (pfds[1].revents & Int16(POLLIN)) != 0 {
+                let wakeEvents = pfds.count > 1 ? pfds[1].revents : 0
+                let dataEvents = pfds[0].revents
+                // POLLNVAL/未知事件绝不 continue：poll 会立即重复返回，空转吃满一个核。
+                if !daemonPollReadable(dataEvents: dataEvents, wakeEvents: wakeEvents) {
+                    logFailure("IPC poll 返回非预期事件 data=\(dataEvents) wake=\(wakeEvents) fd=\(fd)")
                     return nil
-                }
-                if (pfds[0].revents & Int16(POLLIN | POLLHUP | POLLERR)) == 0 {
-                    continue
                 }
             }
             let n = out.withUnsafeMutableBufferPointer { buf in

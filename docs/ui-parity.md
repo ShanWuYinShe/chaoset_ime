@@ -551,6 +551,9 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   macOS `DaemonTransport` 用 `recv` 的 `EAGAIN/EWOULDBLOCK` 区分超时与 EOF、Linux
   `UnixTransport::lastReadTimedOut` 同口径（三端 `off == 0` 判据）。写超时、对端
   关闭、帧体读到一半才超时仍必须断连（帧无法再对齐）；连续读超时超 2 次也断连重整。
+  无界异步读取的 `poll` 必须处理唤醒 fd 的任意事件；数据 fd 返回 `POLLNVAL` 或
+  `POLLIN/POLLHUP/POLLERR` 之外的未知事件时立即失败并断连，不得 `continue` 让
+  已失效 fd 立即重复返回形成 100% CPU 空转。
   Windows 的异步引擎线程是例外：请求失败（含干净读超时）一律**主动断连**，由壳侧用
   整串重建（`kRebuild`）恢复——壳侧乐观组词才是权威，重建是确定性的；传输层
   「干净读超时才保留连接」的判据仍由 `PipeTransport`/`Session` 保持（macOS/Linux 壳
