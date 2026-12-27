@@ -36,6 +36,24 @@ fn test_prefix_bfs_depth_limit() {
 }
 
 #[test]
+fn test_joined_search_stops_at_search_budget() {
+    let mut dict = Dictionary::new();
+    dict.insert(WordEntry {
+        word: "西安".to_string(),
+        syllables: vec!["xi".to_string(), "an".to_string()],
+        freq: 70,
+    });
+    dict.sort_nodes();
+
+    assert_eq!(dict.query_joined_pinyin("xian", 20)[0].word, "西安");
+    let mut budget = crate::SearchBudget::new(1);
+    let hits = dict.query_joined_pinyin_budgeted("xian", 20, &mut budget);
+    assert!(hits.is_empty(), "预算只够访问根节点，不应继续展开");
+    assert!(budget.is_exhausted());
+    assert_eq!(budget.remaining(), 0);
+}
+
+#[test]
 fn test_dict_exact_and_prefix() {
     let mut dict = Dictionary::new();
     dict.insert(WordEntry {
@@ -136,7 +154,8 @@ fn query_reference(
     prefix_limit: usize,
 ) -> (Vec<usize>, Vec<usize>) {
     let entries = &dict.entries;
-    let mut terminals = Dictionary::walk_tokens_nodes(dict, syllables);
+    let mut budget = crate::SearchBudget::new(usize::MAX);
+    let mut terminals = Dictionary::walk_tokens_nodes(dict, syllables, &mut budget);
     if terminals.is_empty() {
         return (Vec::new(), Vec::new());
     }

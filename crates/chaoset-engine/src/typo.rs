@@ -14,6 +14,7 @@
 
 use crate::dict::Dictionary;
 use crate::syllable::Token;
+use crate::{SearchBudget, MAX_SEARCH_STEPS};
 
 // ── DP 常量（Go typo_dp.go 逐值移植）────────────────────────────
 /// 多字词每多一个音节的奖励：鼓励把长段当作一个已有的多字词，而不是拆成
@@ -65,6 +66,17 @@ pub fn composed_phrase_entries(
     max_results: usize,
     sentence_mode: bool,
 ) -> Vec<PhraseSpan> {
+    let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+    composed_phrase_entries_budgeted(dict, tokens, max_results, sentence_mode, &mut budget)
+}
+
+pub(crate) fn composed_phrase_entries_budgeted(
+    dict: &Dictionary,
+    tokens: &[Token],
+    max_results: usize,
+    sentence_mode: bool,
+    budget: &mut SearchBudget,
+) -> Vec<PhraseSpan> {
     let n = tokens.len();
     if n < 2 || n > TYPO_DP_MAX_SYLLABLES {
         return Vec::new();
@@ -78,7 +90,7 @@ pub fn composed_phrase_entries(
     // span(i, j) 缓存：把 syll_text[i..j] 当作一个词查询
     let mut span_cache: std::collections::HashMap<(usize, usize), Vec<PhraseSpan>> =
         std::collections::HashMap::new();
-    let mut span = |i: usize, j: usize| -> Vec<PhraseSpan> {
+    let mut span = |i: usize, j: usize, budget: &mut SearchBudget| -> Vec<PhraseSpan> {
         if let Some(got) = span_cache.get(&(i, j)) {
             return got.clone();
         }
@@ -86,7 +98,7 @@ pub fn composed_phrase_entries(
         let mut out: Vec<PhraseSpan> = Vec::new();
         let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         let sylls: Vec<&str> = syll_text[i..j].iter().map(|s| s.as_str()).collect();
-        for e in dict.exact_words(&sylls) {
+        for e in dict.exact_words_budgeted(&sylls, budget) {
             if e.word.is_empty() || !seen.insert(e.word.clone()) {
                 continue;
             }
@@ -106,7 +118,10 @@ pub fn composed_phrase_entries(
     // states[j] = 到达位置 j 的若干最优路径
     let mut states: Vec<Vec<PhrasePath>> = vec![Vec::new(); n + 1];
     states[0] = vec![PhrasePath::default()];
-    for i in 0..n {
+    'search: for i in 0..n {
+        if !budget.tick() {
+            break;
+        }
         if states[i].is_empty() {
             continue;
         }
@@ -115,12 +130,18 @@ pub fn composed_phrase_entries(
         // 循环外，不要每个 span 位置都深拷贝一份 Vec<PhrasePath>（长错拼串的键路径热点）。
         let base_states = states[i].clone();
         for j in (i + 1)..=max_j {
-            let spans = span(i, j);
+            if !budget.tick() {
+                break 'search;
+            }
+            let spans = span(i, j, budget);
             if spans.is_empty() {
                 continue;
             }
             for st in &base_states {
                 for sp in &spans {
+                    if !budget.tick() {
+                        break 'search;
+                    }
                     let mut np = PhrasePath {
                         words: st.words.clone(),
                         syllables: st.syllables.clone(),
@@ -249,5 +270,16 @@ mod tests {
             sentence[0].word, typo[0].word,
             "两种模式的段尾偏置应产生不同排序: sentence={sentence:?} typo={typo:?}"
         );
+    }
+
+    #[test]
+    fn test_composed_phrase_search_stops_at_budget() {
+        let dict = test_dict();
+        let tokens = tokens_of(&dict, "wo'men'yi'qi'chi'fan'ba");
+        let mut budget = SearchBudget::new(1);
+        let got = composed_phrase_entries_budgeted(&dict, &tokens, 4, true, &mut budget);
+        assert!(got.is_empty());
+        assert!(budget.is_exhausted());
+        assert_eq!(budget.remaining(), 0);
     }
 }

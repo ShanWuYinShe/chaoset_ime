@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::{SearchBudget, MAX_SEARCH_STEPS};
+
 mod index;
 
 const USER_BOOST_PER_COUNT: f64 = 500.0;
@@ -379,12 +381,23 @@ impl<'a> UserQueryCtx<'a> {
     }
 
     pub(crate) fn query_joined_pinyin(&self, input: &str, max_results: usize) -> Vec<WordPrefixHit> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_joined_pinyin_budgeted(input, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_joined_pinyin_budgeted(
+        &self,
+        input: &str,
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<WordPrefixHit> {
         index::query_joined_pinyin(
             &self.guard.index,
             &self.guard.file,
             input,
             max_results,
             self.now,
+            budget,
         )
     }
 
@@ -393,12 +406,23 @@ impl<'a> UserQueryCtx<'a> {
         tokens: &[(&str, bool)],
         max_results: usize,
     ) -> Vec<TokenHit> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_tokens_exact_budgeted(tokens, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_tokens_exact_budgeted(
+        &self,
+        tokens: &[(&str, bool)],
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<TokenHit> {
         index::query_tokens_exact(
             &self.guard.index,
             &self.guard.file,
             tokens,
             max_results,
             self.now,
+            budget,
         )
     }
 
@@ -407,12 +431,23 @@ impl<'a> UserQueryCtx<'a> {
         tokens: &[(&str, bool)],
         max_results: usize,
     ) -> (Vec<TokenHit>, Vec<TokenHit>) {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_tokens_budgeted(tokens, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_tokens_budgeted(
+        &self,
+        tokens: &[(&str, bool)],
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> (Vec<TokenHit>, Vec<TokenHit>) {
         index::query_tokens(
             &self.guard.index,
             &self.guard.file,
             tokens,
             max_results,
             self.now,
+            budget,
         )
     }
 
@@ -422,6 +457,17 @@ impl<'a> UserQueryCtx<'a> {
         frag: &str,
         max_results: usize,
     ) -> Vec<(TokenHit, String)> {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.query_continuation_budgeted(tokens, frag, max_results, &mut budget)
+    }
+
+    pub(crate) fn query_continuation_budgeted(
+        &self,
+        tokens: &[(&str, bool)],
+        frag: &str,
+        max_results: usize,
+        budget: &mut SearchBudget,
+    ) -> Vec<(TokenHit, String)> {
         index::query_continuation(
             &self.guard.index,
             &self.guard.file,
@@ -429,6 +475,7 @@ impl<'a> UserQueryCtx<'a> {
             frag,
             max_results,
             self.now,
+            budget,
         )
     }
 }

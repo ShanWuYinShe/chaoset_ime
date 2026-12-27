@@ -8,6 +8,7 @@ use crate::s2t::to_traditional;
 use crate::shuangpin::{ShuangpinDecoder, ShuangpinScheme};
 use crate::syllable::{tokenize_pinyin, Token, TypoCorrection};
 use crate::userdict::UserDict;
+use crate::{SearchBudget, MAX_SEARCH_STEPS};
 
 // 上屏学习（调频/共现/历史/词组进化、渐进整句固化、分段推断）按职责独立成文件。
 mod learn;
@@ -317,15 +318,20 @@ impl Pool {
 /// 时 orig=0）。词频判据是防误伤的关键：diannao（电脑 81）、yinggai（应该 71）、
 /// xianggang（香港 70）这类真实词的拼音天然含 XX 连写，折叠后要么不是词、要么
 /// 词频远低于原词，不会被翻转。
-fn collapse_hits_word_boundary(dict: &Dictionary, raw: &str, collapsed: &str) -> bool {
+fn collapse_hits_word_boundary(
+    dict: &Dictionary,
+    raw: &str,
+    collapsed: &str,
+    budget: &mut SearchBudget,
+) -> bool {
     let Some(p) = raw.as_bytes().windows(2).position(|w| w[0] == w[1]) else {
         return false;
     };
-    let pats = crate::syllable::tokenize_pinyin(raw);
+    let pats = crate::syllable::tokenize_pinyin_budgeted(raw, budget);
     if !crate::syllable::has_clean_full_split(&pats) {
         return false;
     }
-    let fold_pats = crate::syllable::tokenize_pinyin(collapsed);
+    let fold_pats = crate::syllable::tokenize_pinyin_budgeted(collapsed, budget);
     if !crate::syllable::has_clean_full_split(&fold_pats) {
         return false;
     }
@@ -334,8 +340,8 @@ fn collapse_hits_word_boundary(dict: &Dictionary, raw: &str, collapsed: &str) ->
     for t in &fold_pats[0] {
         end += t.text.len();
         if end == p + 1 {
-            let orig = whole_word_freq(dict, raw);
-            let fold = whole_word_freq(dict, collapsed);
+            let orig = whole_word_freq(dict, raw, budget);
+            let fold = whole_word_freq(dict, collapsed, budget);
             return fold > 0 && fold >= orig.saturating_mul(2);
         }
     }
@@ -343,13 +349,16 @@ fn collapse_hits_word_boundary(dict: &Dictionary, raw: &str, collapsed: &str) ->
 }
 
 /// 整串作为「整词」在词库里的词频（全部音节精确匹配的首条）。
-fn whole_word_freq(dict: &Dictionary, s: &str) -> u32 {
-    let pats = crate::syllable::tokenize_pinyin(s);
+fn whole_word_freq(dict: &Dictionary, s: &str, budget: &mut SearchBudget) -> u32 {
+    let pats = crate::syllable::tokenize_pinyin_budgeted(s, budget);
     let Some(p) = pats.first() else {
         return 0;
     };
     let refs: Vec<&str> = p.iter().map(|t| t.text.as_str()).collect();
-    dict.exact_words(&refs).first().map(|e| e.freq).unwrap_or(0)
+    dict.exact_words_budgeted(&refs, budget)
+        .first()
+        .map(|e| e.freq)
+        .unwrap_or(0)
 }
 
 /// 错拼修正的阶段一（Go addTypoCorrections）：生成修正串 → 查词库 → 以最低
@@ -463,6 +472,7 @@ impl<'a> ComposeUserCache<'a> {
         &mut self,
         tokens: &[(&str, bool)],
         limit: usize,
+        budget: &mut SearchBudget,
     ) -> &(Vec<crate::userdict::TokenHit>, Vec<crate::userdict::TokenHit>) {
         self.fill_token_key(tokens, limit);
         if let Some(&idx) = self.tokens_cache.get(self.key_buf.as_str()) {
@@ -472,7 +482,7 @@ impl<'a> ComposeUserCache<'a> {
             .ctx
             .as_ref()
             .expect("query_tokens requires active user ctx")
-            .query_tokens(tokens, limit);
+            .query_tokens_budgeted(tokens, limit, budget);
         let idx = self.tokens_results.len();
         self.tokens_results.push(res);
         self.tokens_cache.insert(self.key_buf.clone(), idx);
@@ -483,6 +493,7 @@ impl<'a> ComposeUserCache<'a> {
         &mut self,
         tokens: &[(&str, bool)],
         limit: usize,
+        budget: &mut SearchBudget,
     ) -> &[crate::userdict::TokenHit] {
         self.fill_token_key(tokens, limit);
         if let Some(&idx) = self.exact_cache.get(self.key_buf.as_str()) {
@@ -492,7 +503,7 @@ impl<'a> ComposeUserCache<'a> {
             .ctx
             .as_ref()
             .expect("query_tokens_exact requires active user ctx")
-            .query_tokens_exact(tokens, limit);
+            .query_tokens_exact_budgeted(tokens, limit, budget);
         let idx = self.exact_results.len();
         self.exact_results.push(res);
         self.exact_cache.insert(self.key_buf.clone(), idx);
@@ -517,6 +528,7 @@ fn add_typo_corrections(
     shape: &ComposeShape,
     pool: &mut Pool,
     typo: &mut TypoState,
+    budget: &mut SearchBudget,
 ) {
     const TYPO_MAX_CORRECTIONS: usize = 32;
     const TYPO_MAX_QUERIES: usize = 32;
@@ -535,11 +547,11 @@ fn add_typo_corrections(
     let dup_collapse = if !shape.typo_suspicious && !shape.mid_suspicious && !tail_suspicious {
         let bare = input.replace('\'', "");
         crate::syllable::collapse_repeated(&bare).filter(|collapsed| {
-            let pats = crate::syllable::tokenize_pinyin(&bare);
+            let pats = crate::syllable::tokenize_pinyin_budgeted(&bare, budget);
             let vowel_case =
                 crate::syllable::has_isolated_vowel_syllable(&pats)
                     && crate::syllable::has_clean_syllable_split(collapsed);
-            let boundary_case = collapse_hits_word_boundary(dict, &bare, collapsed);
+            let boundary_case = collapse_hits_word_boundary(dict, &bare, collapsed, budget);
             vowel_case || boundary_case
         })
     } else {
@@ -588,7 +600,7 @@ fn add_typo_corrections(
         }
         if mistake_only {
             if let Some(first) = fixes.first() {
-                let pats = crate::syllable::tokenize_pinyin(&first.text);
+                let pats = crate::syllable::tokenize_pinyin_budgeted(&first.text, budget);
                 if let Some(t0) = pats.first().and_then(|p| p.first()) {
                     typo.mistake_syllable = t0.text.clone();
                 }
@@ -601,7 +613,7 @@ fn add_typo_corrections(
 
         for (fix_idx, fix) in fixes.iter().enumerate() {
             let is_cluster_fix = mistake_only && fix_idx < typo.cluster_fix_count;
-            let patterns = crate::syllable::tokenize_pinyin(&fix.text);
+            let patterns = crate::syllable::tokenize_pinyin_budgeted(&fix.text, budget);
             let Some(qp) = patterns.first() else { continue };
             if qp.is_empty() {
                 continue;
@@ -614,7 +626,7 @@ fn add_typo_corrections(
 
             let syll_refs: Vec<&str> = qp.iter().map(|t| t.text.as_str()).collect();
             let exacts: Vec<(String, Vec<String>, u32)> = dict
-                .exact_words(&syll_refs)
+                .exact_words_budgeted(&syll_refs, budget)
                 .iter()
                 .take(8)
                 .map(|e| (e.word.clone(), e.syllables.clone(), e.freq))
@@ -657,7 +669,7 @@ fn add_typo_corrections(
             if user_cache.ctx.is_some() && !mistake_only && !shape.mistake_input {
                 let qp_pairs: Vec<(&str, bool)> =
                     qp.iter().map(|t| (t.text.as_str(), t.is_exact)).collect();
-                for hit in user_cache.query_tokens_exact(&qp_pairs, 4) {
+                for hit in user_cache.query_tokens_exact(&qp_pairs, 4, budget) {
                     let syllables = hit.syllables.join("'");
                     let (_, key) = pool.key_for(&hit.word, &syllables);
                     if typo.added.contains(&key) {
@@ -695,7 +707,13 @@ fn add_typo_corrections(
             if let Some(phrase_bonus) = typo_fix_phrase_bonus(input, &fix.text) {
                 if !tail_suspicious && typo.phrase_queries < TYPO_MAX_PHRASE_QUERIES {
                     typo.phrase_queries += 1;
-                    for e in crate::typo::composed_phrase_entries(dict, qp, 6, false) {
+                    for e in crate::typo::composed_phrase_entries_budgeted(
+                        dict,
+                        qp,
+                        6,
+                        false,
+                        budget,
+                    ) {
                         let syllables = e.syllables.join("'");
                         let (_, key) = pool.key_for(&e.word, &syllables);
                         if typo.added.contains(&key) {
@@ -734,7 +752,7 @@ fn add_typo_corrections(
             let syll = typo.mistake_syllable.clone();
             let refs = [syll.as_str()];
             let singles: Vec<(String, Vec<String>, u32)> = dict
-                .exact_words(&refs)
+                .exact_words_budgeted(&refs, budget)
                 .iter()
                 .take(8)
                 .map(|e| (e.word.clone(), e.syllables.clone(), e.freq))
@@ -1107,6 +1125,7 @@ fn add_composition_candidates(
     shape: &ComposeShape,
     patterns: &[Vec<Token>],
     pool: &mut Pool,
+    budget: &mut SearchBudget,
 ) {
     if shape.typo_suspicious || shape.mid_suspicious || shape.tail_suspicious || patterns.is_empty()
     {
@@ -1116,7 +1135,7 @@ fn add_composition_candidates(
     if clean.len() < 2 || clean.iter().any(|t| !t.is_exact) {
         return;
     }
-    for e in crate::typo::composed_phrase_entries(dict, clean, 4, true) {
+    for e in crate::typo::composed_phrase_entries_budgeted(dict, clean, 4, true, budget) {
         let (boost, from_user) = user_cache.score(&e.word);
         pool.add(
             &e.word,
@@ -1613,6 +1632,13 @@ impl Session {
 
     /// 核心组词函数
     pub fn compose(&mut self) -> Composition {
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.compose_with_budget(&mut budget)
+    }
+
+    /// 与 `compose` 相同，但由调用方提供搜索预算；测试用它核对搜索始终在
+    /// 确定性步数上限内。
+    fn compose_with_budget(&mut self, search_budget: &mut SearchBudget) -> Composition {
         if self.input_raw.is_empty() {
             self.tokens.clear();
             self.all_candidates.clear();
@@ -1636,7 +1662,8 @@ impl Session {
         let pinyin_query = self.match_input();
 
         // 2. 音节切分
-        let patterns = tokenize_pinyin(&pinyin_query);
+        let patterns =
+            crate::syllable::tokenize_pinyin_budgeted(&pinyin_query, search_budget);
         let best_pattern = patterns.first().cloned().unwrap_or_default();
         self.tokens = best_pattern.clone();
 
@@ -1692,7 +1719,7 @@ impl Session {
                 .map(|t| t.text.as_str())
                 .collect();
             let mut hits: Vec<(String, Vec<String>, u32, String)> = dict
-                .query_continuation(&head, &last.text, 24)
+                .query_continuation_budgeted(&head, &last.text, 24, search_budget)
                 .into_iter()
                 .map(|(idx, remain)| {
                     let e = &dict.entries[idx];
@@ -1704,7 +1731,9 @@ impl Session {
                     .iter()
                     .map(|t| (t.text.as_str(), t.is_exact))
                     .collect();
-                for (hit, remain) in ctx.query_continuation(&head_tokens, &last.text, 8) {
+                for (hit, remain) in
+                    ctx.query_continuation_budgeted(&head_tokens, &last.text, 8, search_budget)
+                {
                     // 整句式学习记录只在完整输入时作为整句候选；部分输入的末音节
                     // 续接层同样不能把它带出来（与下方前缀层、partial_tail 层同一
                     // 守卫，避免「jintianxin」把「今天星期一」顶到首选）。
@@ -1734,7 +1763,7 @@ impl Session {
         for (head_syls, frag) in crate::syllable::partial_tail_splits(&match_input) {
             let head: Vec<&str> = head_syls.iter().map(|s| s.as_str()).collect();
             let mut hits: Vec<(String, Vec<String>, u32, String)> = dict
-                .query_continuation(&head, &frag, 24)
+                .query_continuation_budgeted(&head, &frag, 24, search_budget)
                 .into_iter()
                 .map(|(idx, remain)| {
                     let e = &dict.entries[idx];
@@ -1743,7 +1772,9 @@ impl Session {
                 .collect();
             if let Some(ref ctx) = user_cache.ctx {
                 let head_tokens: Vec<(&str, bool)> = head.iter().map(|s| (*s, true)).collect();
-                for (hit, remain) in ctx.query_continuation(&head_tokens, &frag, 8) {
+                for (hit, remain) in
+                    ctx.query_continuation_budgeted(&head_tokens, &frag, 8, search_budget)
+                {
                     // 同 4.1 末音节续接：partial_tail_splits 分支也不能让整句记录
                     // 从部分输入泄漏成候选（项目红线）。
                     if self.is_sentence_continuation_entry(&hit.word, &hit.syllables, &hit.segs) {
@@ -1771,7 +1802,7 @@ impl Session {
         // 不做（产物全是假词），输入含显式分隔符时也不做（用户已划分音节，
         // 去掉分隔符按连写匹配会把 b'a 误当成 ba）。
         if !shape.typo_suspicious && !self.input_raw.contains('\'') {
-            for e in dict.query_joined_pinyin(&match_input, 20) {
+            for e in dict.query_joined_pinyin_budgeted(&match_input, 20, search_budget) {
                 let (boost, from_user) = user_cache.score(&e.word);
                 pool.add(
                     &e.word,
@@ -1783,7 +1814,11 @@ impl Session {
                 );
             }
             if let Some(ref ctx) = user_cache.ctx {
-                for h in ctx.query_joined_pinyin(&match_input, USER_PHRASES_UNLIMITED) {
+                for h in ctx.query_joined_pinyin_budgeted(
+                    &match_input,
+                    USER_PHRASES_UNLIMITED,
+                    search_budget,
+                ) {
                     pool.add(
                         &h.word,
                         h.syllables.join("'"),
@@ -1804,6 +1839,7 @@ impl Session {
             &shape,
             &mut pool,
             &mut typo,
+            search_budget,
         );
         promote_typo_compositions(&mut pool, &typo);
         // 整词级纠错已命中时，同批组合候选是重复噪声（见函数注释）：整批丢弃。
@@ -1875,14 +1911,19 @@ impl Session {
                         ) = if typo_shape {
                             fill_dict_key(&mut dict_key_buf, sub, 20);
                             if !dict_exact_cache.contains_key(dict_key_buf.as_str()) {
-                                let res = dict.query_exact(sub, 20);
+                                let res = dict.query_exact_budgeted(sub, 20, search_budget);
                                 dict_exact_cache.insert(dict_key_buf.clone(), res);
                             }
                             (dict_exact_cache[dict_key_buf.as_str()].as_slice(), &[])
                         } else if is_full {
                             fill_dict_key(&mut dict_key_buf, sub, exact_limit);
                             if !dict_full_cache.contains_key(dict_key_buf.as_str()) {
-                                let res = dict.query_exact_and_prefix(sub, exact_limit, 20);
+                                let res = dict.query_exact_and_prefix_budgeted(
+                                    sub,
+                                    exact_limit,
+                                    20,
+                                    search_budget,
+                                );
                                 dict_full_cache.insert(dict_key_buf.clone(), res);
                             }
                             let cached = &dict_full_cache[dict_key_buf.as_str()];
@@ -1897,7 +1938,11 @@ impl Session {
                                 };
                             fill_dict_key(&mut dict_key_buf, sub, backoff_limit);
                             if !dict_exact_cache.contains_key(dict_key_buf.as_str()) {
-                                let res = dict.query_exact(sub, backoff_limit);
+                                let res = dict.query_exact_budgeted(
+                                    sub,
+                                    backoff_limit,
+                                    search_budget,
+                                );
                                 dict_exact_cache.insert(dict_key_buf.clone(), res);
                             }
                             (dict_exact_cache[dict_key_buf.as_str()].as_slice(), &[])
@@ -1968,8 +2013,11 @@ impl Session {
                                     qp.iter().map(|t| (t.text.as_str(), t.is_exact)).collect();
                                 // 用户词组不设上限（用户明确要求：自己输入过的词组
                                 // 数目不限、全部展示；它们经排序置顶且不受词典封顶约束）。
-                                let (u_exacts, u_prefixes) =
-                                    user_cache.query_tokens(&qp_pairs, USER_PHRASES_UNLIMITED);
+                                let (u_exacts, u_prefixes) = user_cache.query_tokens(
+                                    &qp_pairs,
+                                    USER_PHRASES_UNLIMITED,
+                                    search_budget,
+                                );
                                 // 纯首字母（每个 token 都不是完整音节）且 query_tokens
                                 // 返回 exact，说明输入已用首字母覆盖候选的每个音节：
                                 // 这是完整简拼，不是部分前缀。允许完整的整句学习记录
@@ -2019,7 +2067,11 @@ impl Session {
                                     .iter()
                                     .map(|t| (t.text.as_str(), t.is_exact))
                                     .collect();
-                                for hit in user_cache.query_tokens_exact(&sub_tokens, 5) {
+                                for hit in user_cache.query_tokens_exact(
+                                    &sub_tokens,
+                                    5,
+                                    search_budget,
+                                ) {
                                     // 回退层（非完整输入）同样不得放出整句式学习记录。
                                     if self.is_sentence_continuation_entry(
                                         &hit.word,
@@ -2054,7 +2106,11 @@ impl Session {
                 if first_pat.len() >= 2 {
                     let first = [first_pat[0].text.as_str()];
                     let singles: Vec<(String, Vec<String>, u32)> = dict
-                        .query_exact(&first, SINGLE_SYLLABLE_EXACT_LIMIT)
+                        .query_exact_budgeted(
+                            &first,
+                            SINGLE_SYLLABLE_EXACT_LIMIT,
+                            search_budget,
+                        )
                         .iter()
                         .filter(|e| e.word.chars().count() == 1)
                         .map(|e| (e.word.clone(), e.syllables.clone(), e.freq))
@@ -2072,8 +2128,11 @@ impl Session {
                     // 用户词库的首音节单字同样补齐（Go 同口径）
                     if user_cache.ctx.is_some() {
                         let first_pairs = [(first_pat[0].text.as_str(), first_pat[0].is_exact)];
-                        for hit in
-                            user_cache.query_tokens_exact(&first_pairs, SINGLE_SYLLABLE_EXACT_LIMIT)
+                        for hit in user_cache.query_tokens_exact(
+                            &first_pairs,
+                            SINGLE_SYLLABLE_EXACT_LIMIT,
+                            search_budget,
+                        )
                         {
                             if hit.word.chars().count() != 1 {
                                 continue;
@@ -2099,6 +2158,7 @@ impl Session {
             &shape,
             &patterns,
             &mut pool,
+            search_budget,
         );
         // 在写回 self 字段前显式释放 user_cache（及其 UserDict 读锁与 self.last_committed 借用）。
         drop(user_cache);
@@ -3278,6 +3338,24 @@ mod tests {
         let comp2 = sess2.input("123", false).unwrap();
         assert!(comp2.input.is_empty());
         assert!(comp2.candidates.is_empty());
+    }
+
+    #[test]
+    fn test_long_mixed_input_finishes_within_search_budget() {
+        let mut sess = Session::new(common_dict(), None);
+        sess.input_raw = "bangwofenxixiaxiazhouAgu".to_string();
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        let comp = sess.compose_with_budget(&mut budget);
+        assert_eq!(comp.candidates.len(), PAGE_SIZE);
+        assert!(comp.candidates[0].text.starts_with("帮我分析下下周"));
+        assert!(budget.remaining() > 0, "正常长输入不应触及安全上限");
+
+        let mut limited = Session::new(common_dict(), None);
+        limited.input_raw = "bangwofenxixiaxiazhouAgu".to_string();
+        let mut tiny = SearchBudget::new(8);
+        let comp = limited.compose_with_budget(&mut tiny);
+        assert_eq!(comp.input, "bangwofenxixiaxiazhouAgu");
+        assert!(tiny.is_exhausted(), "小预算必须在固定步数内停住");
     }
 
     /// 大写输入：匹配与全小写等价，输入/预编辑保留大小写，退格保留剩余大小写，

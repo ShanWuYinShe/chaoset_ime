@@ -293,6 +293,11 @@ xianjiaotongdaxue）；这一步只沿词库已有词条边前进，不会造词
   6. 错拼修正：单次编辑 / 连击粘键折叠 / QWERTY 邻键 / 反序归位，命中词按
      「纠错词频 ≥ 常规候选词频 × `typoPromoteRatio`」提升；
   7. 排序 → 纠错固定第 3 位 → 词典词组封顶 2 页（`cap_dict_phrases`）→ 分页（每页 `pageSize`=6）。
+- **搜索步数硬上限**：切分递归、主词典 Trie 遍历和用户词典 Trie 遍历都由
+  `SearchBudget` 计数；一次 `compose` 全流程共享 `MAX_SEARCH_STEPS=65536` 步的
+  预算，触顶立即停止展开并返回已收集的候选。这不是线程/请求超时，不依赖计时器
+  或机器负载，同一输入与同一词库的搜索步数确定；输入本身另有 64 字符上限，
+  所以组合搜索不存在无界展开路径。
 - **匹配层级**（数字越小越靠前）：`rankExact`（全拼整词）→
   `rankInitialExact`（简拼/混拼整词）→ `rankContinuation`（末段续接）→
   `rankInitialPrefix`（简拼偏长词）→ `rankPrefix`（全拼偏长词）→
