@@ -12,6 +12,8 @@ import Foundation
 //  * 操作 FIFO 执行，结果按 seq 顺序回主队列应用；失败结果不弹出乐观项；
 //  * 失焦/取消递增 epoch，旧结果一律丢弃；daemon 不可用时保留本地组词，节流
 //    整串重建（base 空 + 完整输入串），2s 宽限后按原始串落盘；
+//  * 已确认全拼且同一连接上积压的连续 input 合并成一次 IPC，避免快打时逐键
+//    排队造成候选滞后和中间帧闪烁；双拼（';' 可能提前结束本轮组词）不合并；
 //  * 候选窗只按既有语义路径关闭（失焦、Esc/取消、上屏结束、模式切换），
 //    daemon 慢/失败时继续显示最后一次已应用的候选。
 
@@ -57,6 +59,11 @@ struct EngineResult {
     var comp: Comp?
 }
 
+private struct PendingOperation {
+    var op: EngineOp
+    var completion: (EngineResult) -> Void
+}
+
 final class EnginePipeline {
     /// 失联重建节流。
     static let rebuildInterval: TimeInterval = 0.2
@@ -70,12 +77,18 @@ final class EnginePipeline {
     private let queue = DispatchQueue(label: "ime.chaoset.engine.pipeline", qos: .userInitiated)
     private let client: EngineClient
     private let lock = NSLock()
+    private let mailboxLock = NSLock()
     private var connectedStorage = false
     private var inFlightStorage = 0
+    private var mailbox: [PendingOperation] = []
+    private var draining = false
     // 仅在 serial queue 上读写：拦截「失联未重建 / 暗中重连空会话」上的有状态组词请求。
     private var sessionDesynced = false
     private var hadCompositionOps = false
     private var syncedConnGen: UInt64 = 0
+    // 仅在 serial queue 上读写：最近一次确认全拼的连接代数。nil = 双拼或尚未确认；
+    // 连接换代后自动失配，必须先由新连接的响应重新确认全拼。
+    private var fullPinyinConnGen: UInt64?
 
     /// 连接状态是引擎线程维护的原子快照：IMK 线程只读，绝不等待。
     var connected: Bool {
@@ -106,20 +119,87 @@ final class EnginePipeline {
     /// 提交一个操作；completion 保证在主队列、按提交顺序回调。
     func submit(_ op: EngineOp, completion: @escaping (EngineResult) -> Void) {
         lock.lock(); inFlightStorage += 1; lock.unlock()
-        queue.async { [weak self] in
-            guard let self else { return }
+        mailboxLock.lock()
+        mailbox.append(PendingOperation(op: op, completion: completion))
+        let startDrain = !draining
+        if startDrain { draining = true }
+        mailboxLock.unlock()
+        if startDrain {
+            queue.async { [weak self] in
+                self?.drainMailbox()
+            }
+        }
+    }
+
+    /// 合并同一会话纪元的两条全拼 input。只有队列头连续 input 会调用；
+    /// 失败时的乐观项由 controller 的 pendingOps 保留，成功结果取末 seq 一次
+    /// 弹出所有已覆盖项，因此中间 completion 可以安全丢弃。
+    static func coalesceInput(
+        _ current: inout EngineOp,
+        with next: EngineOp,
+        fullPinyin: Bool
+    ) -> Bool {
+        guard fullPinyin,
+              current.kind == .input,
+              next.kind == .input,
+              current.epoch == next.epoch else {
+            return false
+        }
+        current.text += next.text
+        current.seq = next.seq
+        return true
+    }
+
+    private func drainMailbox() {
+        while true {
+            mailboxLock.lock()
+            guard !mailbox.isEmpty else {
+                draining = false
+                mailboxLock.unlock()
+                return
+            }
+            var item = mailbox.removeFirst()
+            var covered = 1
+            let fullPinyin = fullPinyinConnGen == client.connGeneration
+            if fullPinyin {
+                while let next = mailbox.first,
+                      EnginePipeline.coalesceInput(
+                          &item.op, with: next.op, fullPinyin: true
+                      ) {
+                    item.completion = next.completion
+                    covered += 1
+                    mailbox.removeFirst()
+                }
+            }
+            mailboxLock.unlock()
+
             let result = EnginePipeline.failureInjectionForTests
-                ? EngineResult(op: op, comp: nil)
-                : self.run(op)
-            self.setConnected(self.client.isConnected)
+                ? EngineResult(op: item.op, comp: nil)
+                : run(item.op)
+            noteShuangpinMode(result)
+            setConnected(client.isConnected)
+            let completion = item.completion
             DispatchQueue.main.async {
                 // 先回调再递减：应用结果时可能继续入队（重建/联想），
                 // inFlight 归零必须意味着「所有已提交请求都已应用完」。
                 completion(result)
                 self.lock.lock()
-                self.inFlightStorage = max(0, self.inFlightStorage - 1)
+                self.inFlightStorage = max(0, self.inFlightStorage - covered)
                 self.lock.unlock()
             }
+        }
+    }
+
+    /// 记录本次响应确认的输入模式；双拼或尚未确认时先不合并，避免把
+    /// 双拼 ';' 之后本应另起的按键吞进同一次 input。
+    private func noteShuangpinMode(_ result: EngineResult) {
+        guard let comp = result.comp else { return }
+        switch result.op.kind {
+        case .input, .rebuild, .backspace, .backspaceWord, .nextPage, .prevPage,
+             .selectPrefix, .reset, .resetComposition:
+            fullPinyinConnGen = comp.shuangpin.isEmpty ? client.connGeneration : nil
+        default:
+            break
         }
     }
 

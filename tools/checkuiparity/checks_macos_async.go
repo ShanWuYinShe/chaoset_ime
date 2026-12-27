@@ -159,7 +159,9 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 
 	// g) 测试覆盖：乐观预编辑 / 有序选词 / 失败不关窗，且 run.sh 用通配收集新文件。
 	checkContains(fsys, problems, group, macAsyncPipeline,
-		"sessionDesynced", "syncedConnGen", "lastFailureWasTransportError")
+		"sessionDesynced", "syncedConnGen", "lastFailureWasTransportError",
+		"mailboxLock", "drainMailbox()", "coalesceInput(", "fullPinyinConnGen",
+		"noteShuangpinMode(")
 	checkContains(fsys, problems, group, macAsyncController,
 		"submitNonComposingOp(", "hasDpPending()", "consumePrefixFallback(",
 		"startEngineLostTimer()", "splitForPunctFallback(", "remainderAfterSelectPrefix(")
@@ -167,6 +169,8 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 		"settleEngineForTests()", "failureInjectionForTests",
 		"异步：结果未回投时按键立即出现在乐观预编辑里",
 		"异步：快打后空格按完整输入选词（不是原始拼音）",
+		"异步：同连接全拼连续 input 合并并取末 seq",
+		"异步：双拼连续 input 不合并",
 		"daemon 失败：候选窗不关闭",
 		"⌥⌫ 乐观回放：结果未回投时预编辑立即退掉末音节",
 		"⌥⌫ 乐观回放：用户自己敲的分隔符保留在输入串里")
