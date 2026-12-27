@@ -310,6 +310,25 @@ fn collect_descendant_ids(node: &TrieNode, out: &mut Vec<u32>, budget: &mut Sear
     }
 }
 
+/// 从命中终点收集精确词条。收集与后续物化各耗一步，因此本轮最多用剩余
+/// 预算的一半收 ID，保证预算绝不会在「已找到、尚未物化」之间耗尽而归空。
+fn collect_exact_ids(nodes: &[&TrieNode], budget: &mut SearchBudget) -> Vec<u32> {
+    let limit = budget.remaining() / 2;
+    let mut ids = Vec::new();
+    for node in nodes {
+        for &id in &node.exact {
+            if ids.len() >= limit || !budget.tick() {
+                return ids;
+            }
+            ids.push(id);
+        }
+        if ids.len() >= limit {
+            break;
+        }
+    }
+    ids
+}
+
 /// 解析 ID 列表并对同 `(word, sylls)` 按优先表顺序去重：
 /// token/续接查询 Phrases 先于 Words；连写查询 Words 先于 Phrases。
 fn materialize_unique<'a>(
@@ -432,18 +451,7 @@ pub(super) fn query_tokens_exact(
     if nodes.is_empty() {
         return Vec::new();
     }
-    let mut ids = Vec::new();
-    for node in nodes {
-        for &id in &node.exact {
-            if !budget.tick() {
-                break;
-            }
-            ids.push(id);
-        }
-        if budget.is_exhausted() {
-            break;
-        }
-    }
+    let ids = collect_exact_ids(&nodes, budget);
     if ids.is_empty() {
         return Vec::new();
     }
@@ -465,23 +473,8 @@ pub(super) fn query_tokens(
     if nodes.is_empty() {
         return (Vec::new(), Vec::new());
     }
-    let mut exact_ids = Vec::new();
-    let mut prefix_ids = Vec::new();
-    for node in nodes {
-        for &id in &node.exact {
-            if !budget.tick() {
-                break;
-            }
-            exact_ids.push(id);
-        }
-        if budget.is_exhausted() {
-            break;
-        }
-        collect_descendant_ids(node, &mut prefix_ids, budget);
-        if budget.is_exhausted() {
-            break;
-        }
-    }
+    // 精确池先收集、先物化；前缀子树只能使用它之后的预算余量。
+    let exact_ids = collect_exact_ids(&nodes, budget);
     let exacts = if exact_ids.is_empty() {
         Vec::new()
     } else {
@@ -490,6 +483,13 @@ pub(super) fn query_tokens(
             limit,
         )
     };
+    let mut prefix_ids = Vec::new();
+    for node in &nodes {
+        if budget.is_exhausted() {
+            break;
+        }
+        collect_descendant_ids(node, &mut prefix_ids, budget);
+    }
     let prefixes = if prefix_ids.is_empty() {
         Vec::new()
     } else {
@@ -613,5 +613,37 @@ mod tests {
         assert!(ids.is_empty(), "根节点耗尽预算后不得继续收集词条");
         assert!(budget.is_exhausted());
         assert_eq!(budget.remaining(), 0);
+    }
+
+    #[test]
+    fn exact_user_tokens_are_resolved_before_prefix_expansion() {
+        let mut index = UserIndex::default();
+        let mut file = UserFile::default();
+        for (word, sylls) in [("啊", "a"), ("啊吧", "a'b")] {
+            file.words.insert(
+                word.to_string(),
+                super::super::UserRecord {
+                    count: 1,
+                    last_used: 0,
+                    segs: Vec::new(),
+                    sylls: sylls.to_string(),
+                },
+            );
+            index.upsert(
+                EntryTable::Word,
+                word.to_string(),
+                word.chars().count(),
+                sylls,
+            );
+        }
+
+        // 2 步找终点节点、1 步收集 exact、1 步物化；旧顺序会把最后一步
+        // 花在前缀子树上，导致已经命中的「啊」也被丢掉。
+        let mut budget = SearchBudget::new(4);
+        let (exact, prefix) =
+            query_tokens(&index, &file, &[("a", true)], 10, 1, &mut budget);
+        assert_eq!(exact.first().map(|hit| hit.word.as_str()), Some("啊"));
+        assert!(prefix.is_empty());
+        assert!(budget.is_exhausted());
     }
 }

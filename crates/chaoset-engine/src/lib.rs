@@ -44,7 +44,6 @@ impl SearchBudget {
         self.remaining == 0
     }
 
-    #[cfg(test)]
     pub(crate) const fn remaining(&self) -> usize {
         self.remaining
     }
