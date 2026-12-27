@@ -56,6 +56,41 @@ fn preedit_with_case(input: &str, tokens: &[Token]) -> String {
     out
 }
 
+/// 中英混输时保留独立大写单字母的字面形式。
+///
+/// 例如 `Agu` 的小写视图仍按 `a'gu` 正常召回“啊股/阿股”，但在候选文本
+/// 与音节逐字对齐时，把对应 `a` 的汉字恢复为用户按下的大写 `A`，得到
+/// “A股”。只处理独立成音节的单字母（普通话里只有 a/e/o），且要求整串
+/// 同时含大小写；`NIHAO` 仍按普通大写拼音处理，不会把整个中文候选变回
+/// 拉丁字母。音节数变化、续接/错拼等无法稳定逐字对齐的候选保持原样。
+fn restore_mixed_case_literals(input: &str, syllables: &str, text: &str) -> String {
+    let raw: String = input.chars().filter(|c| *c != '\'').collect();
+    let has_lower = raw.bytes().any(|b| b.is_ascii_lowercase());
+    let has_upper = raw.bytes().any(|b| b.is_ascii_uppercase());
+    if !has_lower || !has_upper {
+        return text.to_string();
+    }
+    let sylls: Vec<&str> = syllables.split('\'').filter(|s| !s.is_empty()).collect();
+    let mut chars: Vec<char> = text.chars().collect();
+    if sylls.len() != chars.len() || sylls.concat() != raw.to_ascii_lowercase() {
+        return text.to_string();
+    }
+
+    let mut offset = 0usize;
+    for (idx, syll) in sylls.iter().enumerate() {
+        let end = offset + syll.len();
+        let part = &raw[offset..end];
+        if syll.len() == 1
+            && crate::syllable::is_syllable(syll)
+            && part.as_bytes()[0].is_ascii_uppercase()
+        {
+            chars[idx] = part.as_bytes()[0] as char;
+        }
+        offset = end;
+    }
+    chars.into_iter().collect()
+}
+
 /// 把输入串按显式分隔符 `'` 切成「分隔符项」与「字母串」交替的片段：(true, "'") 是
 /// 分隔符本身，(false, run) 是两个分隔符之间的字母串（空串不产出）。双拼重建退格栈用。
 fn split_separator_runs(input: &str) -> Vec<(bool, &str)> {
@@ -2250,7 +2285,14 @@ impl Session {
         let sorted = cap_dict_phrases(sorted);
         // 分页交织：词组与单字按页平分（见函数注释），在封顶与纠错固定位之后。
         let sorted = interleave_single_chars(sorted, self.page_size);
-        self.all_candidates = sorted.into_iter().map(|(c, s, _)| (c, s as u32)).collect();
+        let raw_input = self.input_raw.clone();
+        self.all_candidates = sorted
+            .into_iter()
+            .map(|(mut c, s, _)| {
+                c.text = restore_mixed_case_literals(&raw_input, &c.syllables, &c.text);
+                (c, s as u32)
+            })
+            .collect();
 
         // 预编辑（Go buildComposition 口径）：默认原样输入；有候选、有首选切分且
         // 首选本身不是错拼纠错时只按切分边界插入分隔符，字符保留原始输入
@@ -3377,6 +3419,36 @@ mod tests {
 
         let raw = sess.commit_raw().unwrap();
         assert_eq!(raw, "NIHA", "commit_raw 应原样返回用户敲的字符");
+    }
+
+    #[test]
+    fn test_mixed_case_single_letter_stays_literal_in_candidates() {
+        assert_eq!(
+            restore_mixed_case_literals("Agu", "a'gu", "啊股"),
+            "A股"
+        );
+        assert_eq!(
+            restore_mixed_case_literals("NIHAO", "ni'hao", "你好"),
+            "你好",
+            "全大写拼音仍按中文候选处理"
+        );
+        assert_eq!(
+            restore_mixed_case_literals("agu", "a'gu", "啊股"),
+            "啊股",
+            "全小写输入不变"
+        );
+
+        let mut sess = Session::new(common_dict(), None);
+        let comp = sess
+            .input("bangwofenxixiaxiazhouAgu", false)
+            .unwrap();
+        assert!(
+            comp.candidates
+                .iter()
+                .any(|c| c.text == "帮我分析下下周A股"),
+            "独立大写 A 应保留在逐字对齐的候选里: {:?}",
+            comp.candidates
+        );
     }
 
     /// CommitRaw 全串原样（含大小写）——Enter 直接上屏英文。
