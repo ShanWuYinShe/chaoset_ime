@@ -151,12 +151,12 @@ EngineResult EnginePump::exec(const EngineOp& op) {
     Session& session = daemon_.session();
     switch (op.kind) {
         case EngineOpKind::kInput:
-            result.comp = session.input(op.text, op.halfWidth);  // 正常输入不带 base
+            result.comp = session.input(op.text, false);  // 正常输入不带 base
             result.ok = result.comp.ok;
             break;
         case EngineOpKind::kRebuild:
             // base=op.base（已解码/已确认前缀），text=op.text（未解码按键）。
-            result.comp = session.input(op.text, op.halfWidth, op.base.c_str());
+            result.comp = session.input(op.text, false, op.base.c_str());
             result.ok = result.comp.ok;
             break;
         case EngineOpKind::kBackspace:
@@ -180,7 +180,7 @@ EngineResult EnginePump::exec(const EngineOp& op) {
             result.committed = result.comp.committed;
             break;
         case EngineOpKind::kPunct:
-            result.ok = session.punct(op.text, op.halfWidth, &result.committed);
+            result.ok = session.punct(op.text, false, &result.committed);
             break;
         case EngineOpKind::kAssociateSelect:
             result.ok = session.associateSelect(op.text, op.sylls, &result.committed);
@@ -272,8 +272,7 @@ void EnginePump::run() {
             queue_.pop_front();
             if (!shuangpinEnabled_.load() && op.kind == EngineOpKind::kInput) {
                 while (!queue_.empty() && queue_.front().kind == EngineOpKind::kInput &&
-                       queue_.front().epoch == op.epoch &&
-                       queue_.front().halfWidth == op.halfWidth) {
+                       queue_.front().epoch == op.epoch) {
                     op.text += queue_.front().text;
                     op.seq = queue_.front().seq;
                     queue_.pop_front();

@@ -167,7 +167,7 @@ enum CandidatePanelController {
 
 // MARK: - 模式切换提示（短暂 toast）
 
-// 中英/全半角切换此前零反馈，用户只能靠打字试探才知道当前模式
+// 中英模式切换此前零反馈，用户只能靠打字试探才知道当前模式
 // （2026-10-27 审查，三端统一补齐）。与候选窗同等层级的小胶囊，
 // 短暂显示后自动消失；连续切换时旧定时器作废，不会提前收起新提示。
 
@@ -178,7 +178,7 @@ final class ModeToastView: NSView {
     var text: String = "" { didSet { needsDisplay = true } }
 
     // 2026-12 视觉重做：模式切换用「状态徽章 + 文案」的胶囊，
-    // 中文/全角 = 品牌蓝徽章（#0066EB + 白字），英文/半角 = 中性徽章
+    // 中文模式 = 品牌蓝徽章（#0066EB + 白字），英文模式 = 中性徽章
     // （蓝白控件家族 controlBg #F0F5FB/#223353 + controlBorder #C9D9EB/#3A5074
     // 1pt 描边 + 主文字色，不用偏灰的描边色当底）；错误/提示类文本无徽章，居中排版。
     // 字体 13pt semibold、高度 36pt、圆角 12pt（Windows mode_toast.cpp 同值）。
@@ -202,8 +202,6 @@ final class ModeToastView: NSView {
         switch text {
         case "中文模式": return Badge(glyph: "中", accent: true)
         case "英文模式": return Badge(glyph: "英", accent: false)
-        case "全角标点": return Badge(glyph: "全", accent: true)
-        case "半角标点": return Badge(glyph: "半", accent: false)
         default: return nil
         }
     }

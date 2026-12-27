@@ -95,7 +95,8 @@ launchctl print "gui/$(id -u)/ime.chaoset.daemon" | grep -E 'state|last exit'
   EOF / 写超时 / 对端关闭必须断连。
 - **重试纪律**：幂等方法（`nextPage` 等）可重试；`input`/`backspace`/`selectPrefix`
   等有状态方法不得盲目重发，必须用 `base` 做幂等重放（macOS
-  `EngineClient.input(_:halfWidth:base:)`、Linux `Daemon::inputWithRebuild`、
+  `EngineClient.input(_:base:rebuild:)`、Linux `EnginePump` 的 `kRebuild`（走
+  `Session::input(..., base)`）、
   Windows `kRebuild`）。
 - 连接真断了才靠壳的懒启动/重连逻辑恢复。
 
@@ -237,9 +238,10 @@ Linux 默认 300ms、Rust 客户端 `crates/chaoset-ipc` 5s）与 `core_test` �
 - **读超时后不得原样重放增量 `input`**：daemon 可能已经执行、只是响应迟到，原样重发
   会把同一段字符追加两次（预编辑 `aa`、上屏错字）。三端都必须把「壳侧已知的完整
   输入串」作为 `base` 传下去做**幂等重放**（daemon 先把引擎输入串整体置为 base 再追加
-  text，与逐键输入同构）：macOS `EngineClient.input(_:halfWidth:base:)`（`call` 层读超时
-  直接返回、由 `input` 用 base 重放）、Linux `Daemon::inputWithRebuild`（失败后带 base
-  重发）、Windows 引擎线程的 `kRebuild`（`base` + 壳侧完整输入串重放）。新增读/写方法时先判断它是否
+  text，与逐键输入同构）：macOS `EngineClient.input(_:base:rebuild:)`（`call` 层读超时
+  直接返回、由 `input` 用 base 重放）、Linux `EnginePump` 的 `kRebuild`（`base` +
+  壳侧完整输入串重放）、Windows 引擎线程的 `kRebuild`（`base` + 壳侧完整输入串重放）。
+  新增读/写方法时先判断它是否
   幂等：非幂等方法（`input`/`backspace`）读超时后只能重建，不能盲目重试。
 - **只有「一个字节都没消费」的超时才保留连接**：读超时若本次 `readAll` 已读进过字节
   （帧头部分到达、或跨 chunk 的前一段已完成），这些字节已从管道/socket 取出，随失败

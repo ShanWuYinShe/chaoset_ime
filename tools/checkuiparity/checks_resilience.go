@@ -372,17 +372,15 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 	// 读超时后不得原样重放增量 input（daemon 可能已处理，只是响应迟到）。
 	checkContains(fsys, problems, group, macEngineClient,
 		"if transport.lastFailureWasReadTimeout { return nil }",
-		"func input(_ text: String, halfWidth: Bool, base: String? = nil,",
+		"func input(_ text: String, base: String? = nil,",
 		"rebuild: Bool = false) -> Comp?",
 		"guard let base else { return nil }",
 		"if rebuild, let base { params[\"base\"] = base }",
 		"if let base { params[\"base\"] = base }",
 		"func selectPrefix(index: Int) -> Comp? {\n        guard let result = call(method: \"selectPrefix\",\n                                params: [\"index\": index],\n                                retryOnFailure: false) else { return nil }")
-	// macOS/Linux 壳均已改异步引擎管线（issue #149）：按键侧不再直接调用
-	// inputWithRebuild，base 幂等重放留在 EngineClient/daemon 层（上面的断言），
-	// 两端契约分别由「macOS 异步引擎管线」「Linux 异步引擎管线」组覆盖。
-	checkContains(fsys, problems, group, linuxEngineMain, "Comp Daemon::inputWithRebuild(",
-		"session_.input(text, halfWidth, base.c_str())")
+	// macOS/Linux 壳均走异步引擎管线（issue #149）：按键侧不再直接调用 daemon，
+	// base 幂等重放分别留在 macOS EngineClient 与 Linux EnginePump（上面的断言），
+	// 两端契约由「macOS 异步引擎管线」「Linux 异步引擎管线」组覆盖。
 
 	// k) 退格/翻页失败不得吞键、不得在失败路径上强上屏。macOS/Linux 已改为异步
 	// 管线：退格/翻页只入队，失败结果不弹出乐观项 → 组词与按键天然保留，由各自的

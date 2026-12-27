@@ -129,9 +129,6 @@ final class EngineClient {
                     dpPending: dpPending)
     }
 
-    /// 处理输入。halfWidth 是壳本地持有的全/半角标点状态，随每次 input 下发：
-    /// 双拼 dpPending==0 的 ';' 会走引擎的 Punct 语义，宽度必须用本次壳状态，
-    /// 否则刚切全/半角后单按 ';' 会按旧宽度出标点（1 键瞬态，2026-10-31 修复）。
     /// 追加输入（增量语义）。`base` 是壳侧已知的完整输入串：
     ///
     /// - **正常路径不带 base**：daemon 直接在当前会话上追加。带 base 会让 daemon 每次
@@ -142,9 +139,9 @@ final class EngineClient {
     ///   先把引擎输入串整体置为 base 再追加 text，与逐键输入同构，重放幂等；
     /// - `rebuild: true` 时首次请求就带 base：`recompose` 的 `reset` 自身可能超时未
     ///   生效，必须显式「先置为 base 再输入」，否则会把整串追加两次。普通按键不要用。
-    func input(_ text: String, halfWidth: Bool, base: String? = nil,
+    func input(_ text: String, base: String? = nil,
                rebuild: Bool = false) -> Comp? {
-        var params: [String: Any] = ["text": text, "half": halfWidth]
+        var params: [String: Any] = ["text": text]
         if rebuild, let base { params["base"] = base }
         if let r = transport.callOnce(method: "input", params: params) { return parseComp(r) }
         if transport.lastFailureWasReadTimeout {
@@ -262,12 +259,11 @@ final class EngineClient {
     }
 
     /// 标点键提交。**不重试**：组词中会先上屏首选（写学习数据），重试会重复记录。
-    /// halfWidth 由壳本地持有、随请求下发（2026-10-29 起：全/半角开关不再
-    /// 与 daemon 往返，daemon 只按状态产出标点文本）。返回 nil 表示 daemon
-    /// 不可达（调用方放行原键）。
-    func punct(_ key: String, halfWidth: Bool) -> String? {
+    /// 中文模式固定输出全角标点；省略 `half` 让新旧 daemon 都按全角处理。
+    /// 返回 nil 表示 daemon 不可达（调用方放行原键）。
+    func punct(_ key: String) -> String? {
         guard let result = call(method: "punct",
-                                params: ["key": key, "half": halfWidth],
+                                params: ["key": key],
                                 retryOnFailure: false) else { return nil }
         return result["committed"] as? String
     }

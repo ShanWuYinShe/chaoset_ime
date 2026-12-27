@@ -428,7 +428,6 @@ private:
     void renderAfterCommit(ITfContext* ctx);  // 上屏后若仍有在飞按键，立即起新合成
     void restartEngineFromLocalState();      // 本地兜底上屏后：引擎状态不可信，整串重建剩余输入
     void enterAssociateAsync(const std::string& syllables);
-    bool halfWidth_ = false; // 全/半角标点开关（壳本地持有，随 punct 请求下发）
     // 词组联想（对齐 macOS 壳）：candidates 非空即联想中。选词上屏后按
     // 上屏词音节查续接词组继续展示，数字键可直接连选。
     chaoset::Comp assoc_;

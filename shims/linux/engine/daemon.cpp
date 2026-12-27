@@ -166,24 +166,6 @@ Daemon::Daemon(Options options)
 
 Daemon::~Daemon() = default;
 
-Comp Daemon::inputWithRebuild(const std::string& text, bool halfWidth, const std::string& base) {
-    if (!ensureReady()) return Comp();
-    Comp comp = session_.input(text, halfWidth);
-    if (comp.ok) return comp;
-    // 失败后用 base 幂等重放；新连接是空会话，带 base 重建同样有效。
-    if (!transport_.connected() && !connectOnce()) {
-        std::fprintf(stderr, "IPC input 失败（重连失败，无法重放）base=\"%s\" text=\"%s\"\n",
-                     base.c_str(), text.c_str());
-        return comp;
-    }
-    comp = session_.input(text, halfWidth, base.c_str());
-    if (!comp.ok) {
-        std::fprintf(stderr, "IPC input 失败（含 base 重放）base=\"%s\" text=\"%s\"\n",
-                     base.c_str(), text.c_str());
-    }
-    return comp;
-}
-
 bool Daemon::connectOnce() { return transport_.connectSocket(); }
 
 bool Daemon::ensureReady() {

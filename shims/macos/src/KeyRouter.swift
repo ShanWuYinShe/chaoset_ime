@@ -5,7 +5,7 @@ import InputMethodKit
 //
 // 从 ChaosetController.swift 拆出（2026-11-06 架构拆分，纯移动、行为零改动）：
 // Shift 空按切中英、Esc/退格/Ctrl+U/Ctrl+Backspace、Cmd/Ctrl/Option 放行、
-// 联想键位、空格选词/全半角、数字选词、方向键页内预选、翻页、双拼 ';'、
+// 联想键位、空格选词、数字选词、方向键页内预选、翻页、双拼 ';'、
 // 标点与字母组词等判定全部在此；控制器状态与候选/联想呈现见
 // ChaosetController.swift。
 
@@ -322,34 +322,8 @@ extension ChaosetController {
         // 快速输入时 charactersIgnoringModifiers 对空格判定失灵（返回空/nil），
         // 会在前置守卫处透传——选词落空、空格漏进文档（2026-10-25 实机反馈）。
         // 组词中用户按空格的意图永远是「结束组词」，不应有裸空格进文档。
-        // Shift+空格：切换全角/半角标点模式（优先于首选上屏）。开关归壳本地
-        // 持有（2026-10-29 起），切换不再与 daemon 往返，状态随 punct 请求下发。
-        // 非组词状态的空格照旧放行。切换后短暂提示当前状态（三端统一反馈）。
-        // 2026-10-29 修复（输入事件审计 F1）：Shift+空格**只在输入法真正介入时**
-        // 才消费。此前无状态前提地吃掉任何应用里的 Shift+Space：游戏里
-        // Shift=冲刺/潜行、Space=跳，「按住 Shift 跳不起来」；全屏应用同理。
-        // 输入法没有任何理由拦截非组词状态的组合键，此时一律放行给宿主。
-        //
-        // 注意（2026-10-30 三端一致性整改）：联想态实际走不到本分支——上方
-        // 联想分支已把空格（含 Shift+空格）按「选当前页第一个联想词上屏」
-        // 消费，**不**切换全/半角。docs/ui-parity.md 已按实测行为修正；本分支
-        // 保留 associating 判定仅作防御，行为不变。
-        if event.keyCode == 49, event.modifierFlags.contains(.shift),
-           event.modifierFlags.contains(.command) == false,
-           event.modifierFlags.contains(.control) == false,
-           event.modifierFlags.contains(.option) == false {
-            let composing = isComposingOptimistic() || dpPending
-            let associating = !(associateCandidates?.isEmpty ?? true)
-            if composing || associating {
-                // 全/半角状态持久化：切应用/重启输入法后保持用户选择
-                // （2026-11-30 体验审查；与候选窗 toast 共用同一存储）。
-                let nextHalfWidth = !halfWidth
-                halfWidth = nextHalfWidth
-                showToast(nextHalfWidth ? "半角标点" : "全角标点", client: client)
-                return true
-            }
-            return passThrough(client)
-        }
+        // Shift+空格不再承担标点宽度切换：中文模式固定输出中文标点，英文模式
+        // 在外层直接放行；组词中它与普通空格一样确认当前预选项。
         if event.keyCode == 49, isComposing || dpPending {
             if !isLoadingCandidates, hasCandidates, let cur = current {
                 // 空格确认**页内预选项**（默认第 0 项；方向键可移动预选）。

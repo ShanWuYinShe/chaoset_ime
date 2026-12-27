@@ -213,7 +213,6 @@ void ChaosetTIP::restartEngineFromLocalState() {
     op.kind = EngineOpKind::kRebuild;
     op.base = base;
     op.text = text;
-    op.halfWidth = halfWidth_;
     submitEngineOp(op);
 }
 
@@ -271,7 +270,6 @@ void ChaosetTIP::commitPunctFallback(const EngineOp& op) {
         EngineOp rebuild;
         rebuild.kind = EngineOpKind::kRebuild;
         rebuild.text = restPending;
-        rebuild.halfWidth = halfWidth_;
         submitEngineOp(rebuild);
         render(engineCtx_);
     }
@@ -345,7 +343,6 @@ void ChaosetTIP::handleSelectPrefixFallback(const EngineResult& r) {
         rebuild.kind = EngineOpKind::kRebuild;
         rebuild.base = restComp.input;
         rebuild.text = restPending;
-        rebuild.halfWidth = halfWidth_;
         submitEngineOp(rebuild);
         render(engineCtx_);
     } else if (r.ok) {
@@ -505,7 +502,6 @@ void ChaosetTIP::applyEngineResult(const EngineResult& r) {
                 op.kind = EngineOpKind::kRebuild;
                 op.base = base;
                 op.text = text;
-                op.halfWidth = halfWidth_;
                 submitEngineOp(op);
             }
             return;
@@ -546,7 +542,6 @@ void ChaosetTIP::scheduleRebuild() {
     op.kind = EngineOpKind::kRebuild;
     op.base = base;
     op.text = text;  // base=已解码前缀，text=未解码按键（双拼不二次解码）
-    op.halfWidth = halfWidth_;
     submitEngineOp(op);
 }
 

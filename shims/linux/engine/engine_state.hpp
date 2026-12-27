@@ -192,7 +192,6 @@ private:
     bool engineActive_ = false;         // ibus 已把本引擎选为当前输入法
     bool focused_ = false;              // 当前有文本焦点（focus_in 后）
     bool activationToastShown_ = false; // 本轮启用周期内是否已提示过模式
-    bool halfWidth_ = false;
     bool assocOn_ = true;
     bool assocFlagSet_ = false;
     std::int64_t assocCheckedAt_ = 0;  // 联想开关兜底读盘的 TTL 时间戳（monotonicMs）

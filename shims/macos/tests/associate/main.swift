@@ -27,7 +27,7 @@ guard let socket = ProcessInfo.processInfo.environment["CHAOSET_SOCKET"],
 }
 
 let client = EngineClient(socketPath: socket)
-guard let comp = client.input("zhongguo", halfWidth: false), !comp.candidates.isEmpty else {
+guard let comp = client.input("zhongguo"), !comp.candidates.isEmpty else {
     fputs("FAIL: 输入 zhongguo 未返回候选\n", stderr)
     exit(1)
 }

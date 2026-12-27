@@ -597,7 +597,7 @@ check("在飞首键期间失焦：清空标记区与乐观输入",
       "opt=\(c.optimisticInput()) marked=\(m.marked)")
 c.settleEngineForTests()
 
-// ---- 体验回归（2026-11-30）：中英作用域 / 无标记区空插入 / 半角持久化 ----
+// ---- 体验回归（2026-11-30）：中英作用域 / 无标记区空插入 ----
 let defaults = UserDefaults.standard
 let savedScope = defaults.string(forKey: "ChaosetModeScope")
 let savedMode = defaults.object(forKey: "ChaosetEnglishMode")
@@ -627,10 +627,6 @@ c.clearMarkedText(mFresh)
 check("无标记区时 clearMarkedText 不发空插入", mFresh.inserted.isEmpty,
       "inserted=\(mFresh.inserted)")
 
-// 3) 全/半角标点持久化：切应用/重启输入法后保持用户选择。
-PunctWidthSetting.halfWidth = true
-check("全/半角标点持久化到 UserDefaults", PunctWidthSetting.halfWidth && c.halfWidth)
-
 restoreDefaults()
 
 // ---- 空组词标点同步上屏（微信等自研文本系统「，,」双份回归）+ 切换到
@@ -638,7 +634,8 @@ restoreDefaults()
 // 结果打出一堆字母）----
 defaults.set("system", forKey: "ChaosetModeScope")
 ModeState.setEnglish(false, bundleId: c.currentBundleId)
-c.halfWidth = false
+// 旧版曾把 Shift+空格切出的半角状态持久化为 true；新逻辑必须忽略该死键。
+defaults.set(true, forKey: "ChaosetHalfWidthPunct")
 _ = k(ev("", 53), client: m) // Esc 清空残余组词
 
 // 空组词逗号：直接 handle 不 settle——insertText 必须发生在 handle 返回前
@@ -678,19 +675,18 @@ check("双引号异步结果不二次上屏",
       m.inserted[segStart...].filter { !$0.isEmpty } == ["”"],
       "inserted=\(m.inserted[segStart...])")
 
-// 半角引号直出 ASCII 且不翻转配对：切回全角后仍是左引号。
-c.halfWidth = true
-segStart = m.inserted.count
-_ = c.handle(ev("\"", 39), client: m)
-let halfQuoteOK = m.inserted[segStart...].filter { !$0.isEmpty } == ["\""]
+// Shift+空格不再切标点宽度：组词中按普通空格确认候选，也不弹“全/半角标点”提示。
+c.activateServer(m)
 c.settleEngineForTests()
-c.halfWidth = false
+_ = k(ev("nihao", 45), client: m)
 segStart = m.inserted.count
-_ = c.handle(ev("\"", 39), client: m)
-let fullQuoteOK = m.inserted[segStart...].filter { !$0.isEmpty } == ["“"]
+ChaosetController.lastToastTextForTests = nil
+let shiftSpaceHandled = c.handle(ev(" ", 49, .shift), client: m)
 c.settleEngineForTests()
-check("半角引号直出ASCII且不翻转全角配对", halfQuoteOK && fullQuoteOK,
-      "halfOK=\(halfQuoteOK) fullOK=\(fullQuoteOK)")
+check("Shift+空格只确认候选，不再切换标点宽度",
+      shiftSpaceHandled && m.inserted[segStart...].contains(where: { !$0.isEmpty })
+      && ChaosetController.lastToastTextForTests == nil,
+      "handled=\(shiftSpaceHandled) inserted=\(m.inserted[segStart...]) toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
 
 // daemon 失败时已同步上屏的标点不得再按原 ASCII 补一遍（否则双份）。
 EnginePipeline.failureInjectionForTests = true
@@ -744,9 +740,9 @@ restoreDefaults()
 
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 101 = 89 + 空组词标点同步上屏 8（同步/不二次/句号/引号配对 3/半角不翻转/失败不补ASCII）
+// 100 = 89 + 空组词标点同步上屏 7（同步/不二次/句号/引号配对 3/Shift+空格不切宽度/失败不补ASCII）
 // + 切换激活模式提示 4。
-let expectedChecks = 101
+let expectedChecks = 100
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")

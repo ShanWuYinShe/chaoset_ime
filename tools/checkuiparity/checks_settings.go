@@ -108,6 +108,8 @@ var settingsCenterText = []string{
 // 仓库链接，防止设置中心改文案时把功能入口删掉。
 func checkSettingsSharedText(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, groupSettingsSharedText, slintApp, settingsCenterText...)
+	// 标点宽度由中英模式决定，设置中心不得重新列出已删除的 Shift+空格 宽度开关。
+	checkNotContains(fsys, problems, groupSettingsSharedText, slintApp, `Shift + 空格`)
 	// 关于页的快捷键帮助与检查更新入口依赖系统浏览器桥接，防止只加 UI 不接线。
 	checkContains(fsys, problems, groupSettingsSharedText, "shims/settings/src/events.rs",
 		"on_open_url", "crate::open_url::open_url")

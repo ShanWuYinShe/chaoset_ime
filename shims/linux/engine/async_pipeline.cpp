@@ -75,7 +75,6 @@ void IbusEngineState::submitInput(const std::string& text) {
         EngineOp op;
         op.kind = EngineOpKind::kInput;
         op.text = text;
-        op.halfWidth = halfWidth_;
         submit(std::move(op));
     }
 
@@ -83,7 +82,6 @@ void IbusEngineState::submitPunct(const std::string& key) {
         EngineOp op;
         op.kind = EngineOpKind::kPunct;
         op.text = key;
-        op.halfWidth = halfWidth_;
         submit(std::move(op));
     }
 
@@ -99,7 +97,6 @@ void IbusEngineState::submitRebuild(const std::string& base, const std::string& 
         op.kind = EngineOpKind::kRebuild;
         op.base = base;
         op.text = text;
-        op.halfWidth = halfWidth_;
         submit(std::move(op));
     }
 

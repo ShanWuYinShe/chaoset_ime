@@ -504,17 +504,6 @@ bool ChaosetTIP::wouldHandle(WPARAM vk) {
         }
     }
 
-    // Shift+空格只在输入法介入时（组词/联想）才预告吞键。
-    // 2026-10-29 修复（输入事件审计 F1）：此前无条件 return true，
-    // 任何应用里 Shift+Space 都被拦——游戏里 Shift=冲刺/潜行、Space=跳。
-    // 注意：联想态的 Shift+空格由上方联想分支先行消费——实际行为是
-    // 「选当前页第一个联想词上屏」，**不**切换全半角（三端实测一致；
-    // 2026-10-30 按实际行为修正文档与本节注释）；只有组词态才会走到
-    // handleKey 的全半角切换分支。
-    if (vk == kVkSpace && (GetKeyState(VK_SHIFT) & 0x8000)) {
-        return isComposing() || !assoc_.candidates.empty();
-    }
-
     // 只在需要打字时介入（2026-10-29 用户要求）：未组词状态下，先判
     // 该键是否与组词相关——大小写字母或标点才有「开始组词/出中文标点」
     // 的可能，其余键（数字/导航/F键/空格等）立即放行，且绝不触碰连接状态；
@@ -676,7 +665,6 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         if (alt) {
             chaoset::win::EngineOp op;
             op.kind = chaoset::win::EngineOpKind::kBackspaceWord;
-            op.halfWidth = halfWidth_;
             submitEngineOp(op);
             render(pic);
             return true;
@@ -718,7 +706,6 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         chaoset::win::EngineOp op;
         op.kind = chaoset::win::EngineOpKind::kInput;
         op.text = ch;
-        op.halfWidth = halfWidth_;
         const std::uint64_t seq = queuePendingOp(op);
         render(pic);  // 预编辑立即出现（optimisticComp 回放未应用操作），不等 daemon
         // 渲染后仍没有合成对象：当前上下文不接受 TSF 合成（Windows 11 开始菜单
@@ -772,7 +759,6 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         chaoset::win::EngineOp op;
         op.kind = chaoset::win::EngineOpKind::kInput;
         op.text = ";";
-        op.halfWidth = halfWidth_;
         const std::uint64_t seq = queuePendingOp(op);
         render(pic);
         // 与字母键同一兜底：渲染后仍无合成对象说明该上下文拒建合成，
@@ -799,7 +785,6 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
             chaoset::win::EngineOp op;
             op.kind = chaoset::win::EngineOpKind::kInput;
             op.text = "'";
-            op.halfWidth = halfWidth_;
             const std::uint64_t seq = queuePendingOp(op);
             render(pic);
             if (isComposing() && (composition_ == nullptr || !preeditWritten_)) {
@@ -812,16 +797,7 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         chaoset::win::EngineOp op;
         op.kind = chaoset::win::EngineOpKind::kPunct;
         op.text = key;
-        op.halfWidth = halfWidth_;
         submitEngineOp(op);
-        return true;
-    }
-
-    // Shift+空格：切换全角/半角标点模式（壳本地持有，不往返 daemon）。
-    if (vk == kVkSpace && (GetKeyState(VK_SHIFT) & 0x8000)) {
-        if (!isComposing() && assoc_.candidates.empty()) return false;
-        halfWidth_ = !halfWidth_;
-        showToast(halfWidth_ ? L"\u534a\u89d2\u6807\u70b9" : L"\u5168\u89d2\u6807\u70b9");
         return true;
     }
 
@@ -832,7 +808,6 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
     if (vk == kVkBackspace || vk == kVkDelete) {
         chaoset::win::EngineOp op;
         op.kind = chaoset::win::EngineOpKind::kBackspace;
-        op.halfWidth = halfWidth_;
         submitEngineOp(op);
         render(pic);
         return true;
