@@ -14,6 +14,9 @@ let bundleID = Bundle.main.object(forInfoDictionaryKey: "CFBundleIdentifier")
     as? String ?? "ime.chaoset.inputmethod.ChaosetIME"
 let server = IMKServer(name: connectionName, bundleIdentifier: bundleID)
 ChaosetController.sharedServer = server
+// 标点宽度已由中英模式决定；删除旧版“Shift+空格持久化半角标点”的死键，
+// 防止升级后继续残留令人困惑的配置。
+UserDefaults.standard.removeObject(forKey: "ChaosetHalfWidthPunct")
 
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)

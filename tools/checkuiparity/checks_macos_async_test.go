@@ -68,7 +68,7 @@ func TestCheckMacOSAsyncPipeline(t *testing.T) {
 
 	expect("IMK 回调重新同步调引擎", macKeyRouterFile,
 		"        if isCompositionChar(chars) {",
-		"        if isCompositionChar(chars) {\n            _ = engine.input(chars, halfWidth: halfWidth)",
+		"        if isCompositionChar(chars) {\n            _ = engine.input(chars)",
 		"engine.input(")
 	expect("结果应用不再按 seq 出队", macAsyncController,
 		"        while let first = pendingOps.first, first.seq <= r.op.seq {",

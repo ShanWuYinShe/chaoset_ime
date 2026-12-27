@@ -28,7 +28,6 @@ enum AssociateSetting {
         enabled = !enabled
     }
 }
-
 // MARK: - 中英状态（作用域与持久化）
 
 // 设置中心写入的中英状态作用域（docs/ui-parity.md「中英状态作用域」）。
@@ -92,18 +91,5 @@ enum ModeState {
         let next = !english(bundleId: bundleId)
         setEnglish(next, bundleId: bundleId)
         return next
-    }
-}
-
-// MARK: - 全/半角标点（壳本地持久化）
-
-// 全/半角标点开关由壳本地持有并随 punct 请求下发；状态持久化到 UserDefaults，
-// 切应用/重启输入法不再回全角（2026-11-30 体验审查）。候选窗 toast 用同一值。
-enum PunctWidthSetting {
-    static let key = "ChaosetHalfWidthPunct"
-
-    static var halfWidth: Bool {
-        get { UserDefaults.standard.bool(forKey: key) }
-        set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 }

@@ -60,7 +60,6 @@ struct EngineOp {
     std::string syllables;    // 撇号分隔音节（联想查询 / 词条分段）
     std::string aux;          // 辅助载荷（联想删除后的重查来源音节）
     bool associate = false;   // userDelete 来自联想面板（成功后按 aux 重查联想）
-    bool halfWidth = false;
     int index = 0;
 };
 

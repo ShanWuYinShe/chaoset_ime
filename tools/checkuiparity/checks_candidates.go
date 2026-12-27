@@ -523,7 +523,7 @@ func checkToastColors(fsys fs.FS, problems *[]string) {
 		"dark ? RGB(0x3A, 0x45, 0x5B) : RGB(0xE5, 0xE5, 0xE5)",
 		"SetTextColor(dc, dark ? RGB(0xF2, 0xF6, 0xFC) : RGB(0x1D, 0x1D, 0x1F))",
 		// 2026-12 重做：高 36pt、圆角 12pt；模式类提示带 22pt 状态徽章
-		// （中文/全角 = 品牌蓝 RGB(0,102,235) + 白字；英文/半角 = 中性底）。
+		// （中文 = 品牌蓝 RGB(0,102,235) + 白字；英文 = 中性底）。
 		"h_ = pt(36);",
 		"RoundRect(dc, 0, 0, w_, h_, pt(12) * 2, pt(12) * 2);",
 		"toastBadgeFor(text_, &glyph, &accent)",
@@ -541,8 +541,6 @@ func checkToastColors(fsys fs.FS, problems *[]string) {
 		"static let neutralBadgeDark = NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1)",
 		"case \"中文模式\": return Badge(glyph: \"中\", accent: true)",
 		"case \"英文模式\": return Badge(glyph: \"英\", accent: false)",
-		"case \"全角标点\": return Badge(glyph: \"全\", accent: true)",
-		"case \"半角标点\": return Badge(glyph: \"半\", accent: false)",
 		"let badgeRect = NSRect(x: 8, y: (bounds.height - ModeToastView.badgeSize) / 2,",
 		"badgePath.lineWidth = 1",
 	)

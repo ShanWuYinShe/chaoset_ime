@@ -341,7 +341,7 @@ chaosetctl.exe version
 | 原生 Direct2D + DirectWrite 候选窗（失败回退 GDI）、页内预选（左/右移动、上/下翻页、空格确认）、横向分页胶囊（左/右箭头翻页、最右设置滑杆）、学习标记、鼠标点选 | 已实现；视觉/交互静态契约由 `checkuiparity` 校验；D2D 观感需 Windows 真机验收 |
 | 中英状态指示器（任务栏「中/英」） | 单例 UI 宿主 `chaoset-ui.exe` 的唯一托盘图标；托盘显示当前输入上下文实际状态（system 权威 / process 镜像）；**可见性＝系统当前选中的输入法是否为本输入法**（失焦/无输入焦点不隐藏，切到其它输入法才隐藏）；TIP 经命名管道在 TSF 事件下上报 active 与模式，UI 宿主按 owner 事件驱动显示/隐藏（无周期定时器）；无浮动提示兜底 |
 | 设置中心（统一 Slint `chaoset-settings.exe`）：联想、学习数据、词库导入、深浅色、per-monitor DPI | 唯一设置 UI（与 macOS/Linux 共用同一份 Slint UI），由单例 UI 宿主按候选栏齿轮/托盘菜单请求启动（开始菜单/搜索等 AC 宿主里也能打开）；壳内已删除原生设置窗与回退；交互需真机验收 |
-| Shift 空按中英切换、全/半角、双拼 `;`、渐进上屏 | 编译级 + 核心行为测试；Shift 记账有静态契约断言（`checkuiparity`）；投递层仍需真机验收 |
+| Shift 空按中英切换、模式标点、双拼 `;`、渐进上屏 | 编译级 + 核心行为测试；Shift 记账有静态契约断言（`checkuiparity`）；投递层仍需真机验收 |
 | 全屏免打扰、UIA 窗口级 provider | 编译级实现 |
 | 游戏/全屏输入（UILess 宿主照常激活 + 候选默认自绘，Direct2D 失败回退 GDI，通用无宿主名单；候选/组字窗锚点取宿主写进 HIMC 的输入框位置；官方 ITfUIElementMgr 协商为显式开关 UiElementRender，UILessActivate 注册表可关） | 编译级实现；Dota 2/SDL2 游戏真机已验收打字，锚点定位待真机复核 |
 | UWP/AppContainer 细节、多会话（RDP/快切）、混合 DPI 多屏、Narrator | 待 Windows 真机验收 |
@@ -466,7 +466,7 @@ system 档托盘左键切换中英，process 档左键只显示不切换）；�
   按键记账的问题，而是宿主没在这个进程加载 TIP（需要宿主侧或 IMM32 方案）。
   另外候选窗在拿不到 `GetTextExt` 光标矩形时会退回鼠标位置，此时锚点已下移一行，
   避免候选窗盖住正在输入的文字；`caretFromMouse_` 会标记这是鼠标兜底，短暂提示
-  （半/全角等）不会因此跑到鼠标位置，只有鼠标触发的「删除该词」结果提示允许鼠标锚点。
+  不会因此跑到鼠标位置，只有鼠标触发的「删除该词」结果提示允许鼠标锚点。
 - **console（cmd/旧 PowerShell）走的是 IMM32，不是 TSF**：本壳是纯 TSF TIP，
   没有 IMM32 入口（`ImeInquire`/`ImeProcessKey`），若 `tsf.log` 里完全没有
   `activate ... host=conhost.exe`，说明 TIP 根本没被加载——那不是本 Bug，

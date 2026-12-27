@@ -25,14 +25,12 @@ namespace chaoset::win {
 volatile LONG g_liveToastWindows = 0;
 
 // 模式类提示 → 状态徽章（与 mac ModeToastView.badge(for:) 同映射）：
-// 中文模式/全角标点 = 品牌蓝徽章（#0066EB + 白字，accent=true）；
-// 英文模式/半角标点 = 中性徽章（描边色底 + 主文字色，accent=false）。
+// 中文模式 = 品牌蓝徽章（#0066EB + 白字，accent=true）；
+// 英文模式 = 中性徽章（描边色底 + 主文字色，accent=false）。
 // 其余文本（错误/状态提示）返回 false，走纯文字居中排版。
 static bool toastBadgeFor(const std::wstring& text, const wchar_t** glyph, bool* accent) {
     if (text == L"\u4e2d\u6587\u6a21\u5f0f") { *glyph = L"\u4e2d"; *accent = true; return true; }
     if (text == L"\u82f1\u6587\u6a21\u5f0f") { *glyph = L"\u82f1"; *accent = false; return true; }
-    if (text == L"\u5168\u89d2\u6807\u70b9") { *glyph = L"\u5168"; *accent = true; return true; }
-    if (text == L"\u534a\u89d2\u6807\u70b9") { *glyph = L"\u534a"; *accent = false; return true; }
     return false;
 }
 

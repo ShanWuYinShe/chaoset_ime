@@ -289,7 +289,6 @@ bool IbusEngineState::processKeyEvent(guint keyval, guint keycode, guint state) 
             }
             EngineOp op;
             op.kind = EngineOpKind::kBackspace;
-            op.halfWidth = halfWidth_;
             submit(std::move(op));
             renderOptimistic();
             return true;
@@ -327,12 +326,6 @@ bool IbusEngineState::processKeyEvent(guint keyval, guint keycode, guint state) 
             return false;
         }
         if (keyval == ' ') {
-            if ((state & IBUS_SHIFT_MASK) != 0) {
-                if (!isComposing() && !hasDpPending() && assoc_.empty()) return false;
-                halfWidth_ = !halfWidth_;
-                showToast(halfWidth_ ? "半角标点" : "全角标点");
-                return true;
-            }
             if (!isComposing() && !hasDpPending()) return false;
             if (!isLoadingCandidates() && !last_.candidates.empty() && selectCandidate(lookupIndex_)) return true;
             if (!pendingOps_.empty()) {
@@ -496,7 +489,6 @@ void IbusEngineState::sessionResetComposition() { resetComposition(); }
 void IbusEngineState::backspaceWord() {
         EngineOp op;
         op.kind = EngineOpKind::kBackspaceWord;
-        op.halfWidth = halfWidth_;
         submit(std::move(op));
         renderOptimistic();
     }

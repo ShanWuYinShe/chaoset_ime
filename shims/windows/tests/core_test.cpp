@@ -432,10 +432,8 @@ int main(int argc, char** argv) {
     Comp p1 = session.input("nihao", false);
     check(p1.ok, "标点用例前组词 nihao");
     std::string punctOut;
-    // punct 第三参数前还有个 halfWidth（2026-10-29 起全/半角开关由壳下发，
-    // f7919ae 给 core.hpp 加了该参数却漏改本测试——Windows 核心测试从那时起
-    // 编译不过，而它只在发版流水线里编译，CI 不覆盖，一直没人发现）。
-    // 这里全程用全角（halfWidth=false），与默认模式一致。
+    // punct 第三参数前是旧 IPC 兼容用的 halfWidth；现版壳固定传 false，
+    // 这里覆盖中文模式全角标点与半键随首选一起上屏的语义。
     check(session.punct(",", false, &punctOut) && punctOut == "你好，", "组词中标点 = 你好，");
     check(session.punct(".", false, &punctOut) && punctOut == "。", "空组词标点直映 。");
     check(!session.punct("@", false, &punctOut), "未知标点判失败");

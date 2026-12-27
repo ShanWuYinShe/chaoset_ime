@@ -142,7 +142,6 @@ extension ChaosetController {
     func submitInput(_ text: String) {
         var op = EngineOp(kind: .input)
         op.text = text
-        op.halfWidth = halfWidth
         submitOp(op)
     }
 
@@ -155,7 +154,6 @@ extension ChaosetController {
     func submitPunct(_ key: String) {
         var op = EngineOp(kind: .punct)
         op.text = key
-        op.halfWidth = halfWidth
         submitOp(op)
     }
 
@@ -165,20 +163,18 @@ extension ChaosetController {
     func submitPunctInsertedLocally(_ key: String) {
         var op = EngineOp(kind: .punct)
         op.text = key
-        op.halfWidth = halfWidth
         op.insertedLocally = true
         submitOp(op)
     }
 
-    /// 壳侧标点输出镜像（与引擎 punct.rs 的 PunctState::process 逐项同口径）：
-    /// 半角原样直出且不翻转引号配对；全角查表，引号按开闭交替并翻转镜像状态。
+    /// 壳侧中文标点输出镜像（与引擎 punct.rs 的 PunctState::process 逐项同口径）：
+    /// 查表输出全角标点，引号按开闭交替并翻转镜像状态。
     /// 调用方在每个标点键上都调用一次（组词中只为推进配对镜像、输出弃用，
     /// 输出仍以 daemon 结果为准；空组词时输出即同步上屏文本）。
     /// daemon 侧的对应翻转发生在 punct op 被执行时，与这里按键顺序一致；
     /// 仅当 daemon 不可达导致 punct op 失败时镜像会与 daemon 漂移一个引号
     /// ——会话全复位时两边同时清零，窗口仅限「daemon 断连期间敲过引号」。
     func localPunctText(_ key: String) -> String {
-        if halfWidth { return key }
         switch key {
         case ",": return "，"
         case ".": return "。"
@@ -212,7 +208,6 @@ extension ChaosetController {
         var op = EngineOp(kind: .rebuild)
         op.base = base
         op.text = text
-        op.halfWidth = halfWidth
         submitOp(op)
     }
 
@@ -221,7 +216,6 @@ extension ChaosetController {
         op.index = index
         op.text = text
         op.syllables = syllables
-        op.halfWidth = halfWidth
         submitOp(op)
     }
 

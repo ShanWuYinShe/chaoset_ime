@@ -39,7 +39,6 @@ struct EngineOp {
     var base: String = ""
     var text: String = ""
     var syllables: [String] = []
-    var halfWidth: Bool = false
     var index: Int = 0
     var associate: Bool = false
     var aux: String = ""
@@ -154,7 +153,7 @@ final class EnginePipeline {
         case .rebuild:
             // base=已解码前缀, text=未解码新按键；reset 自身可能超时未生效，显式置为 base 再输入。
             sessionDesynced = false
-            if let comp = client.input(op.text, halfWidth: op.halfWidth, base: op.base, rebuild: true) {
+            if let comp = client.input(op.text, base: op.base, rebuild: true) {
                 syncedConnGen = client.connGeneration
                 hadCompositionOps = comp.committedText.isEmpty && (!comp.input.isEmpty || !comp.dpPending.isEmpty)
                 res.ok = true; res.committed = comp.committedText; res.comp = comp
@@ -197,7 +196,7 @@ final class EnginePipeline {
 
         switch op.kind {
         case .input:
-            if let comp = client.input(op.text, halfWidth: op.halfWidth) {
+            if let comp = client.input(op.text) {
                 syncedConnGen = client.connGeneration
                 hadCompositionOps = comp.committedText.isEmpty && (!comp.input.isEmpty || !comp.dpPending.isEmpty)
                 res.ok = true; res.committed = comp.committedText; res.comp = comp
@@ -247,7 +246,7 @@ final class EnginePipeline {
                 sessionDesynced = true
             }
         case .punct:
-            if let committed = client.punct(op.text, halfWidth: op.halfWidth) {
+            if let committed = client.punct(op.text) {
                 syncedConnGen = client.connGeneration
                 hadCompositionOps = false
                 res.ok = true; res.committed = committed

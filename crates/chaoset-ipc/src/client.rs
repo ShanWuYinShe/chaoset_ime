@@ -126,7 +126,8 @@ impl Client {
         self.call_raw("ping", None).map(|_| ())
     }
 
-    /// 追加输入。half_width 是壳的全/半角标点状态，只对本次请求生效。
+    /// 追加输入。half_width 是旧协议兼容参数，只对本次请求生效；现版三端壳
+    /// 固定传 false，中文标点由中文模式统一决定。
     pub fn input(&mut self, text: &str, half_width: bool) -> Result<Composition> {
         self.call_typed("input", Some(json!({ "text": text, "half": half_width })))
     }

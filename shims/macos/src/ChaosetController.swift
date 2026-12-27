@@ -71,16 +71,11 @@ final class ChaosetController: IMKInputController {
         get { ModeState.english(bundleId: currentBundleId) }
         set { ModeState.setEnglish(newValue, bundleId: currentBundleId) }
     }
-    /// 全/半角标点开关：壳本地持有并持久化（2026-11-30 起），随 punct 请求下发。
-    var halfWidth: Bool {
-        get { PunctWidthSetting.halfWidth }
-        set { PunctWidthSetting.halfWidth = newValue }
-    }
     /// 全角引号开闭配对的壳侧镜像（与 daemon PunctState 并行推进）：空组词
     /// 标点要在按键当下同步上屏，输出必须当下算出；组词中标点仍由 daemon
     /// 计算，但配对翻转同样要在按键顺序上同步推进，两边才不漂移。只在
     /// 会话全复位（resetEnginePipeline(keepLearning:false)）时清零，与引擎
-    /// Session::reset 清 PunctState 的时机一致；半角直出不参与配对。
+    /// Session::reset 清 PunctState 的时机一致。
     var punctDoubleQuoteOpen = false
     var punctSingleQuoteOpen = false
     var shiftArmed = false
@@ -334,7 +329,7 @@ final class ChaosetController: IMKInputController {
 
     // MARK: - 展示
 
-    /// 在光标附近短暂显示模式提示（中英/全半角切换反馈，三端统一）；
+    /// 在光标附近短暂显示模式提示（中英切换反馈，三端统一）；
     /// 光标矩形取不到时退回鼠标位置。
     func showToast(_ text: String, client: (any IMKTextInput)?) {
         Self.lastToastTextForTests = text

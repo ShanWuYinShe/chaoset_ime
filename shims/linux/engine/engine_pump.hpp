@@ -51,7 +51,6 @@ struct EngineOp {
     std::vector<std::string> sylls;      // 联想查询/联想上屏的音节序列
     std::string aux;                     // 联想删除后重查的来源音节串
     bool associate = false;              // userDelete：来源是联想面板
-    bool halfWidth = false;
     int index = 0;                       // selectPrefix 下标
 };
 

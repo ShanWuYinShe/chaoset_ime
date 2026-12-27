@@ -154,8 +154,7 @@ void EnginePump::run() {
             if (op.kind == EngineOpKind::kInput && shuangpinMode_.load() == 0) {
                 while (!queue_.empty()) {
                     const EngineOp& next = queue_.front();
-                    if (next.kind != EngineOpKind::kInput || next.epoch != op.epoch ||
-                        next.halfWidth != op.halfWidth) {
+                    if (next.kind != EngineOpKind::kInput || next.epoch != op.epoch) {
                         break;
                     }
                     op.text += next.text;
@@ -237,14 +236,14 @@ EngineResult EnginePump::exec(const EngineOp& op) {
     std::vector<std::string> sylls;
     switch (op.kind) {
         case EngineOpKind::kInput: {
-            chaoset::Comp c = session_.input(op.text, op.halfWidth);
+            chaoset::Comp c = session_.input(op.text, false);
             ok = c.ok;
             r.comp = c;
             break;
         }
         case EngineOpKind::kRebuild: {
             // op.base 是已确认/已解码前缀（双拼不二次解码），op.text 是未解码按键。
-            chaoset::Comp c = session_.input(op.text, op.halfWidth, op.base.c_str());
+            chaoset::Comp c = session_.input(op.text, false, op.base.c_str());
             ok = c.ok;
             r.comp = c;
             break;
@@ -281,7 +280,7 @@ EngineResult EnginePump::exec(const EngineOp& op) {
         }
         case EngineOpKind::kPunct: {
             std::string committed;
-            ok = session_.punct(op.text, op.halfWidth, &committed);
+            ok = session_.punct(op.text, false, &committed);
             r.committed = committed;
             break;
         }
