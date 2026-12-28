@@ -81,7 +81,7 @@ launchctl print "gui/$(id -u)/ime.chaoset.daemon" | grep -E 'state|last exit'
 # 系统是否高负载、是否多个 daemon 在抢单实例锁。
 ```
 
-现行实现（三端契约见 `AGENTS.md`「零阻塞契约」与 `docs/ui-parity.md`）：
+现行实现（三端契约见 `chaoset-architecture` skill「零阻塞契约」与 `docs/ui-parity.md`）：
 
 - **读路径无硬超时**：请求完整发出后一直等 daemon 回包——macOS 异步管线
   `unboundedRead`（`DaemonTransport.swift` 用 `poll` 等数据或 `abort()` 唤醒）、
@@ -348,8 +348,8 @@ GitHub runner 本身就是一次性 VM，再套 docker 要多花时间拉镜像�
 - **本机 OrbStack**：Docker 默认按 `docker-workflow` 的远端执行口径，本机 OrbStack
   只在远端不可用时兜底，需手动打开、用完退出；它直连本机文件系统，脚本可直接跑。
 - **默认远端 Docker（WSL over SSH）**：`-v` 里的 macOS 路径在远端不存在，容器会挂到
-  空目录、构建必然失败——先 `offload sync <仓库目录> <远端子目录>` 同步到
-  `/home/liyou/work/<项目>`，在远端用**远端路径**执行同一脚本（与 `docker-workflow`
+  空目录、构建必然失败——先 `offloadctl sync <仓库目录>` 同步到远端工作区，在远端用
+  `offloadctl` 对应的工作区路径执行同一脚本（与 `docker-workflow`
   「compose 带 bind mount 时必须在远端执行」同口径）。
 
 预演完清理容器（`docker rm -f chaoset-ibus`），不作为常规验证路径。
