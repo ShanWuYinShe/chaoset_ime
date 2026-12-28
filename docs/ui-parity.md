@@ -780,7 +780,9 @@ daemon**。daemon 慢或挂起只影响候选刷新，不会按住 ibus 主循�
 - **每 engine 实例一个 `EnginePump` 线程**（`engine_pump.*`）：独占自己的 daemon
   连接（组词会话按连接隔离，同进程多个 engine 不能共用）、FIFO 执行、`setDeadlineMs(0)`
   无限期异步等待响应（`poll` + `abort()` 停机唤醒）、连不上时冷却期外异步拉起。
-  主循环只入队，工作线程绝不触碰 ibus API。
+  主循环只入队，工作线程绝不触碰 ibus API。启动前的 `warmConnect` 与引擎线程的
+  单次连接探测都用临时 `O_NONBLOCK` 的 Unix `connect`：不能立即完成就关闭并交给
+  后续冷却重试，backlog 已满时绝不阻塞 ibus 主循环。
 - **乐观预编辑与 `"..."` 加载占位**：按键只做三件事——操作压入 `pendingOps_`、用
   `optimisticComp()` 立即渲染、投递引擎线程。在 `isLoadingCandidates()` 期间调用
   `showLoadingLookup()` 在 lookup 展示单条无高亮/无键帽的 `"..."` 占位；结果到达

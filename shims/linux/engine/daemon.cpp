@@ -87,6 +87,14 @@ bool UnixTransport::connectSocket() {
     if (aborted_.load()) return false;
     const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
     if (fd < 0) return false;
+    // 单次探测必须真正非阻塞：warmConnect 在主循环线程调用，若对端 backlog 已满，
+    // 阻塞 connect 会按住整个 ibus 主循环。这里把 fd 临时切到 O_NONBLOCK，connect
+    // 不能立即完成就立刻失败交给引擎线程按冷却重试；成功后恢复原属性供阻塞 I/O 使用。
+    const int flags = ::fcntl(fd, F_GETFL, 0);
+    if (flags < 0 || ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) != 0) {
+        ::close(fd);
+        return false;
+    }
     const int sndMs = deadlineMs_ > 0 ? deadlineMs_ : 300;
     struct timeval tv {};
     tv.tv_sec = sndMs / 1000;
@@ -100,6 +108,10 @@ bool UnixTransport::connectSocket() {
     if (path_.size() >= sizeof(addr.sun_path)) { ::close(fd); return false; }
     std::memcpy(addr.sun_path, path_.c_str(), path_.size() + 1);
     if (::connect(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) != 0) {
+        ::close(fd);
+        return false;
+    }
+    if (::fcntl(fd, F_SETFL, flags) != 0) {
         ::close(fd);
         return false;
     }

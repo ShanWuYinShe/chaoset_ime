@@ -69,7 +69,8 @@ public:
     bool ensureReady();
     // 引擎线程专用：单次非阻塞探测并在首次/冷却期外异步拉起 daemon，绝不休眠等待。
     bool tryConnectOrSpawn();
-    // 单次非阻塞连接探测：不等待、不拉起 daemon（主循环线程可用）。
+    // 单次非阻塞连接探测：临时 O_NONBLOCK connect，不能立即完成即失败，不等待、
+    // 不拉起 daemon（主循环线程可用）。
     bool tryConnectOnce() { return connectOnce(); }
     bool connected() const { return transport_.connected(); }
     void closeConn() { transport_.closeConn(); }
