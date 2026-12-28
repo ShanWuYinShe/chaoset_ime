@@ -5,7 +5,7 @@
 ## 未发布
 
 - **修复(Linux/零阻塞)：Unix socket 连接探测不再阻塞 ibus 主循环**：`UnixTransport::connectSocket` 原先直接调用阻塞 `connect()`，而 `warmConnect` 在 ibus 主循环线程调用它；对端 socket backlog 已满时会把整个输入法主循环按住。现在连接前临时设置 `O_NONBLOCK`，不能立即完成就关闭并交由引擎线程按冷却重试，成功后恢复原 fd 属性；新增真实满 backlog 回归（子进程调用必须在 500ms 内返回）与静态契约。
-- **修复(引擎/性能)：旧用户词分段推断接入共享搜索预算**：缺少 `segs` 的历史/导入学习记录在选词或联想时会用 `infer_segs` 做 O(n²) 词典切分查询，且每次 `contains_word` 都重新拿一份步数预算；异常大的旧记录可长时间占住 daemon 引擎线程。现在 `contains_word` 提供共享预算版本，`infer_segs` 全程使用同一 `MAX_SEARCH_STEPS`，预算耗尽立即保守按普通词处理，不带着不完整 DP 猜边界。
+- **修复(引擎/性能)：旧用户词分段推断与纠错组合查询接入共享搜索预算**：缺少 `segs` 的历史/导入学习记录在选词或联想时会用 `infer_segs` 做 O(n²) 词典切分查询，且每次 `contains_word` 都重新拿一份步数预算；异常大的旧记录可长时间占住 daemon 引擎线程。现在 `contains_word` 提供共享预算版本，`infer_segs` 全程使用同一 `MAX_SEARCH_STEPS`，预算耗尽立即保守按普通词处理，不带着不完整 DP 猜边界；纠错组合后的整词存在性判定也复用当前查询预算。
 
 ## v0.7.14（2026-12-27）
 
