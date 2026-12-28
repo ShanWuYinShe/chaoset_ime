@@ -195,7 +195,19 @@ impl Session {
     /// 推断学习词条的分段（Go inferSegs）：整句记录没有 Segs 时的兼容路径。
     /// 要求逐字对应音节、**每个分段都是词典词**、且能切成 ≥2 段；切不出或
     /// 本身已是词典词（普通词）时返回空（宁可当普通词，也不臆造边界）。
+    /// 与候选搜索共用确定性步数预算；预算耗尽时保守返回空，绝不带着不完整
+    /// DP 结果猜边界。
     pub(super) fn infer_segs(&self, word: &str, syllables: &[String]) -> Vec<String> {
+        let mut budget = crate::SearchBudget::new(crate::MAX_SEARCH_STEPS);
+        self.infer_segs_with_budget(word, syllables, &mut budget)
+    }
+
+    fn infer_segs_with_budget(
+        &self,
+        word: &str,
+        syllables: &[String],
+        budget: &mut crate::SearchBudget,
+    ) -> Vec<String> {
         if syllables.is_empty() {
             return Vec::new();
         }
@@ -204,7 +216,13 @@ impl Session {
             return Vec::new();
         }
         let syl_refs: Vec<&str> = syllables.iter().map(|s| s.as_str()).collect();
-        if self.dict.contains_word(word, &syl_refs) {
+        if self
+            .dict
+            .contains_word_budgeted(word, &syl_refs, budget)
+        {
+            return Vec::new();
+        }
+        if budget.is_exhausted() {
             return Vec::new();
         }
         let n = runes.len();
@@ -212,12 +230,21 @@ impl Session {
         let mut prev = vec![0usize; n + 1];
         best[0] = 0;
         for pos in 0..n {
+            if budget.is_exhausted() {
+                return Vec::new();
+            }
             if best[pos] == i32::MAX {
                 continue;
             }
             for k in 1..=(n - pos) {
+                if budget.is_exhausted() {
+                    return Vec::new();
+                }
                 let seg: String = runes[pos..pos + k].iter().collect();
-                if !self.dict.contains_word(&seg, &syl_refs[pos..pos + k]) {
+                if !self
+                    .dict
+                    .contains_word_budgeted(&seg, &syl_refs[pos..pos + k], budget)
+                {
                     continue;
                 }
                 if best[pos] + 1 < best[pos + k] {
@@ -366,6 +393,19 @@ mod tests {
 
     fn fresh(user: Option<Arc<UserDict>>) -> Session {
         Session::new(common_dict(), user)
+    }
+
+    /// 旧记录缺少 segs 时的分段推断必须受共享步数预算约束；异常大的记录在
+    /// 预算耗尽后立即保守返回空，而不是继续 O(n²) 次词典查询。
+    #[test]
+    fn infer_segs_uses_shared_search_budget() {
+        let sess = fresh(None);
+        let word = "啊".repeat(512);
+        let syllables = vec!["a".to_string(); 512];
+        let mut budget = crate::SearchBudget::new(8);
+        let segs = sess.infer_segs_with_budget(&word, &syllables, &mut budget);
+        assert!(segs.is_empty(), "预算耗尽必须保守按普通词处理");
+        assert!(budget.is_exhausted(), "解析大记录必须消耗并停在同一预算上");
     }
 
     fn pick(comp: &Composition, text: &str, syllables: &str) -> usize {

@@ -337,7 +337,37 @@ impl Dictionary {
     /// 错拼 DP 用它排除「整词本身已是词条」的组合（如 你好 = 你+好），
     /// 否则会给整词候选补上分段、改变上屏学习语义。
     pub fn contains_word(&self, word: &str, syllables: &[&str]) -> bool {
-        self.exact_words(syllables).iter().any(|e| e.word == word)
+        let mut budget = SearchBudget::new(MAX_SEARCH_STEPS);
+        self.contains_word_budgeted(word, syllables, &mut budget)
+    }
+
+    /// 与 `contains_word` 相同，但共用调用方的确定性搜索预算；预算耗尽按未命中
+    /// 处理，避免旧用户词的分段推断在异常大记录上无限展开。
+    pub(crate) fn contains_word_budgeted(
+        &self,
+        word: &str,
+        syllables: &[&str],
+        budget: &mut SearchBudget,
+    ) -> bool {
+        let mut node = &self.trie;
+        for syll in syllables {
+            if !budget.tick() {
+                return false;
+            }
+            match node.children.get(*syll) {
+                Some(next) => node = next,
+                None => return false,
+            }
+        }
+        for &idx in &node.exact_words {
+            if !budget.tick() {
+                return false;
+            }
+            if self.entries[idx].word == word {
+                return true;
+            }
+        }
+        false
     }
     /// 按「拼音连写 == 输入」匹配词库里已有的词条（Go Dictionary.QueryJoinedPinyin）。
     ///
