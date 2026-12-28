@@ -331,6 +331,8 @@ git status --short                            # 确认改动回来了
 5. 旧数据没有 `segs` 时用主词典切分推断边界（`infer_segs`），推断不出按普通词
    处理；推断必须用「分段数最少」DP，**不能用最长词贪心**（词典里「天星」这类
    长词会把「天星期一」切成 [天星,期,一]，联想上屏「天」后丢失「星期一」）。
+   推断与候选搜索共用 `MAX_SEARCH_STEPS` 步数预算，耗尽时保守按普通词处理，
+   不能在异常大的旧记录上退化成无界 O(n²) 查询。
 
 回归测试必须双向（`session.rs::test_user_sentence_not_prefix_candidate`、
 `test_associate_sentence_only_at_segment_boundary`）：正向证明完整输入时学到的
