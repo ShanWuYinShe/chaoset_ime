@@ -42,7 +42,7 @@ CandidatePanelController.onResignKey = { activeController?.abandonSessionOnFocus
   清掉客户端 marked 区（`clearMarkedText` 有「忽略空插入」客户端兜底）；
 - 自己进程激活要忽略（`nonactivatingPanel` 理论上不会成为前台应用，但不做假设）；
 - **禁止**为此引入 `CGEventTap` / 辅助功能权限 / 全局键鼠钩子：候选窗只是普通窗口，
-  没有特权（见 AGENTS.md「候选窗没有特权」）。
+  没有特权（见 `chaoset-architecture` skill 的「候选窗没有特权」契约）。
 
 ## 三、三个会让改动白做的坑
 
