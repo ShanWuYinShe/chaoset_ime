@@ -53,6 +53,13 @@ sh shims/linux/engine/build.sh "$WORK/chaoset-engine"
 cargo build --release --bin chaosetd --manifest-path crates/Cargo.toml
 cp crates/target/release/chaosetd "$WORK/chaosetd"
 
+echo "==> Unix connect 非阻塞回归（填满 backlog 不得阻塞）"
+g++ -std=c++17 -O2 -Wall -Wextra -pthread -Ishims/linux/engine -Ishims/common/ipc \
+  shims/linux/tests/daemon_connect_test.cpp shims/linux/engine/daemon.cpp \
+  shims/common/ipc/core.cpp \
+  $(pkg-config --cflags --libs glib-2.0) -o "$WORK/daemon_connect_test"
+"$WORK/daemon_connect_test"
+
 # ---- 设置启动器 ----
 # Linux 设置窗已统一为 Slint 设置中心（chaoset-settings）；/usr/share/chaoset/
 # chaoset-setup 只是纯 POSIX C 启动器。这里验证它确实 exec chaoset-settings 并

@@ -110,6 +110,21 @@ func checkLinuxAsyncPipeline(fsys fs.FS, problems *[]string) {
 		"cv_.wait(", "queue_.pop_front();", "notify_()", "joinOk_ = false")
 	checkContains(fsys, problems, group, "shims/linux/engine/daemon.cpp",
 		"::poll(pfds", "void UnixTransport::abort()")
+	if body, line, ok := cppFunctionBody(stripCppComments(mustRead(fsys,
+		"shims/linux/engine/daemon.cpp")), "bool UnixTransport::connectSocket()"); ok {
+		need("shims/linux/engine/daemon.cpp", "connectSocket", body,
+			"O_NONBLOCK", "::connect(", "F_SETFL, flags")
+		nonblock := strings.Index(body, "O_NONBLOCK")
+		connect := strings.Index(body, "::connect(")
+		if nonblock < 0 || connect < 0 || nonblock > connect {
+			fail("shims/linux/engine/daemon.cpp 的 connectSocket（约第 %d 行）没有在 connect 前设置 O_NONBLOCK——warmConnect 会阻塞 ibus 主循环", line)
+		}
+		if !strings.Contains(body[connect:], "F_SETFL, flags") {
+			fail("shims/linux/engine/daemon.cpp 的 connectSocket（约第 %d 行）连接成功后没有恢复 fd 阻塞属性", line)
+		}
+	} else {
+		fail("shims/linux/engine/daemon.cpp 找不到 connectSocket 定义（签名变了？需同步更新本检查）")
+	}
 	pumpCode := stripCppComments(mustRead(fsys, linuxPumpCpp))
 	for _, bad := range []string{"ibus_", "IBus"} {
 		if strings.Contains(pumpCode, bad) {

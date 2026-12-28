@@ -90,6 +90,8 @@ func TestCheckLinuxAsyncPipelineMutations(t *testing.T) {
 		"    daemon_.setDeadlineMs(0);",
 		"    daemon_.setDeadlineMs(200);",
 		"daemon_.setDeadlineMs(0);")
+	expect("Unix connect 退回阻塞", "shims/linux/engine/daemon.cpp",
+		"flags | O_NONBLOCK", "flags", "O_NONBLOCK")
 	expect("加载占位退化", linuxAsync,
 		"showLoadingLookup();",
 		"updateLookupTable(disp);",
