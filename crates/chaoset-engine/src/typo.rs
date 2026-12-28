@@ -187,8 +187,11 @@ pub(crate) fn composed_phrase_entries_budgeted(
         // 整词本身在词库里存在时跳过：常规 typo 查询会以整词候选给出，
         // 绝不能在这里给它补分段（会改变上屏学习语义）。
         let syll_refs: Vec<&str> = p.syllables.iter().map(|s| s.as_str()).collect();
-        if dict.contains_word(&word, &syll_refs) {
+        if dict.contains_word_budgeted(&word, &syll_refs, budget) {
             continue;
+        }
+        if budget.is_exhausted() {
+            break;
         }
         filtered.push(p.clone());
     }

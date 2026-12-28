@@ -54,6 +54,24 @@ fn test_joined_search_stops_at_search_budget() {
 }
 
 #[test]
+fn test_contains_word_obeys_shared_budget() {
+    let mut dict = Dictionary::new();
+    dict.insert(WordEntry {
+        word: "你好".to_string(),
+        syllables: vec!["ni".to_string(), "hao".to_string()],
+        freq: 5000,
+    });
+    dict.sort_nodes();
+
+    let mut tight = crate::SearchBudget::new(1);
+    assert!(!dict.contains_word_budgeted("你好", &["ni", "hao"], &mut tight));
+    assert!(tight.is_exhausted());
+    let mut enough = crate::SearchBudget::new(8);
+    assert!(dict.contains_word_budgeted("你好", &["ni", "hao"], &mut enough));
+    assert!(!enough.is_exhausted());
+}
+
+#[test]
 fn test_dict_exact_and_prefix() {
     let mut dict = Dictionary::new();
     dict.insert(WordEntry {
