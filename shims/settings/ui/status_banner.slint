@@ -12,14 +12,19 @@ export component StatusBanner inherits Rectangle {
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
-        padding-top: 8px;
-        padding-bottom: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
         spacing: 9px;
         Rectangle {
-            width: 3px;
+            width: 14px;
             height: 100%;
-            border-radius: 1.5px;
-            background: root.is_error ? Theme.danger : Theme.accent;
+            Image {
+                y: (parent.height - 14px) / 2;
+                width: 14px;
+                height: 14px;
+                source: @image-url("icons/info.svg");
+                colorize: root.is_error ? Theme.danger : Theme.accent_text;
+            }
         }
         Text {
             text: root.text;

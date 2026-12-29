@@ -247,7 +247,7 @@ void CandidateWindow::onPaint(HWND hwnd) {
         RECT pageRc{pagerCapRect_.left + pt(22, dpi), pagerCapRect_.top,
                     pagerCapRect_.right - pt(22, dpi), pagerCapRect_.bottom};
         SetTextColor(memDC, theme.text);
-        HFONT pageFont = CreateFontW(-MulDiv(10, dpi, 72), 0, 0, 0, 600, FALSE, FALSE, FALSE,
+        HFONT pageFont = CreateFontW(-MulDiv(21, dpi, 144), 0, 0, 0, 600, FALSE, FALSE, FALSE,
                                      DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                      CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
         HGDIOBJ prevFontObj = pageFont != nullptr ? SelectObject(memDC, pageFont) : nullptr;

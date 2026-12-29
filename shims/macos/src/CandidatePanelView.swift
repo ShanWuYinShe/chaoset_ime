@@ -254,7 +254,7 @@ final class CandidatePanelView: NSView {
             // 平静的次要占位文字：无亮蓝胶囊、无键帽、无学习星标、不可点击。
             ("..." as NSString).draw(
                 at: NSPoint(x: Layout.padding + Layout.firstPadLeft,
-                            y: Layout.padding + (textH - textLineH) / 2),
+                            y: (bounds.height - textLineH) / 2),
                 withAttributes: [.font: textFont, .foregroundColor: theme.pageColor]
             )
         }
