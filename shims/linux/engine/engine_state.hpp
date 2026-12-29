@@ -72,6 +72,8 @@ std::int64_t monotonicMs();
 void backspaceLocally(chaoset::Comp& comp, std::string& pending, bool shuangpin, bool bySyllable);
 
 
+class IbusEngineState;
+struct ResultWake;
 void scheduleResultsIdle(const std::shared_ptr<ResultWake>& wake);
 
 // 工作线程只置 scheduled 并投一个 idle 源；主循环取结果。state 在析构时置空，
