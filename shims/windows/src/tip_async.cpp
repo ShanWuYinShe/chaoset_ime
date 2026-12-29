@@ -58,8 +58,15 @@ void ChaosetTIP::setEngineContext(ITfContext* pic) {
 std::uint64_t ChaosetTIP::queuePendingOp(EngineOp op) {
     op.epoch = engineEpoch_;
     op.seq = ++engineSeq_;
+    if (pendingOps_.empty()) pendingSinceMs_ = GetTickCount64();
     pendingOps_.push_back(op);
     return op.seq;
+}
+
+// 首屏 loading 占位的 100ms 宽限期：已有真实候选时从不显示占位，只有尚无候选可展示
+// 且在飞请求超过宽限期时才显示 `...`，避免每次击键都闪一次占位。
+bool ChaosetTIP::pendingLoadingGraceElapsed() const {
+    return pendingSinceMs_ == 0 || GetTickCount64() - pendingSinceMs_ >= 100;
 }
 
 void ChaosetTIP::dispatchPendingOp(std::uint64_t seq) {
@@ -76,6 +83,7 @@ void ChaosetTIP::dropPendingOp(std::uint64_t seq) {
     for (auto it = pendingOps_.begin(); it != pendingOps_.end(); ++it) {
         if (it->seq == seq) {
             pendingOps_.erase(it);
+            if (pendingOps_.empty()) pendingSinceMs_ = 0;
             return;
         }
     }
@@ -387,6 +395,7 @@ void ChaosetTIP::applyEngineResult(const EngineResult& r) {
     // 成功结果按 seq 顺序到达：seq <= 本结果的乐观项都已被引擎覆盖（失败请求
     // 也已包含在重建整串里），出队后再应用本次结果。
     while (!pendingOps_.empty() && pendingOps_.front().seq <= r.op.seq) pendingOps_.pop_front();
+    if (pendingOps_.empty()) pendingSinceMs_ = 0;
     engineLost_ = false;
     ITfContext* ctx = engineCtx_;
     switch (r.op.kind) {
@@ -552,6 +561,7 @@ void ChaosetTIP::scheduleRebuild() {
 void ChaosetTIP::resetEnginePipeline(bool newSession) {
     ++engineEpoch_;
     pendingOps_.clear();
+    pendingSinceMs_ = 0;
     comp_.dpPending.clear();
     engineLost_ = false;
     lastRebuildTick_ = 0;

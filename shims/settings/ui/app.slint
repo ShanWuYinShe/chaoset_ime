@@ -1,6 +1,8 @@
 import { Theme } from "tokens.slint";
 export { Theme }
+import { ScrollView } from "std-widgets.slint";
 import { ChaosSwitch, SwitchRow, ChoicePill, ChaosButton, Card, ShortcutRow, NavItem, PageHeader } from "components.slint";
+import { StatusBanner } from "status_banner.slint";
 import { CandidatePreview } from "candidate_preview.slint";
 
 export component MainWindow inherits Window {
@@ -20,9 +22,12 @@ export component MainWindow inherits Window {
     in-out property <string> mode_scope: "system"; // system | process
     in-out property <string> current_theme: "system"; // system | light | dark
     in-out property <string> user_stats_text: "正在读取统计信息...";
-    // 设置读写失败提示：读失败不得用默认值冒充，写失败不得假装成功。
+    // 全局状态横幅：设置读写失败 / 词库·学习数据操作结果（所有页统一位置显示）。
+    // 读失败不得用默认值冒充，写失败不得假装成功；status_is_error 控制错误/信息样式。
     in-out property <string> status_text: "";
+    in-out property <bool> status_is_error: true;
     in-out property <string> version_text: "Chaoset 版本";
+    in-out property <string> version_number: "";
 
     // 回调事件（由 Rust 宿主监听执行）
     callback associate_toggled(bool);
@@ -69,6 +74,7 @@ export component MainWindow inherits Window {
                         source: @image-url("icons/app.svg");
                         width: 26px;
                         height: 26px;
+                        accessible-role: none;
                     }
                     VerticalLayout {
                         spacing: 0px;
@@ -81,7 +87,7 @@ export component MainWindow inherits Window {
                         }
                         Text {
                             text: "设置中心";
-                            font-size: 9.5px;
+                            font-size: 10px;
                             color: Theme.text_secondary;
                         }
                     }
@@ -114,13 +120,33 @@ export component MainWindow inherits Window {
                     height: 1px;
                     background: Theme.divider;
                 }
-                Text {
-                    text: root.version_text;
-                    width: 100%;
-                    font-size: 9.5px;
-                    color: Theme.text_secondary;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
+                // 版本区：标签与版本值分两行显示，长版本号（日期-commit hash）完整可见且不拆开「Chaoset 版本」。
+                VerticalLayout {
+                    spacing: 1px;
+                    alignment: center;
+                    Text {
+                        text: "Chaoset 版本";
+                        width: 100%;
+                        font-size: 9.5px;
+                        color: Theme.text_secondary;
+                        horizontal-alignment: center;
+                    }
+                    if root.version_number != "" : Text {
+                        text: root.version_number;
+                        width: 100%;
+                        font-size: 9px;
+                        color: Theme.text_secondary;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    if root.version_number == "" : Text {
+                        text: root.version_text;
+                        width: 100%;
+                        font-size: 9px;
+                        color: Theme.text_secondary;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }
@@ -137,7 +163,7 @@ export component MainWindow inherits Window {
                 width: 380px;
                 height: 380px;
                 border-radius: 190px;
-                background: @radial-gradient(circle, Theme.is_dark ? rgba(0, 102, 235, 0.22) : rgba(0, 122, 255, 0.12) 0%, Theme.is_dark ? rgba(0, 102, 235, 0.0) : rgba(0, 122, 255, 0.0) 68%);
+                background: @radial-gradient(circle, Theme.dark ? rgba(0, 102, 235, 0.22) : rgba(0, 122, 255, 0.12) 0%, Theme.dark ? rgba(0, 102, 235, 0.0) : rgba(0, 122, 255, 0.0) 68%);
             }
 
             VerticalLayout {
@@ -145,275 +171,284 @@ export component MainWindow inherits Window {
                 padding-right: 20px;
                 padding-top: 10px;
                 padding-bottom: 8px;
+                spacing: 6px;
 
-                // Page 0: 输入页
-                if root.current_page == 0 : VerticalLayout {
-                    spacing: 8px;
-                    alignment: start;
-
-                    PageHeader {
-                        title: "输入";
-                        subtitle: "按你的习惯调整输入体验";
-                    }
-
-                    Card {
-                        title: "输入行为";
-                        icon: @image-url("icons/input.svg");
-                        hint: "选词后展示续接候选；模糊音可混用；双拼两键一音节；修改后自动重启。";
-
-                        SwitchRow {
-                            label: "词组联想";
-                            checked: root.associate_enabled;
-                            toggled(val) => { root.associate_toggled(val); }
-                        }
-                        SwitchRow {
-                            label: "模糊音";
-                            checked: root.fuzzy_enabled;
-                            toggled(val) => { root.fuzzy_toggled(val); }
-                        }
-                        Text {
-                            text: "双拼方案";
-                            font-size: 13px;
-                            color: Theme.text_primary;
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ChoicePill {
-                                text: "全拼";
-                                selected: root.shuangpin == "";
-                                clicked => { root.shuangpin_changed(""); }
-                            }
-                            ChoicePill {
-                                text: "自然码";
-                                selected: root.shuangpin == "zrm";
-                                clicked => { root.shuangpin_changed("zrm"); }
-                            }
-                            ChoicePill {
-                                text: "微软";
-                                selected: root.shuangpin == "mspy";
-                                clicked => { root.shuangpin_changed("mspy"); }
-                            }
-                            ChoicePill {
-                                text: "小鹤";
-                                selected: root.shuangpin == "flypy";
-                                clicked => { root.shuangpin_changed("flypy"); }
-                            }
-                        }
-                    }
-
-                    Card {
-                        title: "中英状态";
-                        icon: @image-url("icons/lang.svg");
-                        hint: "切一次所有程序都生效（推荐）；每进程则各自独立。";
-
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ChoicePill {
-                                text: "全局共享";
-                                selected: root.mode_scope == "system";
-                                clicked => { root.mode_scope_changed("system"); }
-                            }
-                            ChoicePill {
-                                text: "每进程独立";
-                                selected: root.mode_scope == "process";
-                                clicked => { root.mode_scope_changed("process"); }
-                            }
-                        }
-                    }
-
-                    Card {
-                        title: "外观主题";
-                        icon: @image-url("icons/theme.svg");
-
-                        HorizontalLayout {
-                            spacing: 8px;
-                            ChoicePill {
-                                text: "跟随系统";
-                                selected: root.current_theme == "system";
-                                clicked => { root.theme_changed("system"); }
-                            }
-                            ChoicePill {
-                                text: "浅色";
-                                selected: root.current_theme == "light";
-                                clicked => { root.theme_changed("light"); }
-                            }
-                            ChoicePill {
-                                text: "深色";
-                                selected: root.current_theme == "dark";
-                                clicked => { root.theme_changed("dark"); }
-                            }
-                        }
-                        CandidatePreview {}
-                    }
-                    Rectangle { vertical-stretch: 1; }
-                }
-
-                // Page 1: 词库页
-                if root.current_page == 1 : VerticalLayout {
-                    spacing: 10px;
-                    alignment: start;
-
-                    PageHeader {
-                        title: "词库";
-                        subtitle: "本地学习数据与扩展词库";
-                    }
-
-                    Card {
-                        title: "学习数据";
-                        icon: @image-url("icons/learning.svg");
-                        hint: "学习数据仅保存在本机，用于调频与词组联想；清空后不可恢复。";
-
-                        Rectangle {
-                            border-radius: Theme.control_radius;
-                            background: Theme.control_bg;
-                            border-width: 1px;
-                            border-color: Theme.divider;
-                            VerticalLayout {
-                                padding-left: 12px;
-                                padding-right: 12px;
-                                padding-top: 11px;
-                                padding-bottom: 11px;
-                                alignment: start;
-                                Text {
-                                    text: root.user_stats_text;
-                                    font-size: 12.5px;
-                                    font-weight: 500;
-                                    color: Theme.text_primary;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: 10px;
-                            ChaosButton {
-                                text: "清空学习数据";
-                                danger: true;
-                                horizontal-stretch: 1;
-                                clicked => { root.clear_userdict_clicked(); }
-                            }
-                            ChaosButton {
-                                text: "导出学习数据…";
-                                horizontal-stretch: 1;
-                                clicked => { root.export_userdict_clicked(); }
-                            }
-                        }
-                    }
-
-                    Card {
-                        title: "词库扩展";
-                        icon: @image-url("icons/import.svg");
-                        hint: "支持 dict.yaml / CC-CEDICT txt / TSV；导入后自动重启输入法。";
-
-                        ChaosButton {
-                            text: "导入词库...";
-                            primary: true;
-                            clicked => { root.import_dict_clicked(); }
-                        }
-                    }
-
-                    if root.status_text != "" : Text {
-                        text: root.status_text;
-                        font-size: 11px;
-                        color: Theme.danger;
-                        wrap: word-wrap;
-                    }
-                    Rectangle { vertical-stretch: 1; }
-                }
-
-                // Page 2: 关于页
-                if root.current_page == 2 : VerticalLayout {
-                    spacing: 10px;
-                    alignment: start;
-
-                    PageHeader {
-                        title: "关于";
-                        subtitle: "快捷键与版本信息";
-                    }
-
-                    Card {
-                        HorizontalLayout {
-                            spacing: 12px;
-                            alignment: center;
-
-                            Image {
-                                source: @image-url("icons/app.svg");
-                                width: 44px;
-                                height: 44px;
-                            }
-                            VerticalLayout {
-                                spacing: 2px;
-                                alignment: center;
-                                Text {
-                                    text: "Chaoset 拼音输入法";
-                                    font-size: 17px;
-                                    font-weight: 700;
-                                    color: Theme.text_primary;
-                                }
-                                Text {
-                                    text: "跨平台中文输入法";
-                                    font-size: 11.5px;
-                                    color: Theme.text_secondary;
-                                }
-                            }
-                            Rectangle { horizontal-stretch: 1; }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: center;
-                                ChaosButton {
-                                    text: "检查更新";
-                                    primary: true;
-                                    width: 94px;
-                                    clicked => { root.open_url("https://github.com/ShanWuYinShe/chaoset_ime/releases/latest"); }
-                                }
-                                ChaosButton {
-                                    text: "项目主页";
-                                    width: 94px;
-                                    clicked => { root.open_url("https://github.com/ShanWuYinShe/chaoset_ime"); }
-                                }
-                            }
-                        }
-                    }
-
-                    Card {
-                        title: "常用快捷键";
-                        icon: @image-url("icons/input.svg");
-
-                        VerticalLayout {
-                            spacing: 3px;
-                            ShortcutRow { keys: "Shift"; action: "切换中 / 英"; }
-                            ShortcutRow { keys: "Ctrl + 空格"; action: "切换输入法（系统快捷键）"; }
-                            ShortcutRow { keys: "↑ / ↓"; action: "候选翻页（也可用 - = PgUp/PgDn）"; }
-                            ShortcutRow { keys: "← / →"; action: "页内预选移动"; }
-                            ShortcutRow { keys: "空格 / 回车"; action: "确认候选 / 原样上屏"; }
-                            ShortcutRow { keys: "1–9"; action: "选择本页候选"; }
-                            ShortcutRow { keys: "Esc"; action: "取消当前组词"; }
-                        }
-                    }
+                // 内容可滚动（矮窗口/系统字体放大不裁切）；卡片流自然高度呈现。
+                ScrollView {
+                    vertical-stretch: 1;
+                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
+                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
 
                     VerticalLayout {
-                        spacing: 4px;
+                        // 宽窗口下拉宽只允许到 660px（避免 ChoicePill/卡片被拉成超长条），
+                        // 默认 640 宽客户区下仍为完整可用宽度。
+                        width: min(parent.width, 660px);
+                        spacing: 8px;
+                        alignment: start;
 
-                        Text {
-                            text: "代码 MIT · 词库 CC BY-SA 4.0 · 设置项会随版本持续补充";
-                            font-size: 10.5px;
-                            color: Theme.text_tertiary;
-                            horizontal-alignment: center;
+                        // Page 0: 输入页
+                        if root.current_page == 0 : VerticalLayout {
+                            spacing: 8px;
+                            alignment: start;
+
+                            PageHeader {
+                                title: "输入";
+                                subtitle: "按你的习惯调整输入体验";
+                            }
+
+                            Card {
+                                title: "输入行为";
+                                icon: @image-url("icons/input.svg");
+                                hint: "词组联想下次候选刷新即生效；模糊音与双拼修改后自动重启输入法生效。";
+
+                                SwitchRow {
+                                    label: "词组联想";
+                                    checked: root.associate_enabled;
+                                    toggled(val) => { root.associate_toggled(val); }
+                                }
+                                SwitchRow {
+                                    label: "模糊音";
+                                    checked: root.fuzzy_enabled;
+                                    toggled(val) => { root.fuzzy_toggled(val); }
+                                }
+                                Text {
+                                    text: "双拼方案";
+                                    font-size: 13px;
+                                    color: Theme.text_primary;
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    ChoicePill {
+                                        text: "全拼";
+                                        selected: root.shuangpin == "";
+                                        clicked => { root.shuangpin_changed(""); }
+                                    }
+                                    ChoicePill {
+                                        text: "自然码";
+                                        selected: root.shuangpin == "zrm";
+                                        clicked => { root.shuangpin_changed("zrm"); }
+                                    }
+                                    ChoicePill {
+                                        text: "微软";
+                                        selected: root.shuangpin == "mspy";
+                                        clicked => { root.shuangpin_changed("mspy"); }
+                                    }
+                                    ChoicePill {
+                                        text: "小鹤";
+                                        selected: root.shuangpin == "flypy";
+                                        clicked => { root.shuangpin_changed("flypy"); }
+                                    }
+                                }
+                            }
+
+                            Card {
+                                title: "中英状态";
+                                icon: @image-url("icons/lang.svg");
+                                hint: "切一次所有程序都生效（推荐）；每进程则各自独立。";
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    ChoicePill {
+                                        text: "全局共享";
+                                        selected: root.mode_scope == "system";
+                                        clicked => { root.mode_scope_changed("system"); }
+                                    }
+                                    ChoicePill {
+                                        text: "每进程独立";
+                                        selected: root.mode_scope == "process";
+                                        clicked => { root.mode_scope_changed("process"); }
+                                    }
+                                }
+                            }
+
+                            Card {
+                                title: "外观主题";
+                                icon: @image-url("icons/theme.svg");
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    ChoicePill {
+                                        text: "跟随系统";
+                                        selected: root.current_theme == "system";
+                                        clicked => { root.theme_changed("system"); }
+                                    }
+                                    ChoicePill {
+                                        text: "浅色";
+                                        selected: root.current_theme == "light";
+                                        clicked => { root.theme_changed("light"); }
+                                    }
+                                    ChoicePill {
+                                        text: "深色";
+                                        selected: root.current_theme == "dark";
+                                        clicked => { root.theme_changed("dark"); }
+                                    }
+                                }
+                                CandidatePreview {}
+                            }
                         }
-                        Text {
-                            text: "https://github.com/ShanWuYinShe/chaoset_ime";
-                            font-size: 10.5px;
-                            color: Theme.accent_text;
-                            horizontal-alignment: center;
+
+                        // Page 1: 词库页
+                        if root.current_page == 1 : VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+
+                            PageHeader {
+                                title: "词库";
+                                subtitle: "本地学习数据与扩展词库";
+                            }
+
+                            Card {
+                                title: "学习数据";
+                                icon: @image-url("icons/learning.svg");
+                                hint: "学习数据仅保存在本机，用于调频与词组联想；清空后不可恢复。";
+
+                                Rectangle {
+                                    border-radius: Theme.control_radius;
+                                    background: Theme.control_bg;
+                                    border-width: 1px;
+                                    border-color: Theme.divider;
+                                    VerticalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        padding-top: 11px;
+                                        padding-bottom: 11px;
+                                        alignment: start;
+                                        Text {
+                                            text: root.user_stats_text;
+                                            font-size: 12.5px;
+                                            font-weight: 500;
+                                            color: Theme.text_primary;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    ChaosButton {
+                                        text: "清空学习数据";
+                                        danger: true;
+                                        horizontal-stretch: 1;
+                                        clicked => { root.clear_userdict_clicked(); }
+                                    }
+                                    ChaosButton {
+                                        text: "导出学习数据…";
+                                        horizontal-stretch: 1;
+                                        clicked => { root.export_userdict_clicked(); }
+                                    }
+                                }
+                            }
+
+                            Card {
+                                title: "词库扩展";
+                                icon: @image-url("icons/import.svg");
+                                hint: "支持 dict.yaml / CC-CEDICT txt / TSV；导入后自动重启输入法。";
+
+                                ChaosButton {
+                                    text: "导入词库…";
+                                    primary: true;
+                                    clicked => { root.import_dict_clicked(); }
+                                }
+                            }
                         }
-                        if root.status_text != "" : Text {
-                            text: root.status_text;
-                            font-size: 11px;
-                            color: Theme.danger;
-                            wrap: word-wrap;
+
+                        // Page 2: 关于页
+                        if root.current_page == 2 : VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+
+                            PageHeader {
+                                title: "关于";
+                                subtitle: "快捷键与项目信息";
+                            }
+
+                            Card {
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    alignment: center;
+
+                                    Image {
+                                        source: @image-url("icons/app.svg");
+                                        width: 44px;
+                                        height: 44px;
+                                        accessible-role: none;
+                                    }
+                                    VerticalLayout {
+                                        spacing: 2px;
+                                        alignment: center;
+                                        Text {
+                                            text: "Chaoset 拼音输入法";
+                                            font-size: 17px;
+                                            font-weight: 700;
+                                            color: Theme.text_primary;
+                                        }
+                                        Text {
+                                            text: "跨平台中文输入法";
+                                            font-size: 11.5px;
+                                            color: Theme.text_secondary;
+                                        }
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: center;
+                                        ChaosButton {
+                                            text: "检查更新";
+                                            primary: true;
+                                            width: 94px;
+                                            clicked => { root.open_url("https://github.com/ShanWuYinShe/chaoset_ime/releases/latest"); }
+                                        }
+                                        ChaosButton {
+                                            text: "项目主页";
+                                            width: 94px;
+                                            clicked => { root.open_url("https://github.com/ShanWuYinShe/chaoset_ime"); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Card {
+                                title: "常用快捷键";
+                                icon: @image-url("icons/input.svg");
+
+                                VerticalLayout {
+                                    spacing: 3px;
+                                    ShortcutRow { keys: "Shift"; action: "切换中 / 英"; }
+                                    ShortcutRow { keys: "Ctrl / Win + 空格"; action: "切换输入法（系统快捷键）"; }
+                                    ShortcutRow { keys: "↑ / ↓"; action: "翻上一页 / 下一页"; }
+                                    ShortcutRow { keys: "← / →"; action: "页内预选移动"; }
+                                    ShortcutRow { keys: "空格"; action: "确认当前预选候选"; }
+                                    ShortcutRow { keys: "回车"; action: "原样拼音上屏"; }
+                                    ShortcutRow { keys: "1–6"; action: "选择本页对应序号候选"; }
+                                    ShortcutRow { keys: "Esc"; action: "取消当前组词 / 收起联想"; }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 4px;
+
+                                Text {
+                                    text: "代码 MIT · 词库 CC BY-SA 4.0 · 设置项会随版本持续补充";
+                                    font-size: 10.5px;
+                                    color: Theme.text_tertiary;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "https://github.com/ShanWuYinShe/chaoset_ime";
+                                    font-size: 10.5px;
+                                    color: Theme.accent_text;
+                                    horizontal-alignment: center;
+                                }
+                            }
                         }
                     }
-                    Rectangle { vertical-stretch: 1; }
+                }
+
+                // 三页统一的状态横幅（固定内容区底部，只有 status_text 非空时占位）。
+                if root.status_text != "" : StatusBanner {
+                    width: 100%;
+                    text: root.status_text;
+                    is_error: root.status_is_error;
                 }
             }
         }

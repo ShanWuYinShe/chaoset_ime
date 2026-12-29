@@ -20,14 +20,20 @@ export component PreviewItem inherits Rectangle {
         x: -2px; y: -2px; width: parent.width + 4px; height: 25px;
         border-radius: 8px; background: #0066EB;
     }
+    // 未选中候选 hover：极淡品牌蓝/白软底（同 macOS/Windows 的 0.08 alpha 预混色）。
+    if !root.selected && touch.has-hover : Rectangle {
+        x: -2px; y: -2px; width: parent.width + 4px; height: 25px;
+        border-radius: 8px;
+        background: Theme.dark ? #FFFFFF14 : #0066EB14;
+    }
     Rectangle {
         x: 0px; y: 2px; width: root.chip_w; height: 17px; border-radius: 4px;
-        background: root.selected ? #FFFFFF : (Theme.is_dark ? #223353 : #FFFFFF);
+        background: root.selected ? #FFFFFF : (Theme.dark ? #223353 : #F2F5FA);
         border-width: root.selected ? 0px : 1px;
-        border-color: Theme.is_dark ? #FFFFFF33 : #0000003C;
+        border-color: Theme.dark ? #FFFFFF38 : #0000002E;
         idx_txt := Text {
             text: root.index; x: 0px; y: 2.5px; width: 100%; height: 12px;
-            color: root.selected ? #0066EB : (Theme.is_dark ? #F2F6FC : #1D1D1F);
+            color: root.selected ? #0066EB : (Theme.dark ? #B6C7E2 : #3A4A63);
             font-size: 11px; line-height-factor: 1; font-weight: 500;
             horizontal-alignment: center; vertical-alignment: center;
         }
@@ -35,14 +41,15 @@ export component PreviewItem inherits Rectangle {
     label_txt := Text {
         x: root.chip_w + root.chip_gap; y: 0px; height: 21px;
         text: root.label; font-size: 15px; line-height-factor: 1; vertical-alignment: center;
-        color: root.selected ? #FFFFFF : (Theme.is_dark ? #F2F6FC : #1D1D1F);
+        color: root.selected ? #FFFFFF : (Theme.dark ? #F2F6FC : #1D1D1F);
     }
+    // 学习星：11px medium 上标（与 macOS/Windows 同几何：行框顶 +1px 的 13px 高盒内垂直居中）。
     star_txt := Text {
-        x: label_txt.x + label_txt.preferred-width + 1px; y: 0px; height: 21px;
-        text: "*"; font-size: 15px; line-height-factor: 1; vertical-alignment: center; visible: root.learned;
-        color: root.selected ? #FFFFFF : (Theme.is_dark ? #30D158 : #248A3D);
+        x: label_txt.x + label_txt.preferred-width; y: 1px; height: 13px;
+        text: "*"; font-size: 11px; line-height-factor: 1; font-weight: 500; vertical-alignment: center; visible: root.learned;
+        color: root.selected ? #FFFFFF : (Theme.dark ? #30D158 : #248A3D);
     }
-    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    touch := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 // 横向分页胶囊（68×24px，‹ 页码 ›）+ 不可用方向置灰（alpha 0.25）
@@ -52,14 +59,23 @@ export component PagerCapsule inherits Rectangle {
     callback prev_clicked();
     callback next_clicked();
     width: 68px; height: 24px; border-radius: 8px;
-    background: Theme.is_dark ? #223353 : #F1F5FA;
+    background: Theme.dark ? #223353 : #F1F5FA;
     border-width: 1px;
-    border-color: Theme.is_dark ? #FFFFFF1A : #0000000F;
+    border-color: Theme.dark ? #FFFFFF1A : #0000000F;
 
+    // 可用方向 hover：对应半胶囊铺淡色软底（同 macOS/Windows）。
+    if prev_touch.has-hover && root.current_page > 1 : Rectangle {
+        x: 2px; y: 2px; width: 32px; height: 20px; border-radius: 6px;
+        background: Theme.dark ? #FFFFFF14 : #0066EB14;
+    }
+    if next_touch.has-hover && root.current_page < root.total_pages : Rectangle {
+        x: 34px; y: 2px; width: 32px; height: 20px; border-radius: 6px;
+        background: Theme.dark ? #FFFFFF14 : #0066EB14;
+    }
     Path {
         x: 7px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12;
         commands: "M 7.2 3.4 L 4.8 6 L 7.2 8.6";
-        stroke: Theme.is_dark ? #9AB0CE : #636366;
+        stroke: Theme.dark ? #8EA2C0 : #7C7C82;
         stroke-width: 1.5px; stroke-line-cap: round; stroke-line-join: round;
         fill: Colors.transparent;
         opacity: root.current_page > 1 ? 1.0 : 0.25;
@@ -67,7 +83,7 @@ export component PagerCapsule inherits Rectangle {
     Path {
         x: 49px; y: 6px; width: 12px; height: 12px; viewbox-width: 12; viewbox-height: 12;
         commands: "M 4.8 3.4 L 7.2 6 L 4.8 8.6";
-        stroke: Theme.is_dark ? #9AB0CE : #636366;
+        stroke: Theme.dark ? #8EA2C0 : #7C7C82;
         stroke-width: 1.5px; stroke-line-cap: round; stroke-line-join: round;
         fill: Colors.transparent;
         opacity: root.current_page < root.total_pages ? 1.0 : 0.25;
@@ -76,14 +92,14 @@ export component PagerCapsule inherits Rectangle {
         x: 18px; y: 0px; width: 32px; height: 24px;
         text: "\{root.current_page}/\{root.total_pages}";
         font-size: 10.5px; line-height-factor: 1; font-weight: 600;
-        color: Theme.is_dark ? #F2F6FC : #1D1D1F;
+        color: Theme.dark ? #F2F6FC : #1D1D1F;
         horizontal-alignment: center; vertical-alignment: center;
     }
-    TouchArea {
+    prev_touch := TouchArea {
         x: 0px; width: 34px; height: 100%; mouse-cursor: pointer;
         clicked => { root.prev_clicked(); }
     }
-    TouchArea {
+    next_touch := TouchArea {
         x: 34px; width: 34px; height: 100%; mouse-cursor: pointer;
         clicked => { root.next_clicked(); }
     }

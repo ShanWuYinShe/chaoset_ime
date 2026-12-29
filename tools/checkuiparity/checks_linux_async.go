@@ -165,6 +165,8 @@ func checkLinuxAsyncPipeline(fsys fs.FS, problems *[]string) {
 	}
 	need(linuxMain, "异步核心", asyncCode,
 		"scheduleRebuild(", "isLoadingCandidates(", "showLoadingLookup();",
+		// stale-while-revalidate：已有已应用候选时不清空为 `...`，仅在无候选且在飞超过宽限期才占位。
+		"!hasAppliedCandidates", "loadingGraceElapsed",
 		"EngineOpKind::kRebuild", "++epoch_", "pendingOps_.clear()")
 	checkContains(fsys, problems, group, linuxMain, "void IbusEngineState::showLoadingLookup()")
 

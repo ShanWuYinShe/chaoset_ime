@@ -668,7 +668,13 @@ void IbusEngineState::exitAssociate() {
 bool IbusEngineState::selectCandidate(int idx) {
         if (idx < 0) return false;
         if (!assoc_.empty()) {
-            const int global = assocPage_ * static_cast<int>(kPageSize) + idx;
+            // idx 是**页内序号**（0 起）：必须落在当前页可见条数内（每页最多 kPageSize 条）。
+            // 7/8/9 在 6 条的页上属于越界序号，即使总列表后面还有下一页候选也绝不跨页盲选。
+            const int pageStart = assocPage_ * static_cast<int>(kPageSize);
+            const int pageVisible = std::min(static_cast<int>(kPageSize),
+                                             static_cast<int>(assoc_.size()) - pageStart);
+            if (idx < 0 || idx >= pageVisible) return false;
+            const int global = pageStart + idx;
             if (global >= static_cast<int>(assoc_.size())) return false;
             const auto pick = assoc_[global];
             EngineOp op;

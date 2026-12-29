@@ -37,6 +37,7 @@ var layoutContracts = []numericContract{
 	{"面板最大宽度", `static let maxWidth: CGFloat = ([0-9.]+)`, `constexpr int kMaxWidthPt = ([0-9.]+);`},
 	{"最大行数", `static let maxRows = ([0-9]+)`, `constexpr int kMaxRows = ([0-9]+);`},
 	{"行距", `static let lineSpacing: CGFloat = ([0-9.]+)`, `const int lineSpacing = pt\(([0-9.]+), dpi\);`},
+	{"学习星字号", `static let starFontSize: CGFloat = ([0-9.]+)`, `HFONT fontMark = CreateFontW\(-MulDiv\(([0-9.]+), dpi, 72\)`},
 }
 
 // 设置图标矢量参数（2026-12 视觉重做：双滑杆，两端同算法同几何同色；旧「圆环 +
@@ -623,6 +624,17 @@ func checkCandidatePageSize(fsys fs.FS, problems *[]string) {
 			*problems = append(*problems, fmt.Sprintf("%s：%s 每页候选数 = %d，但引擎 pageSize = %d（数字键指位/联想翻页会错位）", group, e.name, got, engineSize))
 		}
 	}
+	// 联想态数字键只能选**当前页可见**的候选：每页最多 pageSize 条，7/8/9 在显示 6 条的页上
+	// 属于越界序号（收起联想并放行原键），即使总列表后面还有下一页候选也绝不跨页盲选上屏。
+	checkContains(fsys, problems, group, macController,
+		"let pageVisible = min(Self.associatePageSize, max(0, list.count - pageStart))",
+		"if localIndex >= 0, localIndex < pageVisible {")
+	checkContains(fsys, problems, group, winShell,
+		"assocDigit < kPageSize",
+		"digit < kPageSize")
+	checkContains(fsys, problems, group, linuxEngine,
+		"const int pageVisible = std::min(static_cast<int>(kPageSize),",
+		"if (idx < 0 || idx >= pageVisible) return false;")
 	// 分页交织契约：排序 → 词典词组封顶（按交织前的连续词组计数）→ 交织 → 写回；
 	// 交织必须以 RANK_SINGLE_BACKFILL 为界（组合候选不会被提到首页）、首页 6 位全给
 	// 词组（常用词零损失）、第 2 页起各半。删任一处都会让「选单字翻整块词组」回归
@@ -647,8 +659,8 @@ func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 	const group = groupCandidatePageArrows
 	checkContains(fsys, problems, group, winShell,
 		"chevronUpRect_", "chevronDownRect_",
-		"drawHorizontalChevron(leftX, false, hasPrev ? theme.pageColor : dimColor);",
-		"drawHorizontalChevron(rightX, true, hasNext ? theme.pageColor : dimColor);",
+		"drawHorizontalChevron(leftX, false, hasPrev ? theme.chevron : dimColor);",
+		"drawHorizontalChevron(rightX, true, hasNext ? theme.chevron : dimColor);",
 		"comp_.page > 0", "comp_.page + 1 < comp_.pageCount",
 		"chevronPressed_ = -1", "chevronPressed_ = 1",
 		"const int pagerCapW = pt(68, dpi);",
@@ -673,8 +685,8 @@ func checkCandidatePageArrows(fsys fs.FS, problems *[]string) {
 	checkContains(fsys, problems, group, macPanel,
 		"if !isLoading, pageCount > 1 {",
 		"drawHorizontalChevron(x: capRect.minX + 13, y: capMidY, arm: 3,",
-		"dirRight: false, color: hasPrev ? theme.pageColor : dimColor)",
-		"dirRight: true, color: hasNext ? theme.pageColor : dimColor)",
+		"dirRight: false, color: hasPrev ? theme.chevron : dimColor)",
+		"dirRight: true, color: hasNext ? theme.chevron : dimColor)",
 		"let dimColor = theme.chevron.withAlphaComponent(0.25)",
 		"width: capRect.width / 2, height: capRect.height), -2",
 		"width: capRect.width / 2, height: capRect.height), -1",

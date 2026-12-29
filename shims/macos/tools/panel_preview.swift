@@ -13,7 +13,7 @@ let outDir = args.count > 1 ? args[1] : "/tmp"
         let texts = ["今天", "今天时间", "进天", "近天", "金天", "仅天", "尽天", "金田起义", "金田村"]
         render(dark: false, page: 0, pageCount: 3, tag: "light", out: outDir + "/panel-light.png")
         render(dark: true, page: 0, pageCount: 3, tag: "dark", out: outDir + "/panel-dark.png")
-        // 末页场景：箭头应变 ⌃（翻上一页）
+        // 末页场景：横向分页胶囊的下一页方向置灰（仅可点上一页）
         render(dark: true, page: 2, pageCount: 3, tag: "dark-last", out: outDir + "/panel-dark-last.png")
         // 单页场景：箭头低对比度
         render(dark: true, page: 0, pageCount: 1, tag: "dark-single", out: outDir + "/panel-dark-single.png")

@@ -96,6 +96,10 @@ func TestCheckLinuxAsyncPipelineMutations(t *testing.T) {
 		"showLoadingLookup();",
 		"updateLookupTable(disp);",
 		"showLoadingLookup();")
+	expect("已有候选仍被 loading 占位清空（stale-while-revalidate 退化）", linuxAsync,
+		"!hasAppliedCandidates && loadingGraceElapsed",
+		"true",
+		"!hasAppliedCandidates")
 	expect("显式选词失败不兜底上屏", linuxAsync,
 		"            if (!text.empty()) commit(all);",
 		"            // 兜底删除",

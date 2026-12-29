@@ -43,6 +43,9 @@ bool CandidateWindow::paintD2D() {
     frame.page = comp_.page;
     frame.pageCount = comp_.pageCount;
     frame.dividerX = dividerX_;
+    frame.hoverItemIndex = loading_ ? -1 : hoverItemIndex_;
+    frame.hoverChevron = hoverChevron_;
+    frame.hoverGear = hoverGear_;
     frame.pagerCapRect = pagerCapRect_;
     frame.settingsRect = settingsRect_;
     frame.loadingDotRect = loadingDotRect_;

@@ -23,7 +23,7 @@ export MSYS2_ARG_CONV_EXCL="*"
 COMMON_FLAGS="/nologo /std:c++17 /O2 /W4 /EHsc /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS"
 INCLUDES="/Ishims/windows/src /Ishims/common/ipc"
 LIBS="ole32.lib oleaut32.lib uuid.lib user32.lib kernel32.lib advapi32.lib gdi32.lib shell32.lib imm32.lib"
-OTHER_SRCS="shims/windows/src/candidate_window.cpp shims/windows/src/candidate_window_d2d.cpp shims/windows/src/theme.cpp shims/windows/src/winutil.cpp"
+OTHER_SRCS="shims/windows/src/candidate_window.cpp shims/windows/src/candidate_window_gdi.cpp shims/windows/src/candidate_window_d2d.cpp shims/windows/src/theme.cpp shims/windows/src/winutil.cpp"
 
 VCVARS=""
 VSWHERE=""

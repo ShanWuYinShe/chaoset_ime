@@ -6,8 +6,8 @@
 //  Rime/Squirrel 应用，与本项目无关，其 Rime.icns/rime.pdf 一律不可用）。
 //
 // 两套视觉，用途完全不同：
-// - **应用图标 .icns**：中国印章（朱文语汇）——中国红渐变底、白色双框、隶书「超」，
-//   大尺寸四角叠回纹（雷纹）角饰。它是彩色的，用在访达/启动台/系统设置的应用列表。
+// - **应用图标 .icns**：蓝白渐变 squircle + 白色浮雕「C」+ 白色四芒星 ✦ + 底部「CHAOS」字标，
+//   用在访达/启动台/系统设置的应用列表。
 // - **输入源图标 .tiff**：**模板图**，形状全由 alpha 表达、RGB 恒为 (0,0,0)。
 //   系统在输入菜单、切换输入法 HUD 里按模板渲染（只取 alpha 再着色），
 //   所以彩色图会被涂成一块实心方块——必须是模板图。
@@ -20,8 +20,7 @@ try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirecto
 
 // MARK: - 应用图标（.icns，蓝白渐变徽章，与候选窗配色一致）
 
-/// 应用图标：蓝白渐变底板 + 微米光环 + 白色浮雕「C」+ 白色四芒星 (✦)。
-/// 彻底根除冷电光蓝极客风，全平台同构日式手账与器物生活美学。
+/// 应用图标：蓝白渐变 squircle + 微米光环 + 白色浮雕「C」+ 白色四芒星 (✦) + 底部字标。
 func drawAppIcon(_ s: CGFloat) {
     let isSmall = (s <= 48)
     let inset: CGFloat = isSmall ? 0.5 : (s * 0.08)
@@ -52,7 +51,7 @@ func drawAppIcon(_ s: CGFloat) {
                             ] as CFArray, locations: [0.0, 0.48, 1.0])!
     ctx.drawLinearGradient(bgGrad, start: CGPoint(x: rect.minX, y: rect.maxY), end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
 
-    // 3. 背景温润和纸微米光环 (大于 64 像素时呈现精密纹理，小尺寸保持纯净)
+    // 3. 背景同心微米光环（大于 64 像素时呈现精密纹理，小尺寸保持纯净）
     if s >= 64 {
         ctx.setLineWidth(max(0.8, s * 0.005))
         ctx.setStrokeColor(NSColor(srgbRed: 1.0, green: 0.95, blue: 0.88, alpha: 0.15).cgColor)
@@ -98,7 +97,7 @@ func drawAppIcon(_ s: CGFloat) {
 
     cText.draw(at: NSPoint(x: cX, y: cY))
 
-    // 5. 镶嵌晨曦暖金四芒星 (✦)
+    // 5. 镶嵌白色四芒星 (✦)
     if !isSmall {
         let starFontSize = cFontSize * 0.40
         let starFont = NSFont.systemFont(ofSize: starFontSize, weight: .bold)

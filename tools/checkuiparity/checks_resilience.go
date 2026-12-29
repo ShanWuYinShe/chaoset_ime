@@ -169,7 +169,10 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 			fail("%s 缺少 %q——daemon 不可用或等待响应时必须保留本地组词、持续重建并指示 loading 状态", winTipAsync, n)
 		}
 	}
-	checkContains(fsys, problems, group, winTipComp, "isLoadingCandidates()", "candidateWnd_.showLoading(")
+	checkContains(fsys, problems, group, winTipComp,
+		"isLoadingCandidates()", "candidateWnd_.showLoading(",
+		// stale-while-revalidate：已有已应用候选时不清空为 `...`，仅在无候选且在飞超过宽限期才占位。
+		"!hasAppliedCandidates", "pendingLoadingGraceElapsed()")
 
 	// f) 乐观预编辑：渲染用的预编辑必须来自 optimisticComp（comp_ + 未应用操作），
 	// 组词判定同理——否则首个按键的结果回来前会把后续按键放行成宿主英文。

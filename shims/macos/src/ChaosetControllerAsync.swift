@@ -118,11 +118,18 @@ extension ChaosetController {
 
     // MARK: - 入队
 
+    /// 首屏 loading 占位的 100ms 宽限期：已有真实候选时从不显示占位，只有尚无候选可展示
+    /// 且在飞请求超过宽限期时才显示 `...`，避免每次击键都闪一次占位。
+    func pendingLoadingGraceElapsed(_ grace: TimeInterval = 0.10) -> Bool {
+        pendingSince <= 0 || ProcessInfo.processInfo.systemUptime - pendingSince >= grace
+    }
+
     func submitOp(_ op: EngineOp) {
         var op = op
         engineSeq += 1
         op.seq = engineSeq
         op.epoch = engineEpoch
+        if pendingOps.count == 0 { pendingSince = ProcessInfo.processInfo.systemUptime }
         pendingOps.append(op)
         pipeline.submit(op) { [weak self] result in
             self?.handleEngineResult(result)
@@ -270,6 +277,7 @@ extension ChaosetController {
     func resetEnginePipeline(keepLearning: Bool) {
         engineEpoch += 1
         pendingOps.removeAll()
+        pendingSince = 0
         current?.dpPending = ""
         if !keepLearning {
             // 会话全复位与 daemon Session::reset 同步清引号配对镜像；
@@ -411,6 +419,7 @@ extension ChaosetController {
             while let first = pendingOps.first, first.seq <= r.op.seq {
                 pendingOps.removeFirst()
             }
+            if pendingOps.count == 0 { pendingSince = 0 }
         }
         engineLost = false
         stopEngineLostTimer()
@@ -612,6 +621,7 @@ extension ChaosetController {
             stopEngineLostTimer()
             engineLost = false
             pendingOps.removeAll()
+            pendingSince = 0
             if current != nil {
                 current = nil
                 refresh(lastClient)

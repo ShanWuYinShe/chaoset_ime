@@ -106,6 +106,10 @@ func TestCheckMacOSAsyncPipeline(t *testing.T) {
 		"showNativeLoadingPanel(client: client)",
 		"false",
 		"showNativeLoadingPanel(client: client)")
+	expect("已有候选仍被 loading 占位清空（stale-while-revalidate 退化）", macController,
+		"if isLoadingCandidates, composingNow, !hasAppliedCandidates, pendingLoadingGraceElapsed() {",
+		"if isLoadingCandidates, composingNow {",
+		"hasAppliedCandidates")
 	expect("文档删掉异步契约", uiParityDoc,
 		"EnginePipeline", "EngineWorker", "EnginePipeline")
 	expect("失败的 rebuild 不出队（失联期间队列无界增长）", macAsyncController,

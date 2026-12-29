@@ -182,6 +182,7 @@ private:
     std::unique_ptr<EnginePump> pump_;
     std::shared_ptr<ResultWake> wake_;
     std::deque<EngineOp> pendingOps_;
+    std::int64_t pendingSinceMs_ = 0;  // 首条在飞组词操作入队时刻（monotonicMs；loading 100ms 宽限）
     std::uint64_t seq_ = 0;
     std::uint32_t epoch_ = 0;
     bool engineLost_ = false;

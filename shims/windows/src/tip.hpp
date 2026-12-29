@@ -395,6 +395,7 @@ private:
     // TSF 回调只入队 + 乐观渲染；引擎线程按 seq 回投结果，宿主 UI 线程零等待。
     std::unique_ptr<chaoset::win::EnginePump> pump_;
     std::deque<chaoset::win::EngineOp> pendingOps_;  // 已入队、结果未应用
+    std::uint64_t pendingSinceMs_ = 0;  // 首条在飞组词操作入队时刻（GetTickCount64；loading 100ms 宽限）
     std::uint64_t engineSeq_ = 0;
     std::uint32_t engineEpoch_ = 0;  // 失焦/取消：递增即丢弃一切过期结果
     bool engineLost_ = false;        // 最近连接故障：等待重启后整串重建
@@ -415,6 +416,7 @@ private:
     chaoset::Comp optimisticComp() const;  // comp_ + 未应用输入/退格回放
     std::string optimisticInput() const;
     bool isLoadingCandidates() const;
+    bool pendingLoadingGraceElapsed() const;
     void onWorkerEngineResult() override;
     bool onWorkerEngineTimer() override;
     void applyEngineResults();

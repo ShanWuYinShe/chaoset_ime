@@ -90,6 +90,8 @@ var shimModuleBudgets = []shimModuleBudget{
 	// candidate_window_d2d.cpp：CandidateWindow 的 Direct2D 分层接入（帧组装/刷新/回退），
 	// 把 D2D 集成从已接近预算的 candidate_window.cpp 拆出（原生窗口编排仍在其内）。
 	{"shims/windows/src/candidate_window_d2d.cpp", 160},
+	// candidate_window_gdi.cpp：Windows 候选窗 GDI 回退绘制（D2D 初始化/运行失败时走这里）。
+	{"shims/windows/src/candidate_window_gdi.cpp", 420},
 	// candidate_d2d.cpp|hpp：Direct2D/DirectWrite 离屏分层绘制后端（动态加载 D2D/DWrite，
 	// 不增加静态导入；绘制失败/初始化失败由 CandidateWindow 回退 GDI）。
 	{"shims/windows/src/candidate_d2d.cpp", 600},
@@ -164,6 +166,7 @@ var shimModuleBudgets = []shimModuleBudget{
 	// Slint 跨平台设置中心（shims/settings/）：声明式 UI，三端令牌对齐。
 	{"shims/settings/ui/tokens.slint", 100},
 	{"shims/settings/ui/components.slint", 400},
+	{"shims/settings/ui/status_banner.slint", 100},
 	{"shims/settings/ui/candidate_preview.slint", 160},
 	{"shims/settings/ui/candidate_preview_parts.slint", 160},
 	{"shims/settings/ui/app.slint", 500},

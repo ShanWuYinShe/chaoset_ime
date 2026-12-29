@@ -283,11 +283,15 @@ extension ChaosetController {
                 // 联想窗再透传。写成 1-6 时 7/8/9 落不到任何分支、直接穿到
                 // 下面：数字进了文档而联想窗挂在屏幕上不消失（Windows/Linux
                 // 都按 1-9 判定，三端不一致，2026-10-29 审查发现）。
-                // 数字选当前页内的联想词（联想已翻页化，见 associateFlip）
-                let pick = associatePage * Self.associatePageSize + Int(firstScalar) - 49
-                if pick < list.count {
+                // 数字只能选**当前页可见**的联想词（联想已翻页化，见 associateFlip）。
+                // 每页最多 associatePageSize 条：7/8/9 在显示 6 条的页上属于越界序号，
+                // 即使总列表后面还有候选（下一页）也绝不能跨页盲选上屏。
+                let pageStart = associatePage * Self.associatePageSize
+                let pageVisible = min(Self.associatePageSize, max(0, list.count - pageStart))
+                let localIndex = Int(firstScalar) - 49
+                if localIndex >= 0, localIndex < pageVisible {
                     // 异步管线：只入队（结果回来时上屏并继续联想）。
-                    submitAssociateSelect(list[pick])
+                    submitAssociateSelect(list[pageStart + localIndex])
                     return true
                 }
                 // 越界序号或上屏失败：收起联想，数字落到正常流程进文档。

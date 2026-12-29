@@ -40,6 +40,10 @@ struct CandidateD2DFrame {
     int page = 0;
     int pageCount = 0;
     int dividerX = 0;
+    // 鼠标 hover 状态（仅窗口内 WM_MOUSEMOVE/TrackMouseEvent 跟踪，无全局钩子）。
+    int hoverItemIndex = -1;  // 悬停候选（当前页切片内序号；-1 = 无）
+    int hoverChevron = 0;     // -1 上一页 / +1 下一页 / 0 = 无
+    bool hoverGear = false;   // 悬停设置滑杆
     RECT pagerCapRect{};
     RECT settingsRect{};  // 设置滑杆槽位（钉在视觉面板最右；绘制与鼠标命中共用）
     RECT loadingDotRect{};
