@@ -67,6 +67,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: 安装 Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
@@ -100,6 +108,14 @@ jobs:
     needs: lint
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: 安装 Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -166,6 +182,14 @@ jobs:
     needs: lint
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # 这套 DBus 端到端此前**只在人工容器里跑过**，CI 从未执行
       # （2026-10-26 审查指出）。现在放进 CI。
@@ -256,6 +280,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       # 直接跑 `make package-macos`（与 release 同一条打包链）：构建 universal
       # app + 全部随包工具 universal 自检 + zip。
       # 此前日常 CI 只跑 build.sh，打包脚本/资源清单坏了要到打 tag 才发现
@@ -332,6 +364,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
       - name: 配置 MSVC (x64) 编译环境
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
         with:
@@ -371,6 +411,14 @@ jobs:
     needs: lint
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            crates -> target
+            shims/settings -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: 注册表 store 往返测试
         run: cargo test --manifest-path crates/Cargo.toml -p chaoset-config --test windows_store -- --nocapture
