@@ -555,6 +555,37 @@ check("daemon 失败：候选窗不关闭", CandidatePanelController.isVisible,
 EnginePipeline.failureInjectionForTests = false
 _ = c.handle(ev("", 53), client: m)
 c.settleEngineForTests()
+// 3b) 首屏慢响应：无已应用候选且超过 100ms 宽限，必须由一次性延迟定时器触发 `...` 占位重绘；
+// 结果回来后真实候选覆盖占位（不能只写「画前判 100ms」却没有任何到点触发）。
+_ = c.handle(ev("", 53), client: m)
+c.settleEngineForTests()
+c.resetEnginePipeline(keepLearning: true)
+c.current = nil
+c.engineSeq += 1
+var slowOp = EngineOp(kind: .input, text: "n")
+slowOp.seq = c.engineSeq
+slowOp.epoch = c.engineEpoch
+c.pendingOps = [slowOp]
+c.pendingSince = ProcessInfo.processInfo.systemUptime
+c.refresh(m)
+let earlyShowedLoading = CandidatePanelController.isLoadingPlaceholderForTests
+c.scheduleLoadingGraceTimerIfNeeded()
+let graceDeadline = Date().addingTimeInterval(0.30)
+while Date() < graceDeadline, !CandidatePanelController.isLoadingPlaceholderForTests {
+    RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+}
+let showedLoadingAfterGrace = CandidatePanelController.isLoadingPlaceholderForTests
+c.cancelLoadingGraceTimer()
+c.pendingOps = []
+c.pendingSince = 0
+c.engineSeq += 1
+c.resetEnginePipeline(keepLearning: true)
+_ = k(ev("n", 45), client: m)
+c.settleEngineForTests()
+check("首屏慢响应：100ms 宽限内不闪 ...，超过宽限由一次性定时器显示 ...，回包后恢复真实候选",
+      !earlyShowedLoading && showedLoadingAfterGrace && CandidatePanelController.itemCount > 0,
+      "early=\(earlyShowedLoading) grace=\(showedLoadingAfterGrace) items=\(CandidatePanelController.itemCount)")
+
 // 4) ⌥⌫ 乐观回放：与 Windows/Linux 一致，结果未回投前预编辑立即退掉末音节。
 _ = c.handle(ev("", 53), client: m) // Esc
 c.settleEngineForTests()
@@ -783,7 +814,7 @@ restoreDefaults()
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
 // 105 = 100 + 全拼输入合并 4（合并/双拼/跨纪元/异类）+ 联想 7/8/9 越界不放行跨页候选 1。
-let expectedChecks = 105
+let expectedChecks = 106
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")

@@ -931,6 +931,8 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 		"!hasAppliedCandidates && pendingLoadingGraceElapsed()",
 		"true",
 		"!hasAppliedCandidates")
+	expect("Windows 首屏慢响应缺少一次性 loading 定时器触发", winTipAsync,
+		"SetTimer(wnd, kLoadingGraceTimerId, 100, nullptr)", "SetTimer(wnd, 0, 0, nullptr)", "kLoadingGraceTimerId")
 	expect("乐观预编辑改回只读 comp_", winTipComp,
 		"    const chaoset::Comp display = optimisticComp();",
 		"    const chaoset::Comp display = comp_;",

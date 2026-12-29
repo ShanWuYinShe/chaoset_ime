@@ -633,9 +633,13 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   最后一次真实候选（不清空、不压高度、不闪占位；分页胶囊/键帽/学习星标照常显示），
   结果回来按 seq 刷新（少于 6 项绝不用占位符填满）；**仅当本组词尚无候选可展示、
   且首条在飞请求超过 100ms 宽限期**时才显示单条平静的 `"..."` 占位（次要文本色、无亮蓝高亮、
-  无数字键帽、无学习星标、不响应点击；沿用先前真实宽高防边界跳动）。方向键/翻页键在
+  无数字键帽、无学习星标、不响应点击；沿用先前真实宽高防边界跳动）。100ms 宽限由**一次性
+  延迟回调**触发一次重绘（macOS `Timer.scheduledTimer` 单次 / Windows `SetTimer` 单次触发即
+  `KillTimer` / Linux `g_timeout_add_full` 返回 `G_SOURCE_REMOVE`），不使用周期心跳、不在
+  TSF/IMK/ibus 主线程等待；队列清空或出现已应用候选时立即取消。方向键/翻页键在
   在飞期间仍消费等待（放行会让宿主移动光标并收尾组词）。由 `tools/checkuiparity` 的
-  「异步引擎管线」组机器断言（含变异测试：把 `!hasAppliedCandidates` 去掉必须 FAIL）。
+  「异步引擎管线」组机器断言（含变异测试：把 `!hasAppliedCandidates` 去掉或删掉一次性
+  延迟触发都必须 FAIL）。
 - **两阶段判定一致性（标点防双份）**：`OnTestKeyDown` 探针与 `OnKeyDown`/`handleKey`
   对同一物理键的吃键决策必须同判据。标点（及双拼 `;`）在无合成时，探针与 `handleKey`
   共用 `canInsertForPunct(pic)`：上下文直写不了文本时两阶段都放行原始键（宿主补 ASCII
@@ -812,7 +816,7 @@ daemon**。daemon 慢或挂起只影响候选刷新，不会按住 ibus 主循�
 - **乐观预编辑与 `"..."` 加载占位**：按键只做三件事——操作压入 `pendingOps_`、用
   `optimisticComp()` 立即渲染、投递引擎线程。**已有真实候选（`last_.candidates` 非空）时，
   在飞期间继续展示旧候选（stale-while-revalidate），不刷成 `...`**；仅当尚无候选可展示
-  且在飞超过 100ms 宽限期时才调用 `showLoadingLookup()` 展示单条无高亮/无键帽的 `"..."` 占位；
+  且在飞超过 100ms 宽限期时，由一次性 `g_timeout` 回调到点重绘并调用 `showLoadingLookup()` 展示单条无高亮/无键帽的 `"..."` 占位（非周期心跳）；
   结果到达后按 seq 刷新真实候选（少于 6 项不填充）；**只有既有语义路径**（focus_out、Esc/取消、
   上屏结束、模式切换）才隐藏/清空候选窗与预编辑。
 - **结果回投**：引擎线程用 `g_idle_add_full` 唤醒主循环，`drainResults` 按 seq 应用；

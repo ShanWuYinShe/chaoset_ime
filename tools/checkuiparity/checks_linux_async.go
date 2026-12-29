@@ -166,9 +166,10 @@ func checkLinuxAsyncPipeline(fsys fs.FS, problems *[]string) {
 	need(linuxMain, "异步核心", asyncCode,
 		"scheduleRebuild(", "isLoadingCandidates(", "showLoadingLookup();",
 		// stale-while-revalidate：已有已应用候选时不清空为 `...`，仅在无候选且在飞超过宽限期才占位。
-		"!hasAppliedCandidates", "loadingGraceElapsed",
+		"!hasAppliedCandidates", "loadingGraceElapsed", "startLoadingGraceTimer",
 		"EngineOpKind::kRebuild", "++epoch_", "pendingOps_.clear()")
 	checkContains(fsys, problems, group, linuxMain, "void IbusEngineState::showLoadingLookup()")
+	checkContains(fsys, problems, group, linuxStateHpp, "startLoadingGraceTimer()", "stopLoadingGraceTimer()", "loadingGraceTimerId_", "loadingGraceElapsed_")
 
 	// e) 乐观渲染用「已应用组词态 + 未应用操作」；候选表只在既有语义路径关闭。
 	need(linuxAsync, "渲染路径", asyncCode,

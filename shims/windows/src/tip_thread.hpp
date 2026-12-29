@@ -24,6 +24,8 @@ constexpr UINT kTipModeAuthorityMsg = WM_APP + 103;  // 后台查到的权威中
 constexpr UINT kTipShowToastMsg     = WM_APP + 104;  // 后台失败提示（wParam=文案 id）
 // 引擎线程 → TIP 线程：异步结果已就绪（wParam/lParam 不用，TIP 自己从 EnginePump 取）。
 constexpr UINT kTipEngineResultMsg  = WM_APP + 105;
+// 首屏 loading 宽限定时器 id（message-only 窗口 WM_TIMER wParam，单次触发即 KillTimer）。
+constexpr UINT_PTR kLoadingGraceTimerId = 2;
 // worker 线程 → TIP 线程回投（按线程 id 找该线程的 message-only 窗口）。
 void postTipThread(DWORD tid, UINT msg, WPARAM wp, LPARAM lp);
 // 广播到所有存活的 TIP 线程窗口（权威中英状态变化等）。
@@ -48,6 +50,8 @@ public:
     virtual void onWorkerEngineResult() = 0;
     // 失联重建/宽限定时器触发：返回 true 表示仍需保持定时器。
     virtual bool onWorkerEngineTimer() = 0;
+    // 首屏 loading 宽限到点：返回 true 表示尚未到 100ms 需稍后重试；默认空实现兼容测试 mock。
+    virtual bool onWorkerLoadingGrace() { return false; }
 };
 
 // 按线程的 TIP 注册表与消息窗口（Thread_local；窗口过程见 tip_thread.cpp）。

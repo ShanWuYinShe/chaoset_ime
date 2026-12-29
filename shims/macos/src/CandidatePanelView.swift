@@ -63,6 +63,7 @@ final class CandidatePanelView: NSView {
 
     /// 已布局的候选数（方向键只在可见项内移动）。
     var itemCount: Int { items.count }
+    var isLoadingPlaceholder: Bool { isLoading }
 
     /// 用组词状态刷新内容；返回内容尺寸（pt）。items 为空时返回 .zero。
     func layout(candidates: [Item], page: Int, pageCount: Int) -> NSSize {

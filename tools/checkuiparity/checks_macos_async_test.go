@@ -110,6 +110,8 @@ func TestCheckMacOSAsyncPipeline(t *testing.T) {
 		"if isLoadingCandidates, composingNow, !hasAppliedCandidates, pendingLoadingGraceElapsed() {",
 		"if isLoadingCandidates, composingNow {",
 		"hasAppliedCandidates")
+	expect("首屏无候选慢响应缺少一次性 loading 定时器触发", macAsyncController,
+		"func scheduleLoadingGraceTimerIfNeeded() {", "func disabledGraceTimer() {", "scheduleLoadingGraceTimerIfNeeded")
 	expect("文档删掉异步契约", uiParityDoc,
 		"EnginePipeline", "EngineWorker", "EnginePipeline")
 	expect("失败的 rebuild 不出队（失联期间队列无界增长）", macAsyncController,

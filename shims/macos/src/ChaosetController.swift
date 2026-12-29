@@ -23,6 +23,7 @@ final class ChaosetController: IMKInputController {
     /// 首条在飞组词操作入队时刻（systemUptime 秒）；仅用于 `...` loading 占位的
     /// 100ms 宽限期（有已应用候选时根本不显示占位，直接保留旧候选）。
     var pendingSince: TimeInterval = 0
+    var loadingGraceTimer: Timer?
     var engineSeq: UInt64 = 0
     /// 失焦/取消递增：旧时代的结果一律丢弃，绝不写进新会话。
     var engineEpoch: UInt64 = 0
@@ -721,6 +722,7 @@ final class ChaosetController: IMKInputController {
         // deinit 拿不到 client，无法补写已确认段；正常路径 deactivateServer /
         // commitComposition 已先行落盘，这里只兜底清理 UI 与定时器。
         stopEngineLostTimer()
+        cancelLoadingGraceTimer()
         exitAssociate()
         Self.hideCandidatePanel()
         ModeToastController.hide()
