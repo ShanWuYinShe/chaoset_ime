@@ -1,6 +1,5 @@
 import { Theme } from "tokens.slint";
 export { Theme }
-import { ScrollView } from "std-widgets.slint";
 import { ChaosSwitch, SwitchRow, ChoicePill, ChaosButton, Card, ShortcutRow, NavItem, PageHeader } from "components.slint";
 import { StatusBanner } from "status_banner.slint";
 import { CandidatePreview } from "candidate_preview.slint";
@@ -26,8 +25,7 @@ export component MainWindow inherits Window {
     // 读失败不得用默认值冒充，写失败不得假装成功；status_is_error 控制错误/信息样式。
     in-out property <string> status_text: "";
     in-out property <bool> status_is_error: true;
-    in-out property <string> version_text: "Chaoset 版本";
-    in-out property <string> version_number: "";
+    in-out property <string> version_text: "0.0.0";
 
     // 回调事件（由 Rust 宿主监听执行）
     callback associate_toggled(bool);
@@ -120,29 +118,21 @@ export component MainWindow inherits Window {
                     height: 1px;
                     background: Theme.divider;
                 }
-                // 版本区：标签与版本值分两行显示，长版本号（日期-commit hash）完整可见且不拆开「Chaoset 版本」。
+                // 版本区：固定第一行「Chaoset 版本」+ 第二行版本值，长日期-hash 完整不折行。
                 VerticalLayout {
-                    spacing: 1px;
+                    spacing: 2px;
                     alignment: center;
                     Text {
                         text: "Chaoset 版本";
                         width: 100%;
-                        font-size: 9.5px;
+                        font-size: 10px;
                         color: Theme.text_secondary;
                         horizontal-alignment: center;
                     }
-                    if root.version_number != "" : Text {
-                        text: root.version_number;
-                        width: 100%;
-                        font-size: 9px;
-                        color: Theme.text_secondary;
-                        horizontal-alignment: center;
-                        wrap: word-wrap;
-                    }
-                    if root.version_number == "" : Text {
+                    Text {
                         text: root.version_text;
                         width: 100%;
-                        font-size: 9px;
+                        font-size: 9.5px;
                         color: Theme.text_secondary;
                         horizontal-alignment: center;
                         wrap: word-wrap;
@@ -169,17 +159,19 @@ export component MainWindow inherits Window {
             VerticalLayout {
                 padding-left: 20px;
                 padding-right: 20px;
-                padding-top: 10px;
+                padding-top: 8px;
                 padding-bottom: 8px;
-                spacing: 6px;
+                spacing: root.status_text != "" ? 6px : 0px;
 
-                // 内容可滚动（矮窗口/系统字体放大不裁切）；卡片流自然高度呈现。
-                ScrollView {
+                // 内置 Flickable（无默认滚动条轨道）：640×560 默认态三页完整不滚动不裁切；
+                // 出现底部状态横幅或内容超高时可用滚轮滚动，卡片按自然高度呈现。
+                Flickable {
                     vertical-stretch: 1;
-                    vertical-scrollbar-policy: ScrollBarPolicy.as-needed;
-                    horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                    content-width: self.width;
+                    content-height: page_col.preferred-height;
+                    interactive: self.content-height > self.height;
 
-                    VerticalLayout {
+                    page_col := VerticalLayout {
                         // 宽窗口下拉宽只允许到 660px（避免 ChoicePill/卡片被拉成超长条），
                         // 默认 640 宽客户区下仍为完整可用宽度。
                         width: min(parent.width, 660px);
@@ -211,13 +203,16 @@ export component MainWindow inherits Window {
                                     checked: root.fuzzy_enabled;
                                     toggled(val) => { root.fuzzy_toggled(val); }
                                 }
-                                Text {
-                                    text: "双拼方案";
-                                    font-size: 13px;
-                                    color: Theme.text_primary;
-                                }
                                 HorizontalLayout {
                                     spacing: 8px;
+                                    Text {
+                                        text: "双拼方案";
+                                        font-size: 13px;
+                                        color: Theme.text_primary;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 0;
+                                    }
+                                    Rectangle { width: 6px; horizontal-stretch: 0; }
                                     ChoicePill {
                                         text: "全拼";
                                         selected: root.shuangpin == "";
@@ -420,7 +415,7 @@ export component MainWindow inherits Window {
                                     ShortcutRow { keys: "空格"; action: "确认当前预选候选"; }
                                     ShortcutRow { keys: "回车"; action: "原样拼音上屏"; }
                                     ShortcutRow { keys: "1–6"; action: "选择本页对应序号候选"; }
-                                    ShortcutRow { keys: "Esc"; action: "取消当前组词 / 收起联想"; }
+                                    ShortcutRow { keys: "Esc"; action: "取消当前组词 / 退出联想"; }
                                 }
                             }
 

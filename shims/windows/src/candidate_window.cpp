@@ -203,8 +203,8 @@ void CandidateWindow::showLoading(HINSTANCE hinst, POINT pt, int lineH, Candidat
         return;
     }
     loading_ = true;
-    comp_ = chaoset::Comp();
-    selectedIndex_ = 0;
+    // 不改动 comp_：保留上次已应用的候选快照供结果回来后 sameCandidateSet 判重，
+    // loading 期间 items_ 在 layoutAndPosition 分支不填充/不绘制即可。
     if (!beginShow(hinst, pt, lineH, host, dark)) return;
 
     layoutAndPosition();
@@ -635,6 +635,7 @@ void CandidateWindow::layoutAndPosition() {
     chevronUpRect_ = {};
     chevronDownRect_ = {};
 
+    items_.clear();
     if (loading_) {
         selectedIndex_ = 0;
         SelectObject(memDC, fontNormal);
@@ -643,8 +644,12 @@ void CandidateWindow::layoutAndPosition() {
         const int totalW = firstPadLeft + szDots.cx + singleRightReserve;
         winW = (std::max)(totalW, minW);
         if (IsWindowVisible(hwnd_) && lastRealWinW_ > 0) winW = (std::max)(winW, lastRealWinW_);
-        loadingDotRect_ = RECT{firstPadLeft, pad,
-                               firstPadLeft + szDots.cx, pad + textH};
+        // 沿用上一帧真实面板高度（若已有可见面板），避免多行面板在 loading 时塌回单行；
+        // 占位文本在面板内垂直居中。首次未显示过候选时仍是单行 37pt 高。
+        if (IsWindowVisible(hwnd_) && panelH_ > winH) winH = panelH_;
+        const int dotTop = (winH - textH) / 2;
+        loadingDotRect_ = RECT{firstPadLeft, dotTop,
+                               firstPadLeft + szDots.cx, dotTop + textH};
         settingsRect_ = RECT{winW - gearBoxW - pad, 0, winW - pad, winH};
         dividerX_ = settingsRect_.left - pagerSideGap;
     } else {

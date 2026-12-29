@@ -1,19 +1,18 @@
 import { Theme } from "tokens.slint";
 import { PreviewItem, PagerCapsule } from "candidate_preview_parts.slint";
 
-// ---- 候选窗实机 1:1 交互预览 ----
-// 展示 4 项示意候选（真实每页 6 项；舞台宽 420px 放不下 6 项 + 右侧 134px 控制区），
-// 键帽/星号/分页胶囊/滑杆几何与配色仍与 macOS CandidatePanelView / Windows CandidateWindow 同一契约：
+// ---- 候选窗 1:1 交互预览 ----
+// 预览放 4 项示意候选，保证 1:1 几何下面板、分页胶囊（‹ 3/12 ›）与最右滑杆完整落在
+// 默认 640×560 的舞台内（真实面板每页 6 项，单项/控制区几何与本预览逐 pt 一致）：
 // 面板高 37px（8 + 21 + 8）、相邻内容间距 14px、首项内容左缘 10px；
 // 右侧预留多页 134px（分割线 + 分页胶囊 + 齿轮）/ 单页 56px（分割线 + 齿轮）。
-// 浮窗锚定在模拟光标正下方（左上角固定左对齐），宽度 = 内容自然宽，不随窗口
-// 拉宽而居中漂移；点击候选词切换预选、点击 ‹ › 翻页，右侧按钮切换单/多页演示。
+// 点击候选词切换预选、点击 ‹ › 翻页；顶部右侧「试看单页 / 恢复多页」常驻可点。
 export component CandidatePreview inherits Rectangle {
     property <int> selected_index: 0;
     property <int> current_page: 3;
     property <int> total_pages: 12;
 
-    height: 62px;
+    height: 76px;
     width: 100%;
     border-radius: 10px;
     clip: true;
@@ -21,16 +20,20 @@ export component CandidatePreview inherits Rectangle {
     border-width: 1px;
     border-color: Theme.dark ? #FFFFFF12 : #0066EB12;
 
-    // 右侧「多页 ⇄ 单页」切换按钮：仅当舞台宽到不会与候选窗浮窗重叠时才出现，
-    // 640 默认宽度下隐藏（避免挤压/裁切），窗口拉宽后自然浮现。
-    if root.width >= panel_box.width + 152px : Rectangle {
-        x: parent.width - 108px; y: 19px; width: 94px; height: 24px;
-        border-radius: 12px;
+    Text {
+        x: 12px; y: 5px; height: 18px;
+        text: "候选窗预览（点击候选切换预选）";
+        font-size: 10.5px; color: Theme.text_secondary;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        x: parent.width - 86px; y: 4px; width: 74px; height: 20px;
+        border-radius: 10px;
         background: toggle_touch.has-hover ? Theme.control_hover : Theme.card_bg;
         border-width: 1px; border-color: Theme.card_border;
         Text {
             text: root.total_pages > 1 ? "试看单页" : "恢复多页";
-            font-size: 11px; color: Theme.text_secondary;
+            font-size: 10.5px; color: Theme.accent_text;
             horizontal-alignment: center; vertical-alignment: center;
             width: 100%; height: 100%;
         }
@@ -44,10 +47,10 @@ export component CandidatePreview inherits Rectangle {
         }
     }
 
-    // 候选窗浮窗本体（1:1 尺寸，x 固定 14px 左对齐，宽度只由内容与右侧控制区决定）
+    // 候选窗浮窗本体（严格 1:1 几何，x 固定 12px 左对齐，宽度只由内容与右侧控制区决定）
     panel_box := Rectangle {
-        x: 14px;
-        y: 12px;
+        x: 12px;
+        y: 28px;
         height: 37px;
         width: 10px + i1.width + i2.width + i3.width + i4.width
                + 14px * 3 + (root.total_pages > 1 ? 134px : 56px);
@@ -70,7 +73,7 @@ export component CandidatePreview inherits Rectangle {
         Rectangle {
             x: root.total_pages > 1 ? parent.pager_left - 10px : parent.gear_slot_left - 10px;
             y: 12.75px; width: 1px; height: 11.5px;
-            background: Theme.dark ? #FFFFFF24 : #0000001A;
+            background: Theme.dark ? #FFFFFF1E : #00000012;
         }
         if root.total_pages > 1 : PagerCapsule {
             x: parent.pager_left; y: 6.5px;

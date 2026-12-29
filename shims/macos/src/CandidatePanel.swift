@@ -53,6 +53,9 @@ enum CandidatePanelController {
     /// 上一次实际候选展示的尺寸（pt），loading `"..."` 复用以避免面板边界跳动。
     private static var lastRealWidth: CGFloat = 0
     private static var lastRealHeight: CGFloat = 0
+    /// 上次展示候选对应的上下文标识（组词 input + page 或联想来源+页码）。
+    /// 仅上下文标识未变的结果晚到刷新才保留页内预选；新输入/翻页仍归零。
+    private static var lastContextKey: String = ""
 
     /// 已布局（可见）候选数：方向键只在可见项内移动。
     static var itemCount: Int { view?.itemCount ?? 0 }
@@ -80,6 +83,7 @@ enum CandidatePanelController {
     /// 显示候选窗。originProvider 在内容尺寸确定后被调用，返回面板左上角
     /// 屏幕坐标（Controller 用它把候选窗钉在光标下方）。
     static func show(candidates: [CandidatePanelView.Item], page: Int, pageCount: Int,
+                     contextKey: String = "",
                      originProvider: (NSSize) -> NSPoint) -> Bool {
         guard !candidates.isEmpty else {
             hide()
@@ -98,10 +102,12 @@ enum CandidatePanelController {
         v.onSettings = { onSettings?() }
         v.onDelete = { onDelete?($0) }
         v.onDismiss = { CandidatePanelController.hide() }
-        // 新输入/翻页/选词后的刷新：页内预选归零（方向键跨页移动时由
-        // KeyRouter 在 show 之后用 setSelectedIndex 指定末项/首项）。
-        selectedIndex = 0
-        v.selectedIndex = 0
+        // 页内预选：新输入/翻页/选词（contextKey 变化）归零；仅同一上下文的结果
+        // 晚到刷新保留当前预选，避免异步回包把方向键刚移到的预选跳回第 1 项。
+        let keepSel = (!contextKey.isEmpty && contextKey == lastContextKey)
+        lastContextKey = contextKey
+        if !keepSel { selectedIndex = 0 }
+        v.selectedIndex = selectedIndex
         let size = v.layout(candidates: candidates, page: page, pageCount: pageCount)
         lastRealWidth = size.width
         lastRealHeight = size.height
@@ -128,6 +134,7 @@ enum CandidatePanelController {
         v.onDismiss = { CandidatePanelController.hide() }
         selectedIndex = 0
         v.selectedIndex = 0
+        lastContextKey = ""
         let preserveW = p.isVisible ? lastRealWidth : 0
         let preserveH = p.isVisible ? lastRealHeight : 0
         let size = v.layoutLoading(preserveWidth: preserveW, preserveHeight: preserveH)
@@ -141,6 +148,7 @@ enum CandidatePanelController {
         panel?.orderOut(nil)
         lastRealWidth = 0
         lastRealHeight = 0
+        lastContextKey = ""
         selectedIndex = 0
         onSelect = nil
         onPageDown = nil

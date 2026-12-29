@@ -81,8 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let version = option_env!("CHAOSET_BUILD_VERSION")
         .map(|v| v.to_string())
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
-    window.set_version_text(format!("Chaoset 版本 {}", version).into());
-    window.set_version_number(version.clone().into());
+    window.set_version_text(version.into());
 
     // 4. 事件绑定（联想/模糊音/双拼/中英作用域/主题/学习数据/词库导入）见 events.rs。
     events::wire(&window);

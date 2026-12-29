@@ -156,7 +156,7 @@ chevron（#7C7C82/#8EA2C0）真正用于**可用翻页箭头**；不可用方向
 
 macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows **D2D 主路径**利用分层窗逐像素 alpha
 直接绘制带 alpha 的原色（`panelBg` FA/F5、`panelBorder` 1A/24、`chipBorder` 2E/38、`divider` 12/1E，
-分页胶囊描边浅黑 `0F` / 深白 `1A` —— macOS 0.06≈0F / 0.10≈1A、D2D 0F/1A、Slint 预览 0F/1A、GDI 预混统一），
+分页胶囊描边浅黑 `0F` / 深白 `1A` —— macOS、D2D、Slint 预览均用 `0F`/`1A` alpha 原值，GDI 预混为 `#E3E7EB`/`#394865`），
 文字/键帽底/滑杆与页码使用 `theme.hpp` 有效色；**GDI 回退路径**
 无逐像素 alpha，按 `round(bg*(1-a)+fg*a)` 预混合成不透明常量。常用派生有效值（用于 GDI 回退与页码/箭头）：
 
@@ -187,7 +187,7 @@ D2D 的 `CandidateD2DFrame` 携带 `settingsRect`（与鼠标命中的 `settings
 （macOS/Windows/Slint 预览同一几何：文字右缘起、行框顶 +1pt 的 13pt 高盒内垂直居中；
 布局占位 `markW` = 11pt `*` 宽度 + 2pt），选中项白色、未选中学习绿。
 页码使用等宽数字（macOS `monospacedDigitSystemFont` 10.5pt、D2D `Segoe UI` semibold 10.5pt + `tnum`、
-GDI `Segoe UI` 600 10.5pt、Slint 预览 10.5pt）。
+GDI `Segoe UI` 600 10.5pt（`MulDiv(21, dpi, 144)`）、Slint 预览 10.5pt）。
 
 ## Toast 配色（macOS ModeToastView / Windows mode_toast，两端同值）
 
@@ -444,7 +444,7 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   三项「输入 / 词库 / 关于」，选中项 accentSoft 软胶囊 + 左侧 3×18 accent 指示条 + accentText
   半粗字）；右侧内容区 = 顶部 PageHeader（20px 粗体标题 + 同行次级副标题）+ 纵向卡片流，
   三页在 560 高度内以内容自然高度呈现、不出现裁切或宽窗拉伸错乱（多余高度由底部 spacer 吸收，卡片 `height: self.preferred-height`）；右上角一层极淡的品牌蓝径向柔光作氛围。页脚固定高，
-  **所有页**左下显示「Chaoset 版本 x.y.z」（9.5px、自动折行，长版本号完整可见，不溢出 148px 侧栏）。
+  **所有页**左下分两行显示「Chaoset 版本」（10px 标签）与版本值 `x.y.z`（9.5px、自动折行，长日期-hash 版本串不拆开标签也不溢出 148px 侧栏）。
   Slint 自绘，无平台窗口差异。
 - 主题：跟随系统/浅色/深色三档，浅深两套令牌见下表；设置中心自身即时切换。
 - 视觉令牌（**单一事实源**；Slint `ui/tokens.slint` 逐值引用，浅色/深色两套 sRGB）：
@@ -478,7 +478,7 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   共 22 个令牌（21 色 + accentHover）。
 - 几何：卡片圆角 16、内边距 16、卡片内间距 8；开关行高 30；开关轨道 38×22（滑钮 16）；
   choice 胶囊高 30、圆角 10；按钮高 32、圆角 10；说明 11；页脚 9.5；窗口客户区 640×560pt（默认与最小）；
-  右侧页面内容放在 `ScrollView` 中（矮窗口/大字体可滚动不裁切），内容列最大宽 660pt（宽窗不把胶囊拉长条）。
+  右侧页面内容放在内置 `Flickable` 中（无默认滚动条轨道；640×560 默认态三页完整不滚动不裁切，状态横幅出现或内容超高时可滚轮滚动），内容列最大宽 660pt（宽窗居中限宽，不把胶囊拉长条）。
   文字与底色对比：正文 ≥4.5:1、大字号 ≥3:1、非文字控件边界 ≥3:1；浅色卡片为品牌冷白 #FFFFFF、
   主文字为深海军蓝 #14213D，不使用纯黑（#000000）作文字色。
 - 控件形态（Slint `components.slint`）：`Card` / `ChaosSwitch` / `ChoicePill` /
@@ -498,8 +498,7 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   `https://github.com/ShanWuYinShe/chaoset_ime` 与「设置项会随版本持续补充」；**版本号只在页脚**，
   关于卡片不放。页脚版本号分两行显示（「Chaoset 版本」+ 版本值），非 tag 的长版本串完整可读不拆开标签。
 - 页面与文案：
-  - 输入页「输入行为」：词组联想开关、模糊音开关、双拼方案四选一胶囊
-    「全拼 / 自然码 / 微软 / 小鹤」（修改后自动重启 daemon 生效）；
+  - 输入页「输入行为」：词组联想开关、模糊音开关；双拼方案标签与四选一胶囊「全拼 / 自然码 / 微软 / 小鹤」同一行（词组联想下次候选刷新生效；模糊音与双拼修改后自动重启 daemon 生效）；
   - 输入页「中英状态」：二选一「全局共享 / 每进程独立」；
   - 输入页「外观主题」：三选一「跟随系统 / 浅色 / 深色」+ 候选窗微预览；预览展示 4 项示意候选（真实每页 6 项），键帽/上标学习星/品牌蓝 #0066EB 预选胶囊/不透明白键帽 + 蓝序号/双滑杆设置图标/横向分页胶囊（‹ N/M ›，不可用方向置灰）与真机同几何同色，深浅配色对齐 `CandidateTheme`，不画预编辑；
   - 词库页「学习数据」：统计信息显示在 controlBg 圆角信息条内 + 清空（二次确认）/导出按钮；

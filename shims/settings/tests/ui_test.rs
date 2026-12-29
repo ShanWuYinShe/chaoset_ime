@@ -172,7 +172,7 @@ fn test_status_banner_and_version_props() {
     window.set_status_text("已导出学习数据".into());
     assert!(!window.get_status_is_error());
     assert_eq!(window.get_status_text(), "已导出学习数据");
-    // 版本号双行显示：版本值单独属性驱动（长日期-hash 不拆「Chaoset 版本」）。
-    window.set_version_number("20261229-8b2eb0ca0c38".into());
-    assert_eq!(window.get_version_number(), "20261229-8b2eb0ca0c38");
+    // 页脚固定第一行「Chaoset 版本」+ 第二行版本值（长日期-hash 不拆标签）。
+    window.set_version_text("20261229-8b2eb0ca0c38".into());
+    assert_eq!(window.get_version_text(), "20261229-8b2eb0ca0c38");
 }

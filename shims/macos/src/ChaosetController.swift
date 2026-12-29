@@ -311,10 +311,12 @@ final class ChaosetController: IMKInputController {
             guard let self, index < slice.count else { return }
             self.deleteAssociateCandidate(slice[index], client: self.lastClient)
         }
+        let ctxKey = "assoc:" + (associateSylls.joined(separator: "'")) + ":" + String(associatePage)
         return CandidatePanelController.show(
             candidates: items,
             page: associatePage,
             pageCount: pageCount,
+            contextKey: ctxKey,
             originProvider: { size in
                 Self.candidateOrigin(size: size, client: client, screen: screen)
             }
@@ -373,8 +375,8 @@ final class ChaosetController: IMKInputController {
                 replacementRange: NSRange(location: NSNotFound, length: 0)
             )
         }
-        // 候选区显示策略：只要有更新候选的在飞请求（input/rebuild/退格/翻页），立即
-        // 展示单条平静「...」占位（保留已有宽度）；结果到达后只展示真实候选（绝不补空位）。
+        // 候选区显示策略：已有真实候选时在飞期间保持展示旧候选；仅首屏无候选
+        // 且等待超过 100ms 宽限期时才展示单条平静 `...` 占位（继承上次宽高）。
         let composingNow = isComposingOptimistic() || hasDpPending()
         let hasAppliedCandidates = !(current?.candidates.isEmpty ?? true)
         // stale-while-revalidate：已有可展示的已应用候选时，请求在飞期间继续展示旧候选，
@@ -477,10 +479,12 @@ final class ChaosetController: IMKInputController {
             guard let self, let client = self.lastClient else { return }
             self.deleteCandidate(index: index, client: client)
         }
+        let ctxKey = "comp:" + cur.input + ":" + String(cur.page)
         return CandidatePanelController.show(
             candidates: items,
             page: cur.page,
             pageCount: cur.pageCount,
+            contextKey: ctxKey,
             originProvider: { size in
                 Self.candidateOrigin(size: size, client: client, screen: screen)
             }
