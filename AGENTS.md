@@ -6,11 +6,11 @@
 
 ## 架构契约入口
 
-三端架构、进程/IPC 边界、零阻塞、异步引擎、托盘/候选窗、设置中心与跨端不变量统一维护在按需 skill `chaoset-architecture`。改三端壳、daemon、IPC、线程/生命周期或 UI 行为前先加载；本文件不再复写。
+三端架构、进程/IPC 边界、零阻塞、异步引擎、托盘/候选窗、设置中心与跨端不变量统一维护在按需 skill `chaoset-architecture`。改三端壳、daemon、IPC、线程/生命周期或候选窗交互前先加载；本文件不再复写。
 
 ## macOS 输入源图标
 
-图标固定为 22×16 keycap，五个 TIS 键共用同一文件；改尺寸、形态、配色或键映射前必须先问用户，并加载 skill `macos-imk-shell`「macOS 输入源图标（禁止回退）」。
+图标规格与验收清单在 `shims/macos/README.md`；改尺寸、形态、配色或键映射前必须先问用户。
 
 ## CI 门禁与本地验证分工
 
