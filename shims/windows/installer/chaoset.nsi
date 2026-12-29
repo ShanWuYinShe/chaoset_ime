@@ -57,9 +57,10 @@ VIAddVersionKey /LANG=0 "LegalTrademarks" "Chaoset"
 
 !define MUI_FINISHPAGE_TITLE "Chaoset 拼音输入法安装完成"
 !define MUI_FINISHPAGE_TEXT "Chaoset 拼音输入法安装完成。$\r$\n$\r$\n1. 打开任意程序，按 Win+Space 切换后打拼音；首次输入会自动启动后台服务（当前用户权限，无需管理员）。$\r$\n2. 安装前已打开的程序不会被安装程序关闭，但它们仍使用旧版 DLL，请关闭并重新打开；开始菜单/搜索等系统宿主在注销或重启后加载新版。$\r$\n3. 若切换后没有候选窗，请先尝试注销并重新登录一次。"
-!define MUI_FINISHPAGE_SHOWREADME ""
-!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "按 Win+Space 随时切换 Chaoset 拼音输入法"
+; 完成页复选框只放真实动作：安装完成后一键打开统一设置中心。
+; （旧版把提示语塞进 MUI_FINISHPAGE_SHOWREADME=""，勾选后无可执行目标，已移除。）
+!define MUI_FINISHPAGE_RUN "$INSTDIR\chaoset-settings.exe"
+!define MUI_FINISHPAGE_RUN_TEXT "打开 Chaoset 设置中心"
 !insertmacro MUI_PAGE_FINISH
 
 ; 卸载页面

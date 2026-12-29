@@ -1,0 +1,33 @@
+import { Theme } from "tokens.slint";
+
+// ---- 状态横幅（三页统一位置：设置读写失败/词库操作结果） ----
+export component StatusBanner inherits Rectangle {
+    in property <string> text;
+    in property <bool> is_error: true;
+    height: self.preferred-height;
+    border-radius: Theme.control_radius;
+    background: root.is_error ? (Theme.dark ? #3A2024 : #FDECEC) : Theme.accent_soft;
+    border-width: 1px;
+    border-color: root.is_error ? Theme.danger : Theme.accent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 9px;
+        Rectangle {
+            width: 3px;
+            height: 100%;
+            border-radius: 1.5px;
+            background: root.is_error ? Theme.danger : Theme.accent;
+        }
+        Text {
+            text: root.text;
+            font-size: 12px;
+            color: root.is_error ? Theme.danger : Theme.text_primary;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}

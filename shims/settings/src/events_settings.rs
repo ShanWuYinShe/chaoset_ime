@@ -8,14 +8,26 @@
 use crate::{bridge, update_theme, MainWindow};
 use slint::ComponentHandle;
 
-/// 写失败提示：命令输出可能很长（会撑坏布局），压成一行并截断到 120 字符。
+/// 写失败/操作失败提示：命令输出可能很长（会撑坏布局），压成一行并截断到 120 字符。
 pub fn show_error(window: &MainWindow, prefix: &str, err: &str) {
     let one_line = err.replace('\n', " ").replace('\r', " ");
     let mut msg = format!("{}：{}", prefix, one_line);
     if msg.chars().count() > 120 {
         msg = msg.chars().take(117).collect::<String>() + "...";
     }
+    window.set_status_is_error(true);
     window.set_status_text(msg.into());
+}
+
+/// 中性/成功信息（如导出成功、导入成功）：走同一全局状态横幅，不覆盖学习数据统计。
+pub fn show_info(window: &MainWindow, msg: &str) {
+    let one_line = msg.replace('\n', " ").replace('\r', " ");
+    let mut out = one_line;
+    if out.chars().count() > 120 {
+        out = out.chars().take(117).collect::<String>() + "...";
+    }
+    window.set_status_is_error(false);
+    window.set_status_text(out.into());
 }
 
 pub fn clear_error(window: &MainWindow) {

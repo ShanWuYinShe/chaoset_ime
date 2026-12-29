@@ -103,6 +103,7 @@ struct CandidateD2DPainter::Impl {
     ID2D1SolidColorBrush* cap_bg = nullptr;
     ID2D1SolidColorBrush* cap_border = nullptr;
     ID2D1SolidColorBrush* chevron_dim_on_cap = nullptr;
+    ID2D1SolidColorBrush* hover_bg = nullptr;
 
     HDC dc = nullptr;
     HBITMAP bitmap = nullptr;
@@ -198,7 +199,7 @@ struct CandidateD2DPainter::Impl {
             !makeBrush(&page_color) || !makeBrush(&user_mark) ||
             !makeBrush(&divider) || !makeBrush(&chevron) || !makeBrush(&chevron_dim) ||
             !makeBrush(&cap_bg) || !makeBrush(&cap_border) ||
-            !makeBrush(&chevron_dim_on_cap) ||
+            !makeBrush(&chevron_dim_on_cap) || !makeBrush(&hover_bg) ||
             !makeBrush(&shadow_brush)) {
             return false;
         }
@@ -270,6 +271,7 @@ struct CandidateD2DPainter::Impl {
         safeRelease(cap_bg);
         safeRelease(cap_border);
         safeRelease(chevron_dim_on_cap);
+        safeRelease(hover_bg);
         safeRelease(round_stroke);
         safeRelease(body_format);
         safeRelease(index_format);
@@ -331,8 +333,7 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     d.target->SetTransform(D2D1::Matrix3x2F::Identity());
 
     CandidateColors theme = CandidateColors::get(frame.dark);
-    // 分层窗直接以带 alpha 的原色绘制面板底/描边/键帽描边/分割线（与 mac NSColor alpha 同值），
-    // 文字与控件主色沿用预混色或纯色。GDI 回退仍用 theme.hpp 的预混不透明色。
+    // 面板底/描边/键帽描边/分割线用带 alpha 原色（与 mac NSColor 同值）；GDI 回退用 theme.hpp 预混色。
     d.panel_bg->SetColor(frame.dark ? d2dRgba(0x1A, 0x27, 0x40, 0xF5)
                                     : d2dRgba(0xFF, 0xFF, 0xFF, 0xFA));
     d.panel_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x24)
@@ -341,8 +342,9 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     d.setBrushColor(d.highlight_bg, theme.highlightBg);
     d.setBrushColor(d.highlight_text, theme.highlightText);
     d.setBrushColor(d.chip_bg, theme.chipBg);
-    d.chip_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x33)
-                                       : d2dRgba(0x00, 0x00, 0x00, 0x3C));
+    // 精致键帽描边：浅色黑 alpha 2E / 深色白 alpha 38（与 macOS CandidateTheme 同值）。
+    d.chip_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x38)
+                                       : d2dRgba(0x00, 0x00, 0x00, 0x2E));
     d.setBrushColor(d.chip_digit, theme.chipDigit);
     d.setBrushColor(d.highlight_chip_bg, theme.highlightChipBg);
     d.setBrushColor(d.page_color, theme.pageColor);
@@ -354,8 +356,9 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     // 分页胶囊描边与 mac CandidatePanelView 同值（浅黑 alpha 0F / 深白 alpha 1A）。
     d.cap_border->SetColor(frame.dark ? d2dRgba(0xFF, 0xFF, 0xFF, 0x1A)
                                       : d2dRgba(0x00, 0x00, 0x00, 0x0F));
+    d.setBrushColor(d.hover_bg, theme.hoverBg());
     d.setBrushColor(d.chevron_dim_on_cap,
-                    CandidateColors::fadeToward(theme.pageColor, theme.pagerCapBg(), 64));
+                    CandidateColors::fadeToward(theme.chevron, theme.pagerCapBg(), 64));
 
     const float width_dip = pxToDip(frame.panelWidth > 0 ? frame.panelWidth : frame.width, frame.dpi);
     const float height_dip = pxToDip(frame.panelHeight > 0 ? frame.panelHeight : frame.height, frame.dpi);
@@ -406,6 +409,16 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
         const D2D1_RECT_F rc = dipRect(frame.loadingDotRect, frame.dpi);
         d.target->DrawText(L"...", 3, d.body_format, rc, d.page_color);
     } else {
+        // 未选中 hover：8% 品牌蓝/白软底，与选中蓝胶囊分层。
+        if (frame.hoverItemIndex >= 0) {
+            for (std::size_t i = 0; i < frame.items.size(); ++i) {
+                const auto& item = frame.items[i];
+                if (item.selected || static_cast<int>(i) != frame.hoverItemIndex) continue;
+                d.target->FillRoundedRectangle(
+                    D2D1_ROUNDED_RECT{dipRect(item.pillRect, frame.dpi), ptToDip(8.0f), ptToDip(8.0f)},
+                    d.hover_bg);
+            }
+        }
         // 选中胶囊先画，避免压住其它项文本/键帽。
         for (const auto& item : frame.items) {
             if (!item.selected) continue;
@@ -433,7 +446,6 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
                                static_cast<UINT32>(item.indexStr.size()),
                                d.index_format, dipRect(item.chipRect, frame.dpi),
                                item.selected ? d.highlight_bg : d.chip_digit);
-
             // 文字在整行行框（textH = 21pt）内垂直居中；不硬裁切上下沿，避免汉字上延/西文降部被平切。
             const D2D1_RECT_F text_rect = dipRect(item.textRect, frame.dpi);
             d.target->DrawText(item.textStr.c_str(),
@@ -452,7 +464,6 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
             }
         }
     }
-
     // 分割线（高度 textH(21pt) * 55%，在面板内垂直居中；全程 DIP 计算不混用像素单位）。
     const float div_h_dip = ptToDip(21.0f) * 0.55f;
     const float div_y_dip = (height_dip - div_h_dip) * 0.5f;
@@ -460,7 +471,6 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     d.target->DrawLine(D2D1::Point2F(divider_x, div_y_dip),
                        D2D1::Point2F(divider_x, div_y_dip + div_h_dip),
                        d.divider, stroke);
-
     // 横向分页胶囊（多页时 ‹ 3/12 ›；单页/loading 不画）。
     if (!frame.loading && frame.pageCount > 1 &&
         frame.pagerCapRect.right > frame.pagerCapRect.left) {
@@ -477,6 +487,16 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
             d.target->DrawRoundedRectangle(cap_inner, d.cap_border, stroke);
         }
 
+        if (frame.hoverChevron != 0) {  // 可用方向 hover：半胶囊淡色软底
+            const float mid = (cap.rect.left + cap.rect.right) * 0.5f;
+            D2D1_RECT_F hr = cap.rect;
+            if (frame.hoverChevron < 0) hr.right = mid - ptToDip(1.0f);
+            else hr.left = mid + ptToDip(1.0f);
+            hr = D2D1::RectF(hr.left + ptToDip(2.0f), hr.top + ptToDip(2.0f),
+                             hr.right - ptToDip(2.0f), hr.bottom - ptToDip(2.0f));
+            d.target->FillRoundedRectangle(
+                D2D1_ROUNDED_RECT{hr, ptToDip(6.0f), ptToDip(6.0f)}, d.hover_bg);
+        }
         const float cap_cy = cap.rect.top + (cap.rect.bottom - cap.rect.top) * 0.5f;
         const float left_cx = pxToDip(frame.pagerCapRect.left + MulDiv(13, frame.dpi, 72), frame.dpi);
         const float right_cx = pxToDip(frame.pagerCapRect.right - MulDiv(13, frame.dpi, 72), frame.dpi);
@@ -498,8 +518,8 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
                                    D2D1::Point2F(cx + dx, cap_cy + arm), brush, chev_stroke, d.round_stroke);
             }
         };
-        drawH(left_cx, false, has_prev ? d.page_color : d.chevron_dim_on_cap);
-        drawH(right_cx, true, has_next ? d.page_color : d.chevron_dim_on_cap);
+        drawH(left_cx, false, has_prev ? d.chevron : d.chevron_dim_on_cap);
+        drawH(right_cx, true, has_next ? d.chevron : d.chevron_dim_on_cap);
 
         std::wstring page_text =
             std::to_wstring(frame.page + 1) + L"/" + std::to_wstring(frame.pageCount);
@@ -525,6 +545,12 @@ bool CandidateD2DPainter::paint(HWND hwnd, const CandidateD2DFrame& frame) {
     // 必须放在分页胶囊之后绘制——且 settingsRect 与 pagerCapRect 由布局保证互不重叠。
     {
         D2D1_RECT_F sr = dipRect(frame.settingsRect, frame.dpi);
+        if (frame.hoverGear) {  // 悬停设置滑杆：槽位内淡色圆角底（不改几何与命中区）
+            const D2D1_RECT_F gr = D2D1::RectF(sr.left + ptToDip(2.0f), ptToDip(6.0f),
+                                               sr.right - ptToDip(2.0f), height_dip - ptToDip(6.0f));
+            d.target->FillRoundedRectangle(
+                D2D1_ROUNDED_RECT{gr, ptToDip(6.0f), ptToDip(6.0f)}, d.hover_bg);
+        }
         float gear_cx = (sr.left + sr.right) * 0.5f;
         float gear_cy = height_dip * 0.5f;
         if (frame.settingsRect.right <= frame.settingsRect.left) {

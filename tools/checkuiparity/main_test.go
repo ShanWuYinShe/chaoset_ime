@@ -927,6 +927,10 @@ func TestCheckAsyncEnginePipeline(t *testing.T) {
 		"transport_.setDeadlineMs(INFINITE);", "transport_.setDeadlineMs(200);", "INFINITE")
 	expect("加载占位退化", winTipComp,
 		"candidateWnd_.showLoading(", "candidateWnd_.hide(", "showLoading(")
+	expect("已有候选仍被 loading 占位清空（stale-while-revalidate 退化）", winTipComp,
+		"!hasAppliedCandidates && pendingLoadingGraceElapsed()",
+		"true",
+		"!hasAppliedCandidates")
 	expect("乐观预编辑改回只读 comp_", winTipComp,
 		"    const chaoset::Comp display = optimisticComp();",
 		"    const chaoset::Comp display = comp_;",

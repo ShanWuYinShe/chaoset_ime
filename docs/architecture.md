@@ -169,7 +169,8 @@ Windows 只有 `chaosetctl.exe`。）
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
 | `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
-| `candidate_window.cpp` `.hpp` | 候选窗原生 HWND 编排：DPI/鼠标与右键菜单/UIA 宿主 provider/防卸载计数；Direct2D 分层主路径与既有 GDI 回退（D2D 接入在 candidate_window_d2d，绘制在 candidate_d2d）；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, candidate_d2d, core | ≤1200 / ≤300 |
+| `candidate_window.cpp` `.hpp` | 候选窗原生 HWND 编排：DPI/鼠标与右键菜单/鼠标 hover 跟踪/UIA 宿主 provider/防卸载计数；Direct2D 分层主路径入口与 GDI 回退重排（D2D 接入在 candidate_window_d2d，D2D 绘制在 candidate_d2d，GDI 回退绘制在 candidate_window_gdi）；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, candidate_d2d, core | ≤1200 / ≤300 |
+| `candidate_window_gdi.cpp` | Windows 候选窗 GDI 回退绘制：圆角面板、键帽/学习星、分页胶囊/箭头、双滑杆、鼠标 hover 淡色底与 GDI 回退绘制计数；D2D 不可用或运行失败时由 onPaint 落入本模块 | candidate_window, theme | ≤420 |
 | `candidate_window_d2d.cpp` | CandidateWindow 的 Direct2D 分层接入：组装 CandidateD2DFrame（布局结果→D2D 项，含 settingsRect 与阴影留白 origin/面板宽高）、刷新入口与绘制失败时去 WS_EX_LAYERED、清零阴影留白重排回退 GDI；成员函数定义，可访问私有布局结果 | candidate_window, candidate_d2d, winutil | ≤160 |
 | `candidate_d2d.cpp` `.hpp` | Direct2D + DirectWrite 离屏分层绘制：32bpp 预乘 ARGB DIB + `UpdateLayeredWindow`，位图内多层圆角矢量叠加柔和阴影（不含 `CS_DROPSHADOW`），alpha 原色面板/描边、齿轮按 `settingsRect` 中心绘制、页码 `tnum` 等宽数字、星号 11pt 右上侧；动态加载 d2d1/dwrite（无静态导入），初始化/绘制失败返回 false 由 CandidateWindow 回退 GDI；不创建窗口、不接管焦点 | theme, candidate_layout | ≤600 / ≤100 |
 | `shell_worker.cpp` `.hpp` | 每进程后台 worker 任务队列、post* 投递、daemon 懒启动/连接、设置窗拉起、tsf.log 异步落盘；线程句柄保留至 signaled（卸载判定 `shellWorkerThreadExited`），`start()` 对退出中的旧线程有界等待再建新线程 | winutil, core, transport, daemon, ui_client, diagnostics, tip_thread | ≤600 / ≤250 |
@@ -243,7 +244,8 @@ Windows 只有 `chaosetctl.exe`。）
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
 | `ui/tokens.slint` | 21 项视觉令牌定义（深色/浅色配色、卡片圆角、几何尺寸） | ≤100 |
-| `ui/components.slint` | 自绘组件（ChaosSwitch 开关、ChoicePill 胶囊、ChaosButton、Card 卡片、ShortcutRow 快捷键行） | ≤400 |
+| `ui/components.slint` | 自绘组件（ChaosSwitch 开关、ChoicePill 胶囊、ChaosButton、Card 卡片、ShortcutRow 快捷键行；含键盘焦点/读屏语义） | ≤400 |
+| `ui/status_banner.slint` | 三页统一的状态横幅组件（设置读写失败 / 词库与学习数据操作结果；错误/信息双态） | ≤100 |
 | `ui/candidate_preview.slint` | 设置中心「外观主题」内的候选窗 1:1 交互预览浮窗（与真实候选窗同几何，左对齐不随窗宽漂移） | ≤160 |
 | `ui/candidate_preview_parts.slint` | 候选窗预览的候选项、横向分页胶囊与双滑杆图标子组件（同几何契约） | ≤160 |
 | `ui/app.slint` | 主设置窗口：640×560pt，148pt 左导航列（输入、词库、关于），右侧卡片式分组布局（卡片按内容自然高度、底部 spacer 吸收多余高度） | ≤500 |

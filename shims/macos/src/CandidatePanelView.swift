@@ -39,9 +39,14 @@ final class CandidatePanelView: NSView {
 
     private let textFont = NSFont.systemFont(ofSize: Layout.fontSize)
     private let indexFont = NSFont.systemFont(ofSize: Layout.indexFontSize, weight: .medium)
+    private let starFont = NSFont.systemFont(ofSize: Layout.starFontSize, weight: .medium)
 
     // 每项的命中区域（候选索引，0 起），draw 布局时更新
     private var hitAreas: [(rect: NSRect, index: Int)] = []
+    // 鼠标 hover 目标（候选 index / -1 下一页 / -2 上一页 / -3 齿轮 / nil 空白）：
+    // 仅用窗口内 NSTrackingArea 跟踪（无全局钩子），绘制淡色软底反馈。
+    private var hoverIndex: Int?
+    private var hoverTrackingArea: NSTrackingArea?
     private var contentHeight: CGFloat = 0
     // 布局缓存：layout() 时算一次，draw() 复用——此前 layout()（经
     // contentSize）与 draw() 各调一次 layoutRows()，每次按键对每个候选做
@@ -81,8 +86,8 @@ final class CandidatePanelView: NSView {
         return size
     }
 
-    /// 异步等待期间布局单行平静的 `"..."` 占位，可选沿用先前的宽度。
-    func layoutLoading(preserveWidth: CGFloat) -> NSSize {
+    /// 异步等待期间布局单行平静的 `"..."` 占位，可选沿用先前的宽度与高度（防止边界跳动）。
+    func layoutLoading(preserveWidth: CGFloat, preserveHeight: CGFloat = 0) -> NSSize {
         self.isLoading = true
         self.items = []
         self.page = 0
@@ -95,7 +100,7 @@ final class CandidatePanelView: NSView {
         let naturalW = ceil(Layout.padding + Layout.firstPadLeft + dotsW + Layout.singleRightReserve)
         let minW = Layout.padding + Layout.singleRightReserve + 40
         let width = min(ceil(max(max(naturalW, minW), preserveWidth)), Layout.maxWidth)
-        let height = ceil(max(Layout.padding * 2 + Layout.textH, 20))
+        let height = ceil(max(max(Layout.padding * 2 + Layout.textH, 20), preserveHeight))
         contentHeight = height
         let size = NSSize(width: width, height: height)
         frame.size = size
@@ -149,7 +154,7 @@ final class CandidatePanelView: NSView {
             let idxW = ceil((p.indexText as NSString).size(withAttributes: [.font: indexFont]).width)
             let chipW = idxW + Layout.chipPadX * 2
             let chipTextGap = max(3, idxW * 45 / 100)
-            let markW: CGFloat = p.fromUser ? ceil(("*" as NSString).size(withAttributes: [.font: textFont]).width) + 2 : 0
+            let markW: CGFloat = p.fromUser ? ceil(("*" as NSString).size(withAttributes: [.font: starFont]).width) + 2 : 0
             var textW = ceil((p.text as NSString).size(withAttributes: [.font: textFont]).width)
             var boxW = chipW + chipTextGap + textW + markW
             let availFirstW = maxRowRight - contentOriginX
@@ -218,6 +223,8 @@ final class CandidatePanelView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let theme = CandidateTheme.theme(dark: isDark)
         let bounds = self.bounds
+        let hoverBg = isDark ? NSColor(white: 1, alpha: 0.08)
+                             : NSColor(srgbRed: 0.0, green: 0x66 / 255.0, blue: 0xEB / 255.0, alpha: 0.08)
 
         // 面板圆角底 + 1px 边
         let panelPath = NSBezierPath(roundedRect: bounds, xRadius: Layout.panelRadius, yRadius: Layout.panelRadius)
@@ -260,6 +267,14 @@ final class CandidatePanelView: NSView {
                 // 首项都误画高亮胶囊（实机截图已复现）。高亮 pill 跟随页内
                 // 预选项（此前固定画在第一项）。
                 let p = frame.index == selectedIndex
+                // 未选中候选 hover：极淡品牌蓝/白软底（8%），与选中蓝胶囊分层。
+                if !p, let h = hoverIndex, h == frame.index {
+                    let hoverBox = frame.rect.insetBy(dx: -Layout.pillMargin, dy: -Layout.pillMargin)
+                    let hoverPath = NSBezierPath(roundedRect: hoverBox, xRadius: max(panelR - Layout.pillMargin, 4),
+                                                 yRadius: max(panelR - Layout.pillMargin, 4))
+                    hoverBg.setFill()
+                    hoverPath.fill()
+                }
                 // 预选项：蓝色高亮胶囊（圆角承接面板圆角）
                 if p {
                     let box = frame.rect.insetBy(dx: -Layout.pillMargin, dy: -Layout.pillMargin)
@@ -316,14 +331,19 @@ final class CandidatePanelView: NSView {
                 let textW = ceil((displayText as NSString).size(withAttributes: [.font: textFont]).width)
                 curX += textW
 
-                // 学习标记 *
+                // 学习标记 *：11pt medium 上标（与 Windows D2D/GDI 同一几何：文字右缘起、
+                // 行框顶 +1pt 的 13pt 高盒内垂直居中），不再用 15pt 正文脚标星。
                 if item.fromUser {
-                    (("*" as NSString).draw(at: NSPoint(x: curX + 1, y: y + (textH - textLineH) / 2), withAttributes: [
-                        .font: textFont,
+                    let star = "*" as NSString
+                    let starW = ceil(star.size(withAttributes: [.font: starFont]).width)
+                    let starH = ceil(starFont.ascender - starFont.descender)
+                    let starY = y + Layout.starTopOffset + max(0, (Layout.starBoxHeight - starH) / 2)
+                    star.draw(at: NSPoint(x: curX, y: starY), withAttributes: [
+                        .font: starFont,
                         // 选中项在蓝底上改用白色（绿色压蓝底对比不足）；未选中保持学习绿
                         .foregroundColor: p ? theme.highlightText : theme.userMark,
-                    ]))
-                    curX += ceil(("*" as NSString).size(withAttributes: [.font: textFont]).width) + 2
+                    ])
+                    curX += starW + 2
                 }
 
                 hitAreas.append((frame.rect, frame.index))
@@ -354,7 +374,7 @@ final class CandidatePanelView: NSView {
                                  width: Layout.pagerCapW, height: Layout.pagerCapH)
             let capBg = isDark ? NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1)
                                : NSColor(srgbRed: 0xF1 / 255.0, green: 0xF5 / 255.0, blue: 0xFA / 255.0, alpha: 1)
-            let capBorder = isDark ? NSColor(white: 1, alpha: 0.10) : NSColor(white: 0, alpha: 0.06)
+            let capBorder = isDark ? NSColor(white: 1, alpha: 0x1A / 255.0) : NSColor(white: 0, alpha: 0x0F / 255.0)
             let capPath = NSBezierPath(roundedRect: capRect, xRadius: 8, yRadius: 8)
             capBg.setFill()
             capPath.fill()
@@ -362,12 +382,23 @@ final class CandidatePanelView: NSView {
             capPath.lineWidth = 1
             capPath.stroke()
 
+            // 可用翻页方向 hover：对应半胶囊铺淡色软底（同 Windows D2D/GDI）。
+            if hoverIndex == -2, hasPrev || hoverIndex == -1, hasNext {
+                let halfW = capRect.width / 2
+                let hoverHalf = NSRect(x: hoverIndex == -2 ? capRect.minX : capRect.midX,
+                                       y: capRect.minY, width: halfW, height: capRect.height)
+                    .insetBy(dx: 2, dy: 2)
+                let hoverPath = NSBezierPath(roundedRect: hoverHalf, xRadius: 6, yRadius: 6)
+                hoverBg.setFill()
+                hoverPath.fill()
+            }
+
             let capMidY = capRect.midY
             let dimColor = theme.chevron.withAlphaComponent(0.25)
             drawHorizontalChevron(x: capRect.minX + 13, y: capMidY, arm: 3,
-                                  dirRight: false, color: hasPrev ? theme.pageColor : dimColor)
+                                  dirRight: false, color: hasPrev ? theme.chevron : dimColor)
             drawHorizontalChevron(x: capRect.maxX - 13, y: capMidY, arm: 3,
-                                  dirRight: true, color: hasNext ? theme.pageColor : dimColor)
+                                  dirRight: true, color: hasNext ? theme.chevron : dimColor)
 
             let pageText = "\(page + 1)/\(pageCount)" as NSString
             let pageAttrs: [NSAttributedString.Key: Any] = [
@@ -394,6 +425,13 @@ final class CandidatePanelView: NSView {
         // 设置入口：双滑杆矢量，始终钉在最右（gearBoxW 槽位内居中）。
         // 设置图标位于分页胶囊右侧，hitArea -3 由 mouseDown 记录、mouseUp 仍在设置区才转发 onSettings。
         let gearRect = NSRect(x: gearSlotLeft, y: 0, width: SettingsGear.boxW, height: bounds.height)
+        if hoverIndex == -3 {
+            let hoverRect = NSRect(x: gearSlotLeft + 2, y: 6,
+                                   width: SettingsGear.boxW - 4, height: bounds.height - 12)
+            let hoverPath = NSBezierPath(roundedRect: hoverRect, xRadius: 6, yRadius: 6)
+            hoverBg.setFill()
+            hoverPath.fill()
+        }
         drawGear(center: NSPoint(x: gearCenterX, y: bounds.height / 2),
                  color: theme.pageColor)
         hitAreas.append((gearRect, -3))
@@ -451,6 +489,49 @@ final class CandidatePanelView: NSView {
         path.lineJoinStyle = .round
         color.setStroke()
         path.stroke()
+    }
+
+    // MARK: 鼠标 hover（窗口内 NSTrackingArea，无全局钩子）
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverTrackingArea { removeTrackingArea(hoverTrackingArea) }
+        let area = NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        hoverTrackingArea = area
+    }
+
+    /// 当前鼠标位置命中的可交互目标（不可用翻页方向不 hover）。
+    private func hoverTarget(at point: NSPoint) -> Int? {
+        for (rect, index) in hitAreas where rect.contains(point) {
+            if index == -1, page + 1 >= pageCount { return nil }
+            if index == -2, page <= 0 { return nil }
+            return index
+        }
+        return nil
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let target = hoverTarget(at: point)
+        if target != hoverIndex {
+            hoverIndex = target
+            needsDisplay = true
+        }
+        (target != nil ? NSCursor.pointingHand : NSCursor.arrow).set()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if hoverIndex != nil {
+            hoverIndex = nil
+            needsDisplay = true
+        }
+        NSCursor.arrow.set()
     }
 
     // MARK: 鼠标点选（原生方案红利：贴图版 ignoresMouseEvents 无法实现）
@@ -596,6 +677,8 @@ extension CandidatePanelView {
         let gearBoxW: Double
         let pillMargin: Double
         let maxRows: Int
+        /// 学习星标字号（四端统一 11pt medium 上标）。
+        let starFontSize: Double
         /// 最小窗宽：与 contentSize() 的 minW 同公式。
         let minWidth: Double
 
@@ -620,6 +703,7 @@ extension CandidatePanelView {
                 gearBoxW: SettingsGear.boxW,
                 pillMargin: Layout.pillMargin,
                 maxRows: Layout.maxRows,
+                starFontSize: Layout.starFontSize,
                 minWidth: Layout.padding + Layout.singleRightReserve + 40
             )
         }

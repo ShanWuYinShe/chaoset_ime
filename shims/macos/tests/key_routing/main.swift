@@ -396,6 +396,21 @@ check("联想态下右方向键移动预选并消费", assocMoveOk,
 check("联想态空格确认预选联想词", assocSpaceOk,
       "inserted=\(m.inserted.last(where: { !$0.isEmpty }) ?? "nil")")
 
+// 联想态数字 7/8/9 越界：每页只显示 6 条，第 7 个索引属于下一页，绝不能跨页盲选上屏。
+// 构造 ≥8 条联想候选并固定在第 1 页（复用现有候选文本，不依赖词库联想条数）。
+var assoc7Ok = false
+var assoc7Detail = "skip：无联想候选"
+if let first = c.associateCandidates?.first {
+    c.associateCandidates = Array(repeating: first, count: 8)
+    c.associatePage = 0
+    let beforeInserted = m.inserted.count
+    let rAssoc7 = k(ev("7", 26), client: m)
+    assoc7Ok = rAssoc7 == false && c.associateCandidates == nil && m.inserted.count == beforeInserted
+    assoc7Detail = "ret=\(rAssoc7) assoc=\(c.associateCandidates?.count ?? -1) inserted=\(m.inserted.count - beforeInserted)"
+}
+check("联想态按 7 属于越界序号：收起联想并放行原键（不跨页盲选下一页候选）",
+      assoc7Ok, assoc7Detail)
+
 // ---- 非 Shift 修饰键：立即原样放行、不改输入状态（远程桌面 Ctrl 卡键的 IME 侧加固）----
 // macOS 全局快捷键（Ctrl+↑ 进 Mission Control 等）会与远程桌面客户端的按键转发叠加。
 // 输入法若把修饰键 flagsChanged 当普通按键走完整流程，`passThrough` 会同步 daemon IPC
@@ -524,9 +539,9 @@ for (ch, code) in [("n", 45), ("i", 34)] {
 check("失败注入前：组词与候选窗可见",
       (c.current?.input ?? "") == "ni" && CandidatePanelController.itemCount > 0,
       "input=\(c.current?.input ?? "nil") items=\(CandidatePanelController.itemCount)")
-_ = c.handle(ev("o", 31), client: m) // 不 settle：立即切为 "..." 加载占位
-check("在飞加载占位：候选窗保持可见且无候选",
-      CandidatePanelController.isVisible && CandidatePanelController.itemCount == 0,
+_ = c.handle(ev("o", 31), client: m) // 不 settle：已有候选时在飞期间保持旧候选（stale-while-revalidate）
+check("在飞刷新：已有候选时保持旧候选可见（不闪 ... 占位）",
+      CandidatePanelController.isVisible && CandidatePanelController.itemCount > 0,
       "visible=\(CandidatePanelController.isVisible) items=\(CandidatePanelController.itemCount)")
 c.settleEngineForTests()
 EnginePipeline.failureInjectionForTests = true
@@ -767,8 +782,8 @@ restoreDefaults()
 
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 104 = 100 + 全拼输入合并 4（合并/双拼/跨纪元/异类）。
-let expectedChecks = 104
+// 105 = 100 + 全拼输入合并 4（合并/双拼/跨纪元/异类）+ 联想 7/8/9 越界不放行跨页候选 1。
+let expectedChecks = 105
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")

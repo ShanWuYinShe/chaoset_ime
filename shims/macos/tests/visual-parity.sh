@@ -83,7 +83,7 @@ GO_LAYOUT = {
 GO_COLORS = {
     "panelBg": "#FFFFFFFA", "panelBorder": "#0000001A", "text": "#1D1D1FFF",
     "highlightBg": "#0066EBFF", "highlightText": "#FFFFFFFF",
-    "chipBg": "#FFFFFFFF", "chipBorder": "#0000003C", "chipDigit": "#1D1D1FFF",
+    "chipBg": "#F2F5FAFF", "chipBorder": "#0000002E", "chipDigit": "#3A4A63FF",
     "highlightChipBg": "#FFFFFFFF", "pageColor": "#636366F0",
     "userMark": "#248A3DFF", "divider": "#00000012", "chevron": "#7C7C82F0",
 }
@@ -92,7 +92,7 @@ GO_COLORS_DARK = {
     # text/chipDigit=textPrimary；page/chevron 为可读次级色，描边/分隔线白 alpha。
     "panelBg": "#1A2740F5", "panelBorder": "#FFFFFF24", "text": "#F2F6FCFF",
     "highlightBg": "#0066EBFF", "highlightText": "#FFFFFFFF",
-    "chipBg": "#223353FF", "chipBorder": "#FFFFFF33", "chipDigit": "#F2F6FCFF",
+    "chipBg": "#223353FF", "chipBorder": "#FFFFFF38", "chipDigit": "#B6C7E2FF",
     "highlightChipBg": "#FFFFFFFF", "pageColor": "#9AB0CEF0",
     "userMark": "#30D158FF", "divider": "#FFFFFF1E", "chevron": "#8EA2C0D0",
 }
@@ -149,6 +149,7 @@ layout_expect = {
     "gearBoxW": 28,
     "pillMargin": 2,
     "maxRows": 3,
+    "starFontSize": 11,
     "textH": 21,
     "minWidth": 104,
 }
@@ -224,8 +225,8 @@ expect_src() {
     fail_e=1
   fi
 }
-expect_src "$VIEW" "dirRight: false, color: hasPrev ? theme.pageColor : dimColor)" "左向 ‹ 翻上一页（首页置灰）"
-expect_src "$VIEW" "dirRight: true, color: hasNext ? theme.pageColor : dimColor)" "右向 › 翻下一页（末页置灰）"
+expect_src "$VIEW" "dirRight: false, color: hasPrev ? theme.chevron : dimColor)" "左向 ‹ 翻上一页（首页置灰）"
+expect_src "$VIEW" "dirRight: true, color: hasNext ? theme.chevron : dimColor)" "右向 › 翻下一页（末页置灰）"
 expect_src "$VIEW" "if !isLoading, pageCount > 1 {" "单页/loading 不画分页胶囊"
 expect_src "$VIEW" "width: capRect.width / 2, height: capRect.height), -2" "左半胶囊命中区（-2 翻上一页）"
 expect_src "$VIEW" "width: capRect.width / 2, height: capRect.height), -1" "右半胶囊命中区（-1 翻下一页）"

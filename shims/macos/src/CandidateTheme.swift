@@ -38,8 +38,11 @@ enum CandidateAppearance {
 //     白底蓝字在任何背景上都清晰，不再用低对比的半透明白键帽 + 白字；
 //   - 页码文字 pageColor 加深到可读（浅 #6C6C6F / 深 #93A9C7），翻页箭头 chevron
 //     保持次级但达到控件 3:1 对比；齿轮改用 pageColor，视觉上退到控制区；
-//   - 学习标记浅色用可访问绿 #248A3D（白底 4.4:1）；选中项内改用 highlightText
-//     （白）避免绿字压在蓝底上看不清（* 语义保留，见 CandidatePanelView.draw）。
+//   - 精致键帽：浅色键帽底 #F2F5FA（清透冷白键帽，与纯白面板拉开层次）、描边黑 alpha 2E、
+//     数字 #3A4A63 比正文柔和一档；深色键帽 #223353、描边白 alpha 38、数字 #B6C7E2。
+//   - 学习标记为中文字体旁的 11pt medium 上标星（浅色可访问绿 #248A3D / 深色 #30D158），
+//     选中项内改用 highlightText（白）避免绿字压在蓝底上看不清，与 Windows D2D/GDI、
+//     Slint 预览同几何（四端统一）。
 struct CandidateTheme {
     let panelBg: NSColor
     let panelBorder: NSColor
@@ -64,8 +67,8 @@ struct CandidateTheme {
                 highlightBg: NSColor(srgbRed: 0x00 / 255.0, green: 0x66 / 255.0, blue: 0xEB / 255.0, alpha: 1),
                 highlightText: .white,
                 chipBg: NSColor(srgbRed: 0x22 / 255.0, green: 0x33 / 255.0, blue: 0x53 / 255.0, alpha: 1),
-                chipBorder: NSColor(white: 1, alpha: 0x33 / 255.0),
-                chipDigit: NSColor(srgbRed: 0xF2 / 255.0, green: 0xF6 / 255.0, blue: 0xFC / 255.0, alpha: 1),
+                chipBorder: NSColor(white: 1, alpha: 0x38 / 255.0),
+                chipDigit: NSColor(srgbRed: 0xB6 / 255.0, green: 0xC7 / 255.0, blue: 0xE2 / 255.0, alpha: 1),
                 highlightChipBg: .white,
                 pageColor: NSColor(srgbRed: 0x9A / 255.0, green: 0xB0 / 255.0, blue: 0xCE / 255.0, alpha: 0xF0 / 255.0),
                 userMark: NSColor(srgbRed: 0x30 / 255.0, green: 0xD1 / 255.0, blue: 0x58 / 255.0, alpha: 1),
@@ -79,9 +82,9 @@ struct CandidateTheme {
             text: NSColor(srgbRed: 0x1D / 255.0, green: 0x1D / 255.0, blue: 0x1F / 255.0, alpha: 1),
             highlightBg: NSColor(srgbRed: 0x00 / 255.0, green: 0x66 / 255.0, blue: 0xEB / 255.0, alpha: 1),
             highlightText: .white,
-            chipBg: .white,
-            chipBorder: NSColor(white: 0, alpha: 0x3C / 255.0),
-            chipDigit: NSColor(srgbRed: 0x1D / 255.0, green: 0x1D / 255.0, blue: 0x1F / 255.0, alpha: 1),
+            chipBg: NSColor(srgbRed: 0xF2 / 255.0, green: 0xF5 / 255.0, blue: 0xFA / 255.0, alpha: 1),
+            chipBorder: NSColor(white: 0, alpha: 0x2E / 255.0),
+            chipDigit: NSColor(srgbRed: 0x3A / 255.0, green: 0x4A / 255.0, blue: 0x63 / 255.0, alpha: 1),
             highlightChipBg: .white,
             pageColor: NSColor(srgbRed: 0x63 / 255.0, green: 0x63 / 255.0, blue: 0x66 / 255.0, alpha: 0xF0 / 255.0),
             userMark: NSColor(srgbRed: 0x24 / 255.0, green: 0x8A / 255.0, blue: 0x3D / 255.0, alpha: 1),
@@ -125,6 +128,12 @@ extension CandidatePanelView {
         static let chipRadius: CGFloat = 4
         static let panelRadius: CGFloat = 10
         static let pillMargin: CGFloat = 2
+        // 学习星标：11pt medium 上标（与 Windows D2D/GDI、Slint 预览统一；
+        // 放在文字行框顶部偏移 1pt 的 13pt 高盒内垂直居中，不再用 15pt 正文脚标星）。
+        static let starFontSize: CGFloat = 11
+        static let starMarkGap: CGFloat = 1
+        static let starTopOffset: CGFloat = 1
+        static let starBoxHeight: CGFloat = 13
     }
 }
 

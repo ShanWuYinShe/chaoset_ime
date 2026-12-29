@@ -63,6 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             update_theme(&window, &cfg.theme);
         }
         Err(err) => {
+            window.set_status_is_error(true);
             window.set_status_text(format!("读取设置失败：{}", err).into());
         }
     }
@@ -81,6 +82,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| v.to_string())
         .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string());
     window.set_version_text(format!("Chaoset 版本 {}", version).into());
+    window.set_version_number(version.clone().into());
 
     // 4. 事件绑定（联想/模糊音/双拼/中英作用域/主题/学习数据/词库导入）见 events.rs。
     events::wire(&window);

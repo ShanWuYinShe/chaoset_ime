@@ -43,8 +43,8 @@ struct CandidateColors {
                 RGB(0, 102, 235),      // highlightBg #0066EB
                 RGB(255, 255, 255),    // highlightText #FFFFFF
                 RGB(34, 51, 83),       // chipBg #223353
-                RGB(78, 92, 117),      // chipBorder：白 #33 alpha 叠加 chipBg → #4E5C75
-                RGB(242, 246, 252),    // chipDigit #F2F6FC
+                RGB(76, 86, 106),      // chipBorder：白 #38 alpha 叠加 panelBg #1A2740 → #4C566A
+                RGB(182, 199, 226),    // chipDigit #B6C7E2（比正文弱一档的键帽数字）
                 RGB(255, 255, 255),    // highlightChipBg #FFFFFF（不透明白键帽）
                 RGB(147, 169, 199),    // pageColor：#9AB0CE alpha F0 叠加 chipBg → #93A9C7
                 RGB(53, 64, 86),       // divider：白 #1E alpha 叠加 panelBg → #354056
@@ -58,15 +58,25 @@ struct CandidateColors {
             RGB(29, 29, 31),           // text #1D1D1F
             RGB(0, 102, 235),          // highlightBg #0066EB（白字对比 5.1:1）
             RGB(255, 255, 255),        // highlightText #FFFFFF
-            RGB(255, 255, 255),        // chipBg #FFFFFF
-            RGB(195, 195, 195),        // chipBorder：黑 #3C alpha 叠加白键帽 → #C3C3C3
-            RGB(29, 29, 31),           // chipDigit #1D1D1F
+            RGB(242, 245, 250),        // chipBg #F2F5FA（清透冷白键帽底，与纯白面板拉开层次）
+            RGB(209, 209, 209),        // chipBorder：黑 #2E alpha 叠加白面板 → #D1D1D1
+            RGB(58, 74, 99),           // chipDigit #3A4A63（比正文柔和一档）
             RGB(255, 255, 255),        // highlightChipBg #FFFFFF（不透明白键帽）
             RGB(108, 108, 111),        // pageColor：#636366 alpha F0 叠加白 → #6C6C6F
             RGB(237, 237, 237),        // divider：黑 #12 alpha 叠加白底 → #EDEDED
             RGB(132, 132, 137),        // chevron：#7C7C82 alpha F0 叠加白 → #848489
             RGB(36, 138, 61)           // userMark #248A3D（白底 4.4:1 学习绿）
         };
+    }
+
+    // 分页胶囊描边（macOS/D2D/Slint 用 alpha 原色：浅黑 0F / 深白 1A；GDI 预混成不透明）。
+    COLORREF capBorder() const {
+        return isDarkBg() ? RGB(57, 72, 101) : RGB(227, 231, 235);
+    }
+
+    // 鼠标 hover 淡色底（未选中候选 / 可用翻页半区 / 设置滑杆）：品牌蓝 8% 叠白 / 白 8% 叠深海军蓝。
+    COLORREF hoverBg() const {
+        return isDarkBg() ? RGB(44, 56, 78) : RGB(235, 243, 253);
     }
 
     // 横向分页胶囊底色（浅 #F1F5FA / 深 #223353，与设置中心 control_bg 同族）。

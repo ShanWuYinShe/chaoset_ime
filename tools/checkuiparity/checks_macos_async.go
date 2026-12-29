@@ -122,7 +122,11 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 		"var isLoadingCandidates: Bool",
 		"func markEngineLost()", "func scheduleRebuild()")
 	checkContains(fsys, problems, group, macController,
-		"showNativeLoadingPanel(client: client)")
+		"showNativeLoadingPanel(client: client)",
+		// stale-while-revalidate：已有已应用候选时不换成 `...` 占位；
+		// 仅在尚无候选可展示且首屏在飞超过 100ms 宽限期时才显示占位。
+		"let hasAppliedCandidates = !(current?.candidates.isEmpty ?? true)",
+		"if isLoadingCandidates, composingNow, !hasAppliedCandidates, pendingLoadingGraceElapsed()")
 	checkContains(fsys, problems, group, "shims/macos/src/CandidatePanel.swift",
 		"static func showLoading(")
 	failBlock := swiftBraceBlock(ctrl, "private func handleEngineFailure(_ r: EngineResult) {")

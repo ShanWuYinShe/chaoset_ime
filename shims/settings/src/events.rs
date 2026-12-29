@@ -24,14 +24,17 @@ pub fn wire(window: &MainWindow) {
         if let Some(w) = w_handle.upgrade() {
             match res {
                 Ok(msg) => {
+                    // 清空成功：重新读取真实统计刷新「学习数据」框，结果提示走全局状态横幅。
+                    let stats = bridge::get_userdict_stats().unwrap_or_else(|_| "暂无学习数据".to_string());
+                    w.set_user_stats_text(stats.into());
                     let text = if msg.is_empty() {
                         "已清空学习数据".to_string()
                     } else {
                         msg
                     };
-                    w.set_user_stats_text(text.into());
+                    crate::events_settings::show_info(&w, &text);
                 }
-                Err(err) => w.set_user_stats_text(format!("清空失败: {}", err).into()),
+                Err(err) => crate::events_settings::show_error(&w, "清空学习数据失败", &err),
             }
         }
     });
@@ -54,9 +57,9 @@ pub fn wire(window: &MainWindow) {
                         } else {
                             msg
                         };
-                        w.set_user_stats_text(text.into());
+                        crate::events_settings::show_info(&w, &text);
                     }
-                    Err(err) => w.set_user_stats_text(format!("导出失败: {}", err).into()),
+                    Err(err) => crate::events_settings::show_error(&w, "导出学习数据失败", &err),
                 }
             }
         }
@@ -85,12 +88,12 @@ pub fn wire(window: &MainWindow) {
                             } else {
                                 msg
                             };
-                            w.set_user_stats_text(text.into());
-                            // 导入结果在 daemon 启动时加载：与旧设置窗一致，成功
-                            // 后立即重启 daemon，避免用户以为没生效。
+                            // 导入成功/失败都走统一状态横幅，不覆盖「学习数据」统计数字。
+                            crate::events_settings::show_info(&w, &text);
+                            // 导入结果在 daemon 启动时加载：成功须重启 daemon 立即生效。
                             bridge::restart_daemon();
                         }
-                        Err(err) => w.set_user_stats_text(format!("导入失败: {}", err).into()),
+                        Err(err) => crate::events_settings::show_error(&w, "导入词库失败", &err),
                     }
                 }
             }

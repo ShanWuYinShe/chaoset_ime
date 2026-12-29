@@ -58,6 +58,7 @@ std::uint64_t IbusEngineState::submit(EngineOp op) {
         ensurePump();
         op.epoch = epoch_;
         op.seq = ++seq_;
+        if (pendingOps_.empty()) pendingSinceMs_ = monotonicMs();
         pendingOps_.push_back(op);
         if (pump_ != nullptr) pump_->post(std::move(op));
         return seq_;
@@ -103,6 +104,7 @@ void IbusEngineState::submitRebuild(const std::string& base, const std::string& 
 void IbusEngineState::resetPipeline(bool newSession) {
         ++epoch_;
         pendingOps_.clear();
+        pendingSinceMs_ = 0;
         last_.dpPending.clear();
         engineLost_ = false;
         stopLostTimer();
@@ -176,19 +178,21 @@ bool IbusEngineState::isLoadingCandidates() const {
         }
         return false;
     }
-
 void IbusEngineState::display(const chaoset::Comp& disp) {
         const std::string preedit = confirmed_ + disp.preedit;
         updatePreedit(preedit, !preedit.empty());
-        if (isLoadingCandidates() && (!disp.input.empty() || !disp.dpPending.empty())) {
+        // stale-while-revalidate：已有候选时继续显示旧候选，不刷 `...`；
+        // 仅尚无候选且在飞超过 100ms 宽限期才显示占位。
+        const bool hasAppliedCandidates = !last_.candidates.empty();
+        const bool loadingGraceElapsed = pendingSinceMs_ <= 0 || monotonicMs() - pendingSinceMs_ >= 100;
+        if (isLoadingCandidates() && (!disp.input.empty() || !disp.dpPending.empty()) &&
+            !hasAppliedCandidates && loadingGraceElapsed) {
             showLoadingLookup();
             return;
         }
         updateLookupTable(disp);
     }
-
 void IbusEngineState::renderOptimistic() { display(optimisticComp()); }
-
 void IbusEngineState::renderPendingAfterCommit() {
         if (!pendingOps_.empty()) display(optimisticComp());
     }
@@ -355,6 +359,7 @@ void IbusEngineState::applyResult(const EngineResult& r) {
 
     // 成功结果按 seq 顺序到达：seq <= 本结果的乐观项都已被引擎覆盖。
     while (!pendingOps_.empty() && pendingOps_.front().seq <= r.op.seq) pendingOps_.pop_front();
+    if (pendingOps_.empty()) pendingSinceMs_ = 0;
     engineLost_ = false;
     stopLostTimer();
     switch (r.op.kind) {

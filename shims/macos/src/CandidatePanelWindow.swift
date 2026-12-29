@@ -46,6 +46,8 @@ enum CandidatePanelWindow {
         // becomesKeyOnlyIfNeeded 让面板在需要时才取 key，配合视图的
         // acceptsFirstMouse 即可单击生效且不抢焦点（2026-10-26 审查发现）。
         p.becomesKeyOnlyIfNeeded = true
+        // 非 key 的候选窗默认不投递 mouseMoved；开启后 hover 反馈（淡色软底 + 手型光标）才生效。
+        p.acceptsMouseMovedEvents = true
         let v = CandidatePanelView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
         v.autoresizingMask = [.width, .height]
         p.contentView = v

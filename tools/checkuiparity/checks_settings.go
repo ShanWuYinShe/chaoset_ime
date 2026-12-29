@@ -257,7 +257,7 @@ func checkNoGoEngine(fsys fs.FS, problems *[]string) {
 var settingsTokenNames = []string{
 	"windowBg", "navBg", "cardBg", "cardBorder", "divider",
 	"textPrimary", "textSecondary", "textTertiary",
-	"accent", "accentStrong", "accentPressed", "accentSoft", "accentText",
+	"accent", "accentStrong", "accentPressed", "accentHover", "accentSoft", "accentText",
 	"controlBg", "controlHover", "controlBorder", "controlText",
 	"knob", "danger", "onAccent", "shadow",
 }

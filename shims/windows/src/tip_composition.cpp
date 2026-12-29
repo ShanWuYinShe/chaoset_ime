@@ -227,7 +227,12 @@ void ChaosetTIP::render(ITfContext* pic) {
         return;
     }
 
-    const bool loading = isLoadingCandidates() && (isComposing() || hasDpPending());
+    // stale-while-revalidate：已有可展示的已应用候选时，请求在飞期间继续展示旧候选
+    // （comp_ 保持不变），不刷成 `...`、不压高度；仅当尚无候选可展示且在飞超过
+    // 100ms 宽限期时才进入 loading 占位。方向键/翻页键在 loading 期间仍消费等待。
+    const bool hasAppliedCandidates = !comp_.candidates.empty();
+    const bool loading = isLoadingCandidates() && (isComposing() || hasDpPending()) &&
+                         !hasAppliedCandidates && pendingLoadingGraceElapsed();
     if (!loading && comp_.candidates.empty()) {
         endCandidatesUiElement();
         candidateWnd_.hide();

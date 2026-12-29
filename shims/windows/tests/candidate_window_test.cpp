@@ -397,6 +397,7 @@ int candidateWindowTestMain(HINSTANCE hinst) {
         w.disableD2D();
         w.show(hinst, POINT{200, 200}, 20, makeComp(0, 4, true), &host);
         CandidateWindowTestAccess::checkLayout(w, "GDI 多页", true);
+        expect(g_gdiPaintCount > 0, "GDI 回退模式确实执行到 GDI 绘制主体（非提前 return 的空白窗）");
         expect(!CandidateWindowTestAccess::hasShadowMargin(w), "GDI 回退模式阴影留白为 0");
         RECT sr = CandidateWindowTestAccess::settingsRect(w);
         clickPanel(w, centerX(sr), centerY(sr));

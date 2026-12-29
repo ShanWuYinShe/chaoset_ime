@@ -137,34 +137,43 @@ Windows 常用 pt 值在各 DPI 下的设备像素（四舍五入）：
 | highlightBg | #0066EB | #0066EB |
 | highlightText | #FFFFFF | #FFFFFF |
 | highlightChipBg | #FFFFFF（不透明） | #FFFFFF（不透明） |
-| chipBg | #FFFFFF | #223353 |
-| chipBorder | #000000（alpha 3C） | #FFFFFF（alpha 33） |
-| chipDigit | #1D1D1F | #F2F6FC |
+| chipBg | #F2F5FA（精致冷白键帽底） | #223353 |
+| chipBorder | #000000（alpha 2E） | #FFFFFF（alpha 38） |
+| chipDigit | #3A4A63 | #B6C7E2 |
 | pageColor | #636366（alpha F0） | #9AB0CE（alpha F0） |
 | userMark | #248A3D | #30D158 |
 | divider | #000000（alpha 12） | #FFFFFF（alpha 1E） |
 | chevron | #7C7C82（alpha F0） | #8EA2C0（alpha D0） |
 
-浅色板 = **白玻璃家族**（与设置窗 cardBg 同白）：panelBg 白 #FFFFFF（alpha FA）、
-chipBg 白、高亮蓝 #0066EB；选中项 = 品牌蓝胶囊 + 不透明白键帽 + 品牌蓝序号
-（白键帽蓝字对比度 5.1:1，白候选文字对比度 5.1:1）。
+浅色板 = **蓝白纸面家族**（与设置窗 cardBg 同白）：panelBg 白 #FFFFFF（alpha FA）、
+chipBg 清透冷白 #F2F5FA（与纯白面板拉开键帽层次，描边黑 alpha 2E）、高亮蓝 #0066EB；
+选中项 = 品牌蓝胶囊 + 不透明白键帽 + 品牌蓝序号（白键帽蓝字对比度 5.1:1，白候选文字对比度 5.1:1）。
 深色板 = **深海军蓝家族**（与设置窗深色视觉令牌同族）：panelBg=cardBg #1A2740、
-chipBg=controlBg #223353、text/chipDigit=textPrimary #F2F6FC；Toast 深色同用 #1A2740
+chipBg=controlBg #223353（描边白 alpha 38）、chipDigit #B6C7E2；Toast 深色同用 #1A2740
 面板底 + 白 alpha 描边（描边与候选窗同款）。高亮蓝 #0066EB 两版统一；学习标记绿为语义色
 （浅色 #248A3D 白底 4.4:1 / 深色 #30D158），选中项内改用 highlightText 白以避免绿压蓝底。
+chevron（#7C7C82/#8EA2C0）真正用于**可用翻页箭头**；不可用方向用同一色的 25% alpha 置灰（三端一致）。
 
 macOS 使用带 alpha 的 NSColor 与底色实时混合；Windows **D2D 主路径**利用分层窗逐像素 alpha
-直接绘制带 alpha 的原色（`panelBg` FA/F5、`panelBorder` 1A/24、`chipBorder` 3C/33、`divider` 12/1E，
-分页胶囊描边浅黑 `0F` / 深白 `1A`），文字/键帽底/滑杆与页码使用 `theme.hpp` 有效色；**GDI 回退路径**
+直接绘制带 alpha 的原色（`panelBg` FA/F5、`panelBorder` 1A/24、`chipBorder` 2E/38、`divider` 12/1E，
+分页胶囊描边浅黑 `0F` / 深白 `1A` —— macOS 0.06≈0F / 0.10≈1A、D2D 0F/1A、Slint 预览 0F/1A、GDI 预混统一），
+文字/键帽底/滑杆与页码使用 `theme.hpp` 有效色；**GDI 回退路径**
 无逐像素 alpha，按 `round(bg*(1-a)+fg*a)` 预混合成不透明常量。常用派生有效值（用于 GDI 回退与页码/箭头）：
 
 | 派生色 | 浅色 | 深色 |
 | :--- | :--- | :--- |
 | panelBorder | #E5E5E5 | #3A455B |
-| chipBorder | #C3C3C3 | #4E5C75 |
+| chipBg | #F2F5FA | #223353 |
+| chipBorder | #D1D1D1 | #4C566A |
 | page（页码） | #6C6C6F | #93A9C7 |
 | chevron（翻页箭头） | #848489 | #798BA8 |
 | divider | #EDEDED | #354056 |
+| pagerCapBorder（分页胶囊描边） | #E3E7EB | #394865 |
+| hoverBg（鼠标悬停软底） | #EBF3FD | #2C384E |
+
+鼠标 hover（仅 macOS `NSTrackingArea` / Windows 窗口内 `WM_MOUSEMOVE` + `TrackMouseEvent`，无全局钩子）：
+未选中候选、可用翻页方向半胶囊、设置滑杆悬停时绘制 8% 品牌蓝/白软底（浅 #EBF3FD / 深 #2C384E），
+并在可交互区域显示手型光标；不改变 mouseup 触发与命中区契约。
 
 Windows 面板由 Direct2D 画圆角面板与 1pt 描边，并在离屏位图内以多层同心圆角矩形 SourceOver
 叠加绘制高斯逼近柔和阴影（窗口四周外扩 `shadowMargins` 留白，面板外透明区 `WM_NCHITTEST` 返回
@@ -174,9 +183,11 @@ Windows 面板由 Direct2D 画圆角面板与 1pt 描边，并在离屏位图内
 D2D 的 `CandidateD2DFrame` 携带 `settingsRect`（与鼠标命中的 `settingsRect_` 同值）、
 `panelWidth`/`panelHeight`（视觉面板尺寸）与 `originX`/`originY`（阴影留白偏移）。绘制时整体
 `Translation(originX, originY)` 平移到面板坐标系，齿轮圆心取 `settingsRect` 中心并在分页胶囊之后绘制，
-保证「画出来的位置 == 鼠标点得到的位置」。学习标记 `*` 两端统一占位宽度 `markW`（15pt 星号宽 + 2pt），
-Windows 绘制时用 11pt medium 画在文字右上侧（贴近 mac SF 上标星号位置，选中项白色、未选中绿色）。
-页码使用 `Segoe UI` semibold 10.5pt 加 OpenType `tnum` 等宽数字。
+保证「画出来的位置 == 鼠标点得到的位置」。学习标记 `*` 四端统一：**11pt medium 上标**
+（macOS/Windows/Slint 预览同一几何：文字右缘起、行框顶 +1pt 的 13pt 高盒内垂直居中；
+布局占位 `markW` = 11pt `*` 宽度 + 2pt），选中项白色、未选中学习绿。
+页码使用等宽数字（macOS `monospacedDigitSystemFont` 10.5pt、D2D `Segoe UI` semibold 10.5pt + `tnum`、
+GDI `Segoe UI` 600 10.5pt、Slint 预览 10.5pt）。
 
 ## Toast 配色（macOS ModeToastView / Windows mode_toast，两端同值）
 
@@ -226,10 +237,11 @@ Windows 绘制时用 11pt medium 画在文字右上侧（贴近 mac SF 上标星
 
 ## 学习标记与按词删除
 
-- 学习标记：macOS/Windows 原生候选窗在候选文本后绘制 *，布局宽度
-  markW = 15pt 字符宽 + pt(2)；macOS 用正文字体绘制，Windows 用 11pt medium 绘制在文字右上侧
-  （贴近 mac SF 上标星号观感）；未选中项为学习绿（浅 #248A3D / 深 #30D158），选中项内改用
-  highlightText（白）保证蓝底对比；ibus 面板没有独立装饰层，不追加 *（学习加权仍生效）。
+- 学习标记：macOS/Windows 原生候选窗在候选文本后绘制上标星 `*`，布局宽度
+  `markW` = 11pt medium `*` 字符宽 + 2pt（四端统一）；macOS、Windows D2D/GDI 与 Slint 预览均用
+  11pt medium 绘制在文字右上侧（行框顶 +1pt 的 13pt 高盒内垂直居中）；未选中项为学习绿
+  （浅 #248A3D / 深 #30D158），选中项内改用 highlightText（白）保证蓝底对比；
+  ibus 面板没有独立装饰层，不追加 *（学习加权仍生效）。
 - 学习数据按词删除：macOS/Windows 候选行右键 →「删除该词」，经 IPC userDelete
   删除本机学习记录，不上屏、不结束组词；Linux ibus 面板没有右键菜单回调，
   替代入口为 `chaosetctl userdict delete`（安装包内软链 `chaoset-userdict` 等价）。
@@ -446,12 +458,13 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   | divider | #E4EDF6 | #243552 | 行分隔线 |
   | textPrimary | #14213D | #F2F6FC | 主文字（深海军蓝/白） |
   | textSecondary | #4A5A70 | #AFBFD6 | 次文字（说明/卡片标题/页脚） |
-  | textTertiary | #7A8899 | #7E90AC | 仅装饰/弱提示 |
-  | accent | #007AFF | #0066EB | 开关开启轨道/选中描边/导航指示条（品牌蓝） |
-  | accentStrong | #0066EB | #007AFF | 主按钮底（浅色与候选窗选中蓝 #0066EB 同值） |
-  | accentPressed | #0052BE | #4DA3FF | 主按钮按下/hover |
+  | textTertiary | #637286 | #94A7C4 | 弱提示（白/浅底与深底均 ≥4.5:1） |
+  | accent | #0066EB | #248BFF | 开关开启轨道/选中描边/导航指示条（深色提亮，≥3:1） |
+  | accentStrong | #0066EB | #0066EB | 主按钮底（两版统一品牌蓝，白字 5.12:1） |
+  | accentPressed | #0052BE | #0052BE | 主按钮按下（两版统一，白字 7.12:1） |
+  | accentHover | #0A6CF0 | #0D73EE | 主按钮 hover（白字 ≥4.5:1） |
   | accentSoft | #E5F1FF | #16345C | 选中/悬停软底 |
-  | accentText | #0066EB | #7FB4FF | 软底上的强调文字 |
+  | accentText | #005EE0 | #7FB4FF | 软底上的强调文字（浅色在 accentSoft 上 4.99:1） |
   | controlBg | #F0F5FB | #223353 | 次按钮/未选胶囊/开关轨道关 |
   | controlHover | #E3EDF8 | #2C4165 | hover 底 |
   | controlBorder | #C9D9EB | #3A5074 | 控件描边 |
@@ -461,10 +474,13 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   | onAccent | #FFFFFF | #FFFFFF | accentStrong 上的文字 |
   | shadow | #1B4A80 | #000000 | 卡片阴影（浅 12% / 深 38% 透明度） |
 
-  由 tools/checkuiparity 的「设置窗视觉令牌」组逐值断言（Slint 是唯一被断言的实现）。
+  由 tools/checkuiparity 的「设置窗视觉令牌」组逐值断言（Slint 是唯一被断言的实现），
+  共 22 个令牌（21 色 + accentHover）。
 - 几何：卡片圆角 16、内边距 16、卡片内间距 8；开关行高 30；开关轨道 38×22（滑钮 16）；
-  choice 胶囊高 30、圆角 10；按钮高 32、圆角 10；说明 11；页脚 9.5。
-  文字与底色对比：正文 ≥4.5:1、大字号 ≥3:1；不引入纯黑纯白。
+  choice 胶囊高 30、圆角 10；按钮高 32、圆角 10；说明 11；页脚 9.5；窗口客户区 640×560pt（默认与最小）；
+  右侧页面内容放在 `ScrollView` 中（矮窗口/大字体可滚动不裁切），内容列最大宽 660pt（宽窗不把胶囊拉长条）。
+  文字与底色对比：正文 ≥4.5:1、大字号 ≥3:1、非文字控件边界 ≥3:1；浅色卡片为品牌冷白 #FFFFFF、
+  主文字为深海军蓝 #14213D，不使用纯黑（#000000）作文字色。
 - 控件形态（Slint `components.slint`）：`Card` / `ChaosSwitch` / `ChoicePill` /
   `ChaosButton` / `SwitchRow` / `NavItem` / `PageHeader` / `ShortcutRow`：
   卡片标题带 24×24 accentSoft 圆角图标砖（13px 图标 accentText 着色）+ 13px 半粗主文字；
@@ -476,15 +492,16 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
   `tools/checkuiparity`「图标规范」组机器断言 Slint 页面不含 emoji、引用的 SVG 均存在。
 - 关于页：首张卡片为品牌 Hero（44px 品牌 `app.svg` +「Chaoset 拼音输入法」+「跨平台中文输入法」+
   右侧「检查更新」「项目主页」按钮，经系统浏览器打开 Release/仓库）；「常用快捷键」卡片用键帽式
-  按键标签（86×21 圆角 6）列出 Shift / Ctrl+空格 / 方向键 / 空格/回车 / 数字 / Esc；
+  按键标签（高 22、圆角 6、宽度按内容自适应 ≥52px）列出 Shift / Ctrl·Win+空格 / 上下翻页 /
+  左右预选 / **空格（确认当前预选候选）** / **回车（原样拼音上屏）** / **1–6（每页 6 项）** / Esc；
   底部元信息行含许可证「代码 MIT · 词库 CC BY-SA 4.0」、仓库地址
   `https://github.com/ShanWuYinShe/chaoset_ime` 与「设置项会随版本持续补充」；**版本号只在页脚**，
-  关于卡片不放。
+  关于卡片不放。页脚版本号分两行显示（「Chaoset 版本」+ 版本值），非 tag 的长版本串完整可读不拆开标签。
 - 页面与文案：
   - 输入页「输入行为」：词组联想开关、模糊音开关、双拼方案四选一胶囊
     「全拼 / 自然码 / 微软 / 小鹤」（修改后自动重启 daemon 生效）；
   - 输入页「中英状态」：二选一「全局共享 / 每进程独立」；
-  - 输入页「外观主题」：三选一「跟随系统 / 浅色 / 深色」+ 候选窗微预览；预览与真实候选窗同构（白玻璃/海军蓝面板、品牌蓝 #0066EB 预选胶囊、不透明白键帽 + 蓝序号、学习星选中白/未选中绿、次级色双滑杆设置图标、无底框页码与上下箭头（不可用方向置灰），不画预编辑），深浅配色对齐 `CandidateTheme`；
+  - 输入页「外观主题」：三选一「跟随系统 / 浅色 / 深色」+ 候选窗微预览；预览展示 4 项示意候选（真实每页 6 项），键帽/上标学习星/品牌蓝 #0066EB 预选胶囊/不透明白键帽 + 蓝序号/双滑杆设置图标/横向分页胶囊（‹ N/M ›，不可用方向置灰）与真机同几何同色，深浅配色对齐 `CandidateTheme`，不画预编辑；
   - 词库页「学习数据」：统计信息显示在 controlBg 圆角信息条内 + 清空（二次确认）/导出按钮；
   - 词库页「词库」：导入按钮 + 说明「支持 dict.yaml / CC-CEDICT txt / TSV；导入后自动重启输入法。」；
   - 关于页「关于」：品牌 Hero（跨平台中文输入法、检查更新/项目主页按钮）、键帽式常用快捷键帮助、许可证、仓库链接；
@@ -492,9 +509,16 @@ Windows 安装目录、Linux `/usr/bin/`；缺少设置中心的打包会直接�
 - 交互契约：单实例（`src/single_instance.rs`：Unix 本地 socket / Windows 命名互斥体 +
   `FindWindowW` 前置已有窗口），重复启动只转发页号或前置窗口；导入成功/模糊音/双拼
   修改后自动重启 daemon；清空学习数据先二次确认。
-- 读写失败提示：设置读取失败（`chaosetctl config get` 不可用/输出不可解析）或写入失败时，
-  内容区底部显示红色状态条；写失败同时把控件回退到真实配置，**不得用默认值冒充真实设置、
-  也不得 `let _ =` 假装成功**（2026-11-30 体验审查）。
+- 读写失败提示：设置读取失败（`chaosetctl config get` 不可用/输出不可解析）、写入失败、
+  以及词库导入/导出/清空结果，**全部页共享右侧内容区底部的 `StatusBanner` 全局状态横幅**
+  （`status_is_error=true` 红色系 / `false` 蓝白信息系；词库操作失败进横幅，不再覆盖
+  「学习数据」统计框的数字）；写失败同时把控件回退到真实配置，**不得用默认值冒充真实设置、
+  也不得 `let _ =` 假装成功**。输入页的联想/模糊音/双拼/中英/主题失败同样在该横幅可见。
+- 主题跟随：「跟随系统」由 Slint 内建 `Palette.color-scheme` 响应式绑定实时跟随 OS 深浅切换
+  （`Theme.follow_system`），不再只在启动/点击时读一次系统设置；显式浅/深仍即时切换。
+- 键盘与无障碍：自定义控件（开关/单选胶囊/按钮/导航）带 `FocusScope`（Tab 移动焦点，
+  Space/Enter 触发）、可见焦点环及 `accessible-role`/`accessible-label`/`accessible-checked`
+  读屏语义；`accessible-action-default` 执行与点击相同动作。
 - 已知差异：关闭联想后，已显示的候选窗在下一次显示时才收起（「下一次显示」生效；
   设置中心与输入法壳是独立进程，不再有跨进程广播链）。
 - 禁止色：0A84FF / F5EFE6 / FFFCF7 / C9703F / A85427 / E8DCCC / F6E6D9 / D16B29 / 994014
@@ -606,11 +630,13 @@ macOS/Linux 的异步管线实现与不变量见下方「macOS 异步引擎管�
   本地已无组词（失联期间退格删空）时结束失联态、看门狗随之停止。
   持续整串重建，不再 2s 硬超时强制按原始串落盘（看门狗程序保证 daemon 存活）。
   显式选词/联想/标点在失败时用壳侧已显示文本兜底上屏，绝不静默丢键。
-  只要影响候选结果的异步请求仍在等待（`isLoadingCandidates`：`input`/`rebuild`/
-  退格/翻页），候选窗立刻呈现**单条平静的 `"..."` 占位**（次要文本色、无亮蓝高亮、
-  无数字键帽、无学习星标、不响应点击，面板已显示时沿用先前真实宽度以防边缘抖动）；
-  响应到达后仅呈现实际返回的候选（少于 6 项绝不用占位符填满）。由
-  `tools/checkuiparity` 的「异步引擎管线」组机器断言（含变异测试）。
+  候选窗采用 **stale-while-revalidate**：已有已应用候选可展示时，请求在飞期间继续显示
+  最后一次真实候选（不清空、不压高度、不闪占位；分页胶囊/键帽/学习星标照常显示），
+  结果回来按 seq 刷新（少于 6 项绝不用占位符填满）；**仅当本组词尚无候选可展示、
+  且首条在飞请求超过 100ms 宽限期**时才显示单条平静的 `"..."` 占位（次要文本色、无亮蓝高亮、
+  无数字键帽、无学习星标、不响应点击；沿用先前真实宽高防边界跳动）。方向键/翻页键在
+  在飞期间仍消费等待（放行会让宿主移动光标并收尾组词）。由 `tools/checkuiparity` 的
+  「异步引擎管线」组机器断言（含变异测试：把 `!hasAppliedCandidates` 去掉必须 FAIL）。
 - **两阶段判定一致性（标点防双份）**：`OnTestKeyDown` 探针与 `OnKeyDown`/`handleKey`
   对同一物理键的吃键决策必须同判据。标点（及双拼 `;`）在无合成时，探针与 `handleKey`
   共用 `canInsertForPunct(pic)`：上下文直写不了文本时两阶段都放行原始键（宿主补 ASCII
@@ -655,7 +681,7 @@ Backspace/Delete 按音节回退、Shift/Ctrl/Super+Backspace/Delete 全部删�
 | 操作 | 语义 |
 | :--- | :--- |
 | 字母/撇号 | 组词；双拼按两两成对解码。**大写字母同样入组词**：保留原样供回车原样上屏（CommitRaw），拼音匹配走小写口径——用户不必为了输大写英文切到英文模式；中英混输且候选与输入逐音节逐字对齐时，独立成音节的大写单字母在候选里保留字面形式（`Agu` → `A股`），全大写拼音（`NIHAO`）仍出中文候选；三端壳都不得把大写字母放行给宿主（Windows 上 `CapsLock` 只参与字母大小写 `shiftDown != capsOn`，不得混入 `shiftDown()` 影响数字/翻页/标点/`Ctrl+U` 与失步大小写） |
-| 数字 1-9（含小键盘） | 选本页候选（按序号直选，不移动页内预选）；越界收起联想/放行原键 |
+| 数字 1-9（含小键盘） | 选本页候选（**每页最多 6 项**，只接受当前页可见数量内的序号；按序号直选，不移动页内预选）；越界序号（含 7/8/9）收起联想并放行原键（绝不跨页盲选下一页候选） |
 | 空格 | 组词态确认**页内预选项**（默认首选）并渐进上屏；有已确认段时拼接确认段+原始拼音上屏；联想态确认预选联想词 |
 | 方向键 上/下/左/右 | 组词/联想有候选时：**上/下 = 翻页**（上一页/下一页；翻页后预选归零，边界页保持不动且仍消费）；**左/右 = 页内预选移动**（前一项/后一项；页边界保持不动且仍消费）；空格确认预选项；无组词/无候选时放行宿主（绝不消费）；**结果在飞（loading `...` 占位）时方向键一律消费等待**，绝不放行给宿主移动光标（三端一致，2026-11-30）；预选在新输入/翻页/选词后归零 |
 | 回车 | 确认段按文本 + 剩余按原始拼音一次上屏 |
@@ -680,7 +706,7 @@ Backspace/Delete 按音节回退、Shift/Ctrl/Super+Backspace/Delete 全部删�
   Linux 包 `chaosetctl` + 四个软链、macOS app `chaosetctl` + `chaoset-import` 两份副本、
   Windows 包 `chaosetctl.exe`；安装/升级用 `chaosetctl import -seed -backup`；已删的 Go
   运行期实现不得回归），设置窗契约（640×560pt、页脚版本号
-  所有页、三端卡片标识、关于页正文）、**设置窗视觉令牌（21 个令牌逐值三端比对 +
+  所有页、三端卡片标识、关于页正文）、**设置窗视觉令牌（22 个令牌逐值三端比对 +
   几何令牌 + 禁止色）**、学习数据 GUI、词库导入安全、齿轮 mouseUp
   （按下不得打开设置）、托盘生命周期（不写登录 Run 项、--mode 懒启动、首条模式
   上报后才显示图标）、**TSF 回调零跨进程等待（15 个回调函数体禁用语 + AsyncLog +
@@ -761,11 +787,12 @@ Electron/终端对 marked 区激活期间的 insertText 有缺陷；Windows 部�
   故障时长无界增长）；本地已无组词时 `scheduleRebuild` 结束失联态（停定时器、清
   `current`）；显式选词/联想/标点失败用壳侧已显示文本兜底上屏。失败处理不调用
   面板隐藏。
-- **候选窗与 `"..."` 加载占位**：只要有 `isLoadingCandidates` 在飞请求，立即调用
-  `showNativeLoadingPanel` 展示单条平静 `"..."` 占位（沿用 `lastRealWidth`、次要字色、
-  无蓝胶囊与键帽），响应到达后只显示实际候选（不补占位）；`refresh` 仅在
-  `pendingOps` 为空且无候选时才收起，失焦、Esc/取消、上屏结束、模式切换等既有路径
-  照旧关闭（不关闭候选窗的慢请求契约不变）。
+- **候选窗与 `"..."` 加载占位（stale-while-revalidate）**：已有已应用候选（`current` 非空）时，
+  请求在飞期间继续展示最后一次真实候选（`showNativePanel`，不清空、不压高度、不闪占位），
+  响应到达后只显示实际候选（不补占位）；**仅当尚无候选可展示且首条在飞请求超过 100ms 宽限期**
+  才调用 `showNativeLoadingPanel` 展示单条平静 `"..."` 占位（沿用 `lastRealWidth`/`lastRealHeight`、
+  次要字色、无蓝胶囊与键帽）；`refresh` 仅在 `pendingOps` 为空且无候选时才收起，失焦、Esc/取消、
+  上屏结束、模式切换等既有路径照旧关闭（不关闭候选窗的慢请求契约不变）。
 - **测试**：`shims/macos/tests/key_routing` 用 `settleEngineForTests()` 把「入队 →
   引擎线程 → 主队列应用」跑完再断言；新增乐观预编辑、快打后有序选词、失败不关候选窗
   三条断言；`EnginePipeline.failureInjectionForTests` 只用于测试注入失败。
@@ -784,9 +811,10 @@ daemon**。daemon 慢或挂起只影响候选刷新，不会按住 ibus 主循�
   单次连接探测都用临时 `O_NONBLOCK` 的 Unix `connect`：不能立即完成就关闭并交给
   后续冷却重试，backlog 已满时绝不阻塞 ibus 主循环。
 - **乐观预编辑与 `"..."` 加载占位**：按键只做三件事——操作压入 `pendingOps_`、用
-  `optimisticComp()` 立即渲染、投递引擎线程。在 `isLoadingCandidates()` 期间调用
-  `showLoadingLookup()` 在 lookup 展示单条无高亮/无键帽的 `"..."` 占位；结果到达
-  后按 seq 刷新真实候选（少于 6 项不填充）；**只有既有语义路径**（focus_out、Esc/取消、
+  `optimisticComp()` 立即渲染、投递引擎线程。**已有真实候选（`last_.candidates` 非空）时，
+  在飞期间继续展示旧候选（stale-while-revalidate），不刷成 `...`**；仅当尚无候选可展示
+  且在飞超过 100ms 宽限期时才调用 `showLoadingLookup()` 展示单条无高亮/无键帽的 `"..."` 占位；
+  结果到达后按 seq 刷新真实候选（少于 6 项不填充）；**只有既有语义路径**（focus_out、Esc/取消、
   上屏结束、模式切换）才隐藏/清空候选窗与预编辑。
 - **结果回投**：引擎线程用 `g_idle_add_full` 唤醒主循环，`drainResults` 按 seq 应用；
   纪元（`epoch_`）不匹配的过期结果直接丢弃（focus_out / 取消 / reset 时递增纪元并

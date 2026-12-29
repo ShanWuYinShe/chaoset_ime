@@ -52,10 +52,21 @@ pub fn detect_system_dark() -> bool {
 }
 
 pub fn update_theme(window: &MainWindow, theme_str: &str) {
-    let is_dark = match theme_str {
-        "dark" => true,
-        "light" => false,
-        _ => detect_system_dark(),
-    };
-    Theme::get(window).set_is_dark(is_dark);
+    let theme = Theme::get(window);
+    match theme_str {
+        "dark" => {
+            theme.set_is_dark(true);
+            theme.set_follow_system(false);
+        }
+        "light" => {
+            theme.set_is_dark(false);
+            theme.set_follow_system(false);
+        }
+        _ => {
+            // 「跟随系统」：由 Slint 内建 Palette.color-scheme 实时响应系统外观变化；
+            // is_dark 仅作 Palette 未知时的回退值（启动时读一次系统状态）。
+            theme.set_is_dark(detect_system_dark());
+            theme.set_follow_system(true);
+        }
+    }
 }

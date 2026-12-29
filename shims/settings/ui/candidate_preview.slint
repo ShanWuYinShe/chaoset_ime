@@ -2,7 +2,8 @@ import { Theme } from "tokens.slint";
 import { PreviewItem, PagerCapsule } from "candidate_preview_parts.slint";
 
 // ---- 候选窗实机 1:1 交互预览 ----
-// 与 macOS CandidatePanelView / Windows CandidateWindow 同一几何契约：
+// 展示 4 项示意候选（真实每页 6 项；舞台宽 420px 放不下 6 项 + 右侧 134px 控制区），
+// 键帽/星号/分页胶囊/滑杆几何与配色仍与 macOS CandidatePanelView / Windows CandidateWindow 同一契约：
 // 面板高 37px（8 + 21 + 8）、相邻内容间距 14px、首项内容左缘 10px；
 // 右侧预留多页 134px（分割线 + 分页胶囊 + 齿轮）/ 单页 56px（分割线 + 齿轮）。
 // 浮窗锚定在模拟光标正下方（左上角固定左对齐），宽度 = 内容自然宽，不随窗口
@@ -16,9 +17,9 @@ export component CandidatePreview inherits Rectangle {
     width: 100%;
     border-radius: 10px;
     clip: true;
-    background: Theme.is_dark ? #131E33 : #EEF3FA;
+    background: Theme.dark ? #131E33 : #EEF3FA;
     border-width: 1px;
-    border-color: Theme.is_dark ? #FFFFFF12 : #0066EB12;
+    border-color: Theme.dark ? #FFFFFF12 : #0066EB12;
 
     // 右侧「多页 ⇄ 单页」切换按钮：仅当舞台宽到不会与候选窗浮窗重叠时才出现，
     // 640 默认宽度下隐藏（避免挤压/裁切），窗口拉宽后自然浮现。
@@ -51,10 +52,10 @@ export component CandidatePreview inherits Rectangle {
         width: 10px + i1.width + i2.width + i3.width + i4.width
                + 14px * 3 + (root.total_pages > 1 ? 134px : 56px);
         border-radius: 10px;
-        background: Theme.is_dark ? #1A2740F5 : #FFFFFFFA;
+        background: Theme.dark ? #1A2740F5 : #FFFFFFFA;
         border-width: 1px;
-        border-color: Theme.is_dark ? #FFFFFF24 : #0000001A;
-        drop-shadow-color: Theme.is_dark ? rgba(0, 0, 0, 0.35) : rgba(20, 45, 90, 0.12);
+        border-color: Theme.dark ? #FFFFFF24 : #0000001A;
+        drop-shadow-color: Theme.dark ? rgba(0, 0, 0, 0.35) : rgba(20, 45, 90, 0.12);
         drop-shadow-blur: 10px;
         drop-shadow-offset-y: 2px;
 
@@ -69,7 +70,7 @@ export component CandidatePreview inherits Rectangle {
         Rectangle {
             x: root.total_pages > 1 ? parent.pager_left - 10px : parent.gear_slot_left - 10px;
             y: 12.75px; width: 1px; height: 11.5px;
-            background: Theme.is_dark ? #FFFFFF24 : #0000001A;
+            background: Theme.dark ? #FFFFFF24 : #0000001A;
         }
         if root.total_pages > 1 : PagerCapsule {
             x: parent.pager_left; y: 6.5px;
@@ -81,7 +82,7 @@ export component CandidatePreview inherits Rectangle {
             x: parent.gear_slot_left + 6px; y: 10.5px;
             width: 16px; height: 16px;
             source: @image-url("icons/gear.svg");
-            colorize: Theme.is_dark ? #9AB0CE : #636366;
+            colorize: Theme.dark ? #9AB0CE : #636366;
         }
     }
 }

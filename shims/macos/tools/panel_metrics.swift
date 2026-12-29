@@ -83,6 +83,7 @@ import Foundation
             "gearBoxW": layout.gearBoxW,
             "pillMargin": layout.pillMargin,
             "maxRows": layout.maxRows,
+            "starFontSize": layout.starFontSize,
             "minWidth": layout.minWidth,
         ]
         // 分栏线几何（关键漂移点，2026-10-26 审查实证漂移处；此前导出后

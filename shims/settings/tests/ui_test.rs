@@ -47,12 +47,13 @@ fn test_ui_parity_visual_tokens_light() {
     assert_color(theme.get_divider(), 0xE4, 0xED, 0xF6, "divider");
     assert_color(theme.get_text_primary(), 0x14, 0x21, 0x3D, "text_primary");
     assert_color(theme.get_text_secondary(), 0x4A, 0x5A, 0x70, "text_secondary");
-    assert_color(theme.get_text_tertiary(), 0x7A, 0x88, 0x99, "text_tertiary");
-    assert_color(theme.get_accent(), 0x00, 0x7A, 0xFF, "accent");
+    assert_color(theme.get_text_tertiary(), 0x63, 0x72, 0x86, "text_tertiary");
+    assert_color(theme.get_accent(), 0x00, 0x66, 0xEB, "accent");
     assert_color(theme.get_accent_strong(), 0x00, 0x66, 0xEB, "accent_strong");
     assert_color(theme.get_accent_pressed(), 0x00, 0x52, 0xBE, "accent_pressed");
     assert_color(theme.get_accent_soft(), 0xE5, 0xF1, 0xFF, "accent_soft");
-    assert_color(theme.get_accent_text(), 0x00, 0x66, 0xEB, "accent_text");
+    assert_color(theme.get_accent_text(), 0x00, 0x5E, 0xE0, "accent_text");
+    assert_color(theme.get_accent_hover(), 0x0A, 0x6C, 0xF0, "accent_hover");
     assert_color(theme.get_control_bg(), 0xF0, 0xF5, 0xFB, "control_bg");
     assert_color(theme.get_control_hover(), 0xE3, 0xED, 0xF8, "control_hover");
     assert_color(theme.get_control_border(), 0xC9, 0xD9, 0xEB, "control_border");
@@ -77,10 +78,11 @@ fn test_ui_parity_visual_tokens_dark() {
     assert_color(theme.get_divider(), 0x24, 0x35, 0x52, "divider");
     assert_color(theme.get_text_primary(), 0xF2, 0xF6, 0xFC, "text_primary");
     assert_color(theme.get_text_secondary(), 0xAF, 0xBF, 0xD6, "text_secondary");
-    assert_color(theme.get_text_tertiary(), 0x7E, 0x90, 0xAC, "text_tertiary");
-    assert_color(theme.get_accent(), 0x00, 0x66, 0xEB, "accent");
-    assert_color(theme.get_accent_strong(), 0x00, 0x7A, 0xFF, "accent_strong");
-    assert_color(theme.get_accent_pressed(), 0x4D, 0xA3, 0xFF, "accent_pressed");
+    assert_color(theme.get_text_tertiary(), 0x94, 0xA7, 0xC4, "text_tertiary");
+    assert_color(theme.get_accent(), 0x24, 0x8B, 0xFF, "accent");
+    assert_color(theme.get_accent_strong(), 0x00, 0x66, 0xEB, "accent_strong");
+    assert_color(theme.get_accent_pressed(), 0x00, 0x52, 0xBE, "accent_pressed");
+    assert_color(theme.get_accent_hover(), 0x0D, 0x73, 0xEE, "accent_hover");
     assert_color(theme.get_accent_soft(), 0x16, 0x34, 0x5C, "accent_soft");
     assert_color(theme.get_accent_text(), 0x7F, 0xB4, 0xFF, "accent_text");
     assert_color(theme.get_control_bg(), 0x22, 0x33, 0x53, "control_bg");
@@ -115,8 +117,15 @@ fn test_update_theme_logic() {
     let window = MainWindow::new().unwrap();
     update_theme(&window, "dark");
     assert!(Theme::get(&window).get_is_dark());
+    assert!(!Theme::get(&window).get_follow_system());
+    assert!(Theme::get(&window).get_dark());
     update_theme(&window, "light");
     assert!(!Theme::get(&window).get_is_dark());
+    assert!(!Theme::get(&window).get_follow_system());
+    assert!(!Theme::get(&window).get_dark());
+    // 「跟随系统」走 Palette.color-scheme 实时响应（follow_system=true）；is_dark 只作未知回退。
+    update_theme(&window, "system");
+    assert!(Theme::get(&window).get_follow_system());
 }
 
 #[test]
@@ -150,4 +159,20 @@ fn test_candidate_preview_geometry_invariants() {
     assert!(!Theme::get(&window).get_is_dark());
     update_theme(&window, "dark");
     assert!(Theme::get(&window).get_is_dark());
+}
+
+#[test]
+fn test_status_banner_and_version_props() {
+    init_test_backend();
+    let window = MainWindow::new().unwrap();
+    // 全局状态横幅：默认错误态、空文案；可切为信息态并写成功消息（词库/学习操作结果不覆盖统计）。
+    assert!(window.get_status_is_error());
+    assert_eq!(window.get_status_text(), "");
+    window.set_status_is_error(false);
+    window.set_status_text("已导出学习数据".into());
+    assert!(!window.get_status_is_error());
+    assert_eq!(window.get_status_text(), "已导出学习数据");
+    // 版本号双行显示：版本值单独属性驱动（长日期-hash 不拆「Chaoset 版本」）。
+    window.set_version_number("20261229-8b2eb0ca0c38".into());
+    assert_eq!(window.get_version_number(), "20261229-8b2eb0ca0c38");
 }

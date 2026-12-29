@@ -20,6 +20,9 @@ final class ChaosetController: IMKInputController {
     let pipeline = EnginePipeline()
     /// 已入队、结果未应用的乐观操作（按 seq 递增）。
     var pendingOps: [EngineOp] = []
+    /// 首条在飞组词操作入队时刻（systemUptime 秒）；仅用于 `...` loading 占位的
+    /// 100ms 宽限期（有已应用候选时根本不显示占位，直接保留旧候选）。
+    var pendingSince: TimeInterval = 0
     var engineSeq: UInt64 = 0
     /// 失焦/取消递增：旧时代的结果一律丢弃，绝不写进新会话。
     var engineEpoch: UInt64 = 0
@@ -373,7 +376,11 @@ final class ChaosetController: IMKInputController {
         // 候选区显示策略：只要有更新候选的在飞请求（input/rebuild/退格/翻页），立即
         // 展示单条平静「...」占位（保留已有宽度）；结果到达后只展示真实候选（绝不补空位）。
         let composingNow = isComposingOptimistic() || hasDpPending()
-        if isLoadingCandidates, composingNow {
+        let hasAppliedCandidates = !(current?.candidates.isEmpty ?? true)
+        // stale-while-revalidate：已有可展示的已应用候选时，请求在飞期间继续展示旧候选，
+        // 不闪 `...`、不清空、不塌高度；仅在本组词尚无候选可展示、且在飞超过 100ms
+        // 宽限期时才展示单条平静 `...` 占位。
+        if isLoadingCandidates, composingNow, !hasAppliedCandidates, pendingLoadingGraceElapsed() {
             if showNativeLoadingPanel(client: client) {
                 candidateWindow?.hide()
                 return

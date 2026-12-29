@@ -498,9 +498,9 @@ bool ChaosetTIP::wouldHandle(WPARAM vk) {
         if (vk == kVkPrior || vk == kVkNext) return true;
         if (!shiftDown() && (vk == kVkOemMinus || vk == kVkOemPlus)) return true;
         const int digit = digitIndex(vk);
-        if (digit >= 0 && (vk >= kVkNumpad1 || !shiftDown())) {
-            return assocPage_ * kPageSize + digit <
-                   static_cast<int>(assoc_.candidates.size());
+        if (digit >= 0 && (vk >= kVkNumpad1 || !shiftDown()) && digit < kPageSize) {
+            const int pageStart = assocPage_ * kPageSize;
+            return pageStart + digit < static_cast<int>(assoc_.candidates.size());
         }
     }
 
@@ -631,8 +631,11 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
         }
         const int assocDigit = digitIndex(vk);
         if (assocDigit >= 0 && (vk >= kVkNumpad1 || !shift)) {
-            const int index = assocPage_ * kPageSize + assocDigit;
-            if (index < static_cast<int>(assoc_.candidates.size())) {
+            // 只选**当前页可见**的联想词：每页最多 kPageSize 条，7/8/9 在显示 6 条的页上
+            // 属于越界序号，即使总列表后面还有下一页候选也绝不跨页盲选上屏。
+            const int pageStart = assocPage_ * kPageSize;
+            const int index = pageStart + assocDigit;
+            if (assocDigit < kPageSize && index < static_cast<int>(assoc_.candidates.size())) {
                 const chaoset::Candidate pick = assoc_.candidates[index];
                 chaoset::win::EngineOp op;
                 op.kind = chaoset::win::EngineOpKind::kAssociateSelect;

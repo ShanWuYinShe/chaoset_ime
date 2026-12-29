@@ -66,6 +66,8 @@ public:
 // 候选窗的窗口过程指向本 DLL 内的代码，只要还开着窗口就不能让宿主 FreeLibrary
 //（否则下一次 WM_PAINT 会跳到已卸载内存，崩掉 explorer / TextInputHost）。
 extern volatile LONG g_liveCandidateWindows;
+// GDI 回退绘制计数（测试断言 GDI 路径确实执行到 BitBlt，防止回退空白窗回归）。
+extern volatile LONG g_gdiPaintCount;
 
 // 候选词悬浮窗：Direct2D 分层渲染（失败回退 GDI）、DPI 感知、光标跟随、圆角胶囊与 macOS 视觉一致。
 // 成员名 tip_ 沿用拆出前的名字，类型已收敛为 CandidateWindowHost*。
@@ -168,6 +170,9 @@ private:
     static LRESULT CALLBACK CandidateWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
     void layoutAndPosition();
     void onPaint(HWND hwnd);
+    // 鼠标 hover：窗口内 WM_MOUSEMOVE 命中候选/翻页半区/滑杆时刷新淡色反馈（纯本地重绘）。
+    void updateHover(int x, int y);
+    void clearHover();
     // 鼠标客户区坐标 → 面板局部坐标（扣掉柔和阴影留白；GDI 回退留白为 0 时为恒等变换）。
     POINT toPanelPoint(int clientX, int clientY) const {
         return POINT{clientX - shadow_.left, clientY - shadow_.top};
@@ -226,6 +231,10 @@ private:
     int lastRealWinW_ = 0;         // 上一次真实候选窗视觉面板宽：loading 期间保持宽度不抖动
     RECT loadingDotRect_{};        // loading 占位文字绘制矩形
     RECT lastWindowRect_{};        // 上次窗口屏幕坐标：几何未变时跳过 SetWindowPos
+    int hoverItemIndex_ = -1;      // 悬停候选（当前页切片内序号）
+    int hoverChevron_ = 0;         // -1 上一页 / +1 下一页 / 0
+    bool hoverGear_ = false;       // 悬停设置滑杆
+    bool mouseTracking_ = false;   // 已注册 TrackMouseEvent(TME_LEAVE)
 };
 
 }  // namespace chaoset::win
