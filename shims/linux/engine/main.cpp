@@ -133,6 +133,7 @@ IbusEngineState::IbusEngineState(EngineOptions options, IBusEngine* engine)
 IbusEngineState::~IbusEngineState() {
         unregisterEngineForReload(this);
         stopLostTimer();
+        stopLoadingGraceTimer();
         if (toastId_ != 0) {
             g_source_remove(toastId_);
             toastId_ = 0;

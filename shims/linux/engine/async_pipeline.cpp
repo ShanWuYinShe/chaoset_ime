@@ -58,9 +58,10 @@ std::uint64_t IbusEngineState::submit(EngineOp op) {
         ensurePump();
         op.epoch = epoch_;
         op.seq = ++seq_;
-        if (pendingOps_.empty()) pendingSinceMs_ = monotonicMs();
+        const bool firstPending = pendingOps_.empty();
         pendingOps_.push_back(op);
         if (pump_ != nullptr) pump_->post(std::move(op));
+        if (firstPending) startLoadingGraceTimer();
         return seq_;
     }
 
@@ -104,7 +105,8 @@ void IbusEngineState::submitRebuild(const std::string& base, const std::string& 
 void IbusEngineState::resetPipeline(bool newSession) {
         ++epoch_;
         pendingOps_.clear();
-        pendingSinceMs_ = 0;
+        loadingGraceElapsed_ = false;
+        stopLoadingGraceTimer();
         last_.dpPending.clear();
         engineLost_ = false;
         stopLostTimer();
@@ -181,12 +183,11 @@ bool IbusEngineState::isLoadingCandidates() const {
 void IbusEngineState::display(const chaoset::Comp& disp) {
         const std::string preedit = confirmed_ + disp.preedit;
         updatePreedit(preedit, !preedit.empty());
-        // stale-while-revalidate：已有候选时继续显示旧候选，不刷 `...`；
-        // 仅尚无候选且在飞超过 100ms 宽限期才显示占位。
+        // stale-while-revalidate：已有候选时继续显示旧候选；仅首屏无候选且 100ms
+        // 宽限已过（一次性 timer 置位）才显示 `...` 占位。
         const bool hasAppliedCandidates = !last_.candidates.empty();
-        const bool loadingGraceElapsed = pendingSinceMs_ <= 0 || monotonicMs() - pendingSinceMs_ >= 100;
         if (isLoadingCandidates() && (!disp.input.empty() || !disp.dpPending.empty()) &&
-            !hasAppliedCandidates && loadingGraceElapsed) {
+            !hasAppliedCandidates && loadingGraceElapsed_) {
             showLoadingLookup();
             return;
         }
@@ -359,7 +360,7 @@ void IbusEngineState::applyResult(const EngineResult& r) {
 
     // 成功结果按 seq 顺序到达：seq <= 本结果的乐观项都已被引擎覆盖。
     while (!pendingOps_.empty() && pendingOps_.front().seq <= r.op.seq) pendingOps_.pop_front();
-    if (pendingOps_.empty()) pendingSinceMs_ = 0;
+    if (pendingOps_.empty()) { loadingGraceElapsed_ = false; stopLoadingGraceTimer(); }
     engineLost_ = false;
     stopLostTimer();
     switch (r.op.kind) {
@@ -494,5 +495,4 @@ void scheduleResultsIdle(const std::shared_ptr<ResultWake>& wake) {
 }
 
 // applyResult 需要访问私有 UI helper；单独实现，保持与 Windows tip_async.cpp 同语义。
-
 }  // namespace ibus_shell

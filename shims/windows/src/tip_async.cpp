@@ -60,6 +60,10 @@ std::uint64_t ChaosetTIP::queuePendingOp(EngineOp op) {
     op.seq = ++engineSeq_;
     if (pendingOps_.empty()) pendingSinceMs_ = GetTickCount64();
     pendingOps_.push_back(op);
+    if (!loadingGraceArmed_ && comp_.candidates.empty() && inputActive_) {
+        HWND wnd = ensureTipMsgWnd();
+        if (wnd != nullptr && SetTimer(wnd, kLoadingGraceTimerId, 100, nullptr) != 0) loadingGraceArmed_ = true;
+    }
     return op.seq;
 }
 
@@ -67,6 +71,16 @@ std::uint64_t ChaosetTIP::queuePendingOp(EngineOp op) {
 // 且在飞请求超过宽限期时才显示 `...`，避免每次击键都闪一次占位。
 bool ChaosetTIP::pendingLoadingGraceElapsed() const {
     return pendingSinceMs_ == 0 || GetTickCount64() - pendingSinceMs_ >= 100;
+}
+
+bool ChaosetTIP::onWorkerLoadingGrace() {
+    if (!loadingGraceArmed_) return false;
+    const bool stillWait = inputActive_ && comp_.candidates.empty() && isLoadingCandidates() && pendingSinceMs_ != 0;
+    if (!stillWait) { loadingGraceArmed_ = false; return false; }
+    if (!pendingLoadingGraceElapsed()) return true;  // 多 TIP 共享消息窗口时本 TIP 尚未满 100ms
+    loadingGraceArmed_ = false;
+    render(nullptr);  // 仍无候选且在飞：重绘一次出 `...`（render 内自带 !hasAppliedCandidates + 宽限判定）
+    return false;
 }
 
 void ChaosetTIP::dispatchPendingOp(std::uint64_t seq) {

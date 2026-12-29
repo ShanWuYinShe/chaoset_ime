@@ -83,7 +83,7 @@ enum CandidatePanelController {
     /// 显示候选窗。originProvider 在内容尺寸确定后被调用，返回面板左上角
     /// 屏幕坐标（Controller 用它把候选窗钉在光标下方）。
     static func show(candidates: [CandidatePanelView.Item], page: Int, pageCount: Int,
-                     contextKey: String = "",
+                     contextKey: String,
                      originProvider: (NSSize) -> NSPoint) -> Bool {
         guard !candidates.isEmpty else {
             hide()
@@ -104,7 +104,7 @@ enum CandidatePanelController {
         v.onDismiss = { CandidatePanelController.hide() }
         // 页内预选：新输入/翻页/选词（contextKey 变化）归零；仅同一上下文的结果
         // 晚到刷新保留当前预选，避免异步回包把方向键刚移到的预选跳回第 1 项。
-        let keepSel = (!contextKey.isEmpty && contextKey == lastContextKey)
+        let keepSel = (contextKey == lastContextKey)
         lastContextKey = contextKey
         if !keepSel { selectedIndex = 0 }
         v.selectedIndex = selectedIndex
@@ -175,6 +175,7 @@ enum CandidatePanelController {
 
     /// 面板当前是否可见（单测断言「失焦后候选窗已收起」用）。
     static var isVisible: Bool { panel?.isVisible ?? false }
+    static var isLoadingPlaceholderForTests: Bool { view?.isLoadingPlaceholder ?? false }
 }
 
 // MARK: - 模式切换提示（短暂 toast）

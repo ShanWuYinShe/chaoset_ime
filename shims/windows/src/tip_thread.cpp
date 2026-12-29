@@ -150,6 +150,15 @@ static LRESULT CALLBACK tipMsgWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             InterlockedDecrement(&g_liveTipMsgWindows);
             return 0;
         case WM_TIMER:
+            if (wParam == kLoadingGraceTimerId) {
+                KillTimer(hwnd, kLoadingGraceTimerId);
+                bool need = false;
+                dispatchToThreadTips([&need](TipThreadSink* tip) {
+                    if (tip->onWorkerLoadingGrace()) need = true;
+                });
+                if (need) SetTimer(hwnd, kLoadingGraceTimerId, 30, nullptr);
+                return 0;
+            }
             if (wParam == kEngineLostTimerId) {
                 bool keep = false;
                 dispatchToThreadTips([&keep](TipThreadSink* tip) {

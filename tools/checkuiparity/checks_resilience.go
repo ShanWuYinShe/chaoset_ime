@@ -173,6 +173,7 @@ func checkAsyncEnginePipeline(fsys fs.FS, problems *[]string) {
 		"isLoadingCandidates()", "candidateWnd_.showLoading(",
 		// stale-while-revalidate：已有已应用候选时不清空为 `...`，仅在无候选且在飞超过宽限期才占位。
 		"!hasAppliedCandidates", "pendingLoadingGraceElapsed()")
+	checkContains(fsys, problems, group, winTipAsync, "onWorkerLoadingGrace()", "kLoadingGraceTimerId")
 
 	// f) 乐观预编辑：渲染用的预编辑必须来自 optimisticComp（comp_ + 未应用操作），
 	// 组词判定同理——否则首个按键的结果回来前会把后续按键放行成宿主英文。

@@ -90,7 +90,8 @@ func checkMacOSAsyncPipeline(fsys fs.FS, problems *[]string) {
 		"func optimisticComp()", "case .input:", "case .backspace:",
 		"pending += op.text",
 		"while let first = pendingOps.first, first.seq <= r.op.seq",
-		"if !r.ok {", "handleEngineFailure(r)")
+		"if !r.ok {", "handleEngineFailure(r)",
+		"func scheduleLoadingGraceTimerIfNeeded() {", "cancelLoadingGraceTimer()")
 	// 按音节退格（⌥⌫）必须与 Windows/Linux 一样本地回放（预编辑立即变化），
 	// 否则三端在结果回来前的显示行为不一致。
 	checkContains(fsys, problems, group, macAsyncController,

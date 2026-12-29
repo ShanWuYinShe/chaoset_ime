@@ -100,6 +100,8 @@ func TestCheckLinuxAsyncPipelineMutations(t *testing.T) {
 		"!hasAppliedCandidates && loadingGraceElapsed",
 		"true",
 		"!hasAppliedCandidates")
+	expect("首屏无候选慢响应缺少一次性 loading 定时器触发", linuxAsync,
+		"if (firstPending) startLoadingGraceTimer();", "", "startLoadingGraceTimer")
 	expect("显式选词失败不兜底上屏", linuxAsync,
 		"            if (!text.empty()) commit(all);",
 		"            // 兜底删除",

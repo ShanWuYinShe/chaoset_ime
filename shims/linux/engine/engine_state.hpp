@@ -72,8 +72,14 @@ std::int64_t monotonicMs();
 void backspaceLocally(chaoset::Comp& comp, std::string& pending, bool shuangpin, bool bySyllable);
 
 
-struct ResultWake;
 void scheduleResultsIdle(const std::shared_ptr<ResultWake>& wake);
+
+// 工作线程只置 scheduled 并投一个 idle 源；主循环取结果。state 在析构时置空，
+// 迟到 idle 只会看到 nullptr，绝不访问已销毁对象。
+struct ResultWake {
+    std::atomic<IbusEngineState*> state{nullptr};
+    std::atomic<bool> scheduled{false};
+};
 
 class IbusEngineState {
 public:
@@ -140,6 +146,23 @@ private:
     void startLostTimer();
     void stopLostTimer();
     bool onLostTimer();
+    // 首屏 loading 100ms 宽限一次性定时器：到点若仍无已应用候选且在飞则重绘一次 `...`。
+    // 就地定义（与上方小方法同口径，避免给已贴预算的 async_pipeline.cpp / main.cpp 增行）。
+    void startLoadingGraceTimer() {
+        if (loadingGraceTimerId_ != 0 || loadingGraceElapsed_ || !last_.candidates.empty()) return;
+        loadingGraceTimerId_ = g_timeout_add_full(G_PRIORITY_DEFAULT, 100, [](gpointer data) -> gboolean {
+            IbusEngineState* self = (*static_cast<std::shared_ptr<ResultWake>*>(data))->state.load();
+            if (self == nullptr) return G_SOURCE_REMOVE;
+            self->loadingGraceTimerId_ = 0;
+            self->loadingGraceElapsed_ = true;
+            if (self->isLoadingCandidates() && self->last_.candidates.empty() &&
+                (self->isComposing() || !self->last_.dpPending.empty())) self->display(self->optimisticComp());
+            return G_SOURCE_REMOVE;
+        }, new std::shared_ptr<ResultWake>(wake_), [](gpointer data) { delete static_cast<std::shared_ptr<ResultWake>*>(data); });
+    }
+    void stopLoadingGraceTimer() {
+        if (loadingGraceTimerId_ != 0) { g_source_remove(loadingGraceTimerId_); loadingGraceTimerId_ = 0; }
+    }
     void markEngineLost();
     void scheduleRebuild();
     // 显式上屏/标点失败时已在本地写盘，引擎状态不可信：按本地剩余输入整串重建。
@@ -182,7 +205,6 @@ private:
     std::unique_ptr<EnginePump> pump_;
     std::shared_ptr<ResultWake> wake_;
     std::deque<EngineOp> pendingOps_;
-    std::int64_t pendingSinceMs_ = 0;  // 首条在飞组词操作入队时刻（monotonicMs；loading 100ms 宽限）
     std::uint64_t seq_ = 0;
     std::uint32_t epoch_ = 0;
     bool engineLost_ = false;
@@ -208,6 +230,8 @@ private:
     guint toastId_ = 0;
     guint64 toastSeq_ = 0;
     guint lostTimerId_ = 0;
+    bool loadingGraceElapsed_ = false;  // 首屏 100ms 宽限已过（一次性 timer 置位）
+    guint loadingGraceTimerId_ = 0;     // 首屏 loading 宽限一次性定时器（非周期）
 };
 
 // 存活引擎实例注册表（主循环线程独占，settings_reload.cpp 定义）。
@@ -219,11 +243,5 @@ void reloadAllEnginesForConfig(const UserConfig& cfg);
 // 接管 SIGHUP：设置中心改完输入行为配置后让常驻引擎重载（见 settings_reload.cpp）。
 void installSettingsReload();
 
-// 工作线程只置 scheduled 并投一个 idle 源；主循环取结果。state 在析构时置空，
-// 迟到 idle 只会看到 nullptr，绝不访问已销毁对象。
-struct ResultWake {
-    std::atomic<IbusEngineState*> state{nullptr};
-    std::atomic<bool> scheduled{false};
-};
 
 }  // namespace ibus_shell

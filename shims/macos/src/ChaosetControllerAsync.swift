@@ -124,6 +124,25 @@ extension ChaosetController {
         pendingSince <= 0 || ProcessInfo.processInfo.systemUptime - pendingSince >= grace
     }
 
+    /// 首屏无候选时挂一次性 100ms 定时器：到点若仍在等首批候选则重绘一次 `...`（非周期、无阻塞）。
+    func scheduleLoadingGraceTimerIfNeeded() {
+        guard loadingGraceTimer == nil, pendingSince > 0, (current?.candidates.isEmpty ?? true) else { return }
+        loadingGraceTimer = Timer.scheduledTimer(withTimeInterval: 0.10, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.loadingGraceTimer = nil
+            let composingNow = self.isComposingOptimistic() || self.hasDpPending()
+            let hasAppliedCandidates = !(self.current?.candidates.isEmpty ?? true)
+            if self.isLoadingCandidates, composingNow, !hasAppliedCandidates {
+                self.refresh(self.lastClient)
+            }
+        }
+    }
+
+    func cancelLoadingGraceTimer() {
+        loadingGraceTimer?.invalidate()
+        loadingGraceTimer = nil
+    }
+
     func submitOp(_ op: EngineOp) {
         var op = op
         engineSeq += 1
@@ -131,6 +150,7 @@ extension ChaosetController {
         op.epoch = engineEpoch
         if pendingOps.count == 0 { pendingSince = ProcessInfo.processInfo.systemUptime }
         pendingOps.append(op)
+        scheduleLoadingGraceTimerIfNeeded()
         pipeline.submit(op) { [weak self] result in
             self?.handleEngineResult(result)
         }
@@ -278,6 +298,7 @@ extension ChaosetController {
         engineEpoch += 1
         pendingOps.removeAll()
         pendingSince = 0
+        cancelLoadingGraceTimer()
         current?.dpPending = ""
         if !keepLearning {
             // 会话全复位与 daemon Session::reset 同步清引号配对镜像；
@@ -419,7 +440,7 @@ extension ChaosetController {
             while let first = pendingOps.first, first.seq <= r.op.seq {
                 pendingOps.removeFirst()
             }
-            if pendingOps.count == 0 { pendingSince = 0 }
+            if pendingOps.count == 0 { pendingSince = 0; cancelLoadingGraceTimer() }
         }
         engineLost = false
         stopEngineLostTimer()
@@ -622,6 +643,7 @@ extension ChaosetController {
             engineLost = false
             pendingOps.removeAll()
             pendingSince = 0
+            cancelLoadingGraceTimer()
             if current != nil {
                 current = nil
                 refresh(lastClient)
