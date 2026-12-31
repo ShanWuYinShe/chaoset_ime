@@ -72,6 +72,9 @@ namespace chaoset::win {
 // ---- 隔离桩：测试不写 tsf.log，不查注册表 ----
 bool diagBudget() { return false; }
 void diagPrintf(const wchar_t*, const char*, ...) {}
+void diagErrText(DWORD, char* out, int cap) {
+    if (out != nullptr && cap > 0) out[0] = '\0';
+}
 
 bool cachedFullscreenSuppress() { return false; }
 bool cachedFullscreenActive() { return false; }
