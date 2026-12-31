@@ -114,9 +114,9 @@ void CandidateWindow::setOwner(HWND owner) {
         //（跨线程/跨完整性级别 owner 可能被拒）。真机排障需要这条日志：
         // owner 没设上时开始菜单/搜索仍会看不到候选窗。
         if (prev == 0 && GetLastError() != 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "candidate setOwner FAILED err=%lu owner=%p\n",
-                       static_cast<unsigned long>(GetLastError()),
-                       reinterpret_cast<void*>(owner));
+            char errBuf[192];
+            diagErrText(GetLastError(), errBuf, static_cast<int>(sizeof(errBuf)));
+            diagPrintf(L"tsf.log", "设置候选窗 owner 窗口失败（锚点位置可能受影响）：%s\n", errBuf);
         }
     }
 }
@@ -133,7 +133,8 @@ bool CandidateWindow::beginShow(HINSTANCE hinst, POINT pt, int lineH,
     if (cachedFullscreenSuppress() && cachedFullscreenActive()) {
         hide();
         if (diagBudget()) {
-            diagPrintf(L"tsf.log", "candidate suppressed (fullscreen) anchor=%ld,%ld\n",
+            diagPrintf(L"tsf.log",
+                       "候选窗因全屏/演示模式自动抑制（输入仍在继续）：锚点屏幕坐标=(%ld, %ld)\n",
                        static_cast<long>(pt.x), static_cast<long>(pt.y));
         }
         return false;
@@ -158,9 +159,11 @@ bool CandidateWindow::beginShow(HINSTANCE hinst, POINT pt, int lineH,
     ensureWindow(hinst);
     if (hwnd_ == nullptr) {
         if (diagBudget()) {
-            diagPrintf(L"tsf.log", "candidate window create FAILED err=%lu anchor=%ld,%ld\n",
-                       static_cast<unsigned long>(GetLastError()),
-                       static_cast<long>(pt.x), static_cast<long>(pt.y));
+            char errBuf[192];
+            diagErrText(GetLastError(), errBuf, static_cast<int>(sizeof(errBuf)));
+            diagPrintf(L"tsf.log",
+                       "创建候选窗窗口失败（不会显示候选窗）：%s 锚点坐标=(%ld, %ld)\n",
+                       errBuf, static_cast<long>(pt.x), static_cast<long>(pt.y));
         }
         return false;
     }
@@ -396,8 +399,9 @@ void CandidateWindow::ensureWindow(HINSTANCE hinst) {
     if (RegisterClassExW(&wc) == 0 && diagBudget()) {
         const DWORD err = GetLastError();
         if (err != ERROR_CLASS_ALREADY_EXISTS) {
-            diagPrintf(L"tsf.log", "RegisterClassEx failed err=%lu\n",
-                       static_cast<unsigned long>(err));
+            char errBuf[192];
+            diagErrText(err, errBuf, static_cast<int>(sizeof(errBuf)));
+            diagPrintf(L"tsf.log", "注册候选窗窗口类失败：%s\n", errBuf);
         }
     }
 
@@ -975,7 +979,7 @@ void CandidateWindow::onRButtonUp(int x, int y) {
     HWND owner = host->menuOwnerWindow();
     if (owner == nullptr) {
         DestroyMenu(menu);
-        if (diagBudget()) diagPrintf(L"tsf.log", "candidate menu skipped: no host owner\n");
+        if (diagBudget()) diagPrintf(L"tsf.log", "候选窗右键菜单未弹出：找不到可用的宿主窗口作为菜单 owner\n");
         return;
     }
     contextMenuTracking_ = true;
@@ -997,7 +1001,7 @@ void CandidateWindow::onRButtonUp(int x, int y) {
     if (host != tip_ || !IsWindow(hwnd_) || index < 0 ||
         index >= static_cast<int>(items_.size())) {
         if (diagBudget()) {
-            diagPrintf(L"tsf.log", "candidate menu stale after close: skip delete\n");
+            diagPrintf(L"tsf.log", "右键菜单关闭后状态已变化（组词已结束或切换），跳过本次删除防误删\n");
         }
         return;
     }

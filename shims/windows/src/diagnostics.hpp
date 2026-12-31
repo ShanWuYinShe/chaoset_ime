@@ -35,6 +35,17 @@ void diagPrintf(const wchar_t* name, const char* fmt, ...);
 bool diagBudget();
 void diagTsfFail(const char* op, HRESULT hr);
 void diagHostName(char* out, int cap);
+// ---- 可读化辅助（叶子模块纯内存格式化，不写盘、不等待）----
+// 中英模式文本：english=true → "英文模式"，false → "中文模式"。
+const char* diagModeText(bool english);
+// 布尔语义文本："是" / "否"。
+const char* diagYes(bool v);
+// HRESULT 中文可读说明（未知码回退为十六进制失败码），写入 UTF-8 字符串。
+void diagHrText(HRESULT hr, char* out, int cap);
+// Win32 错误码中文可读说明（管道忙/不存在/超时/权限/句柄无效等），写入 UTF-8 字符串。
+void diagErrText(DWORD err, char* out, int cap);
+// TSF 档案类型（TF_PROFILETYPE_*）中文说明。
+const char* diagProfileTypeText(DWORD type);
 bool diagModuleOf(const void* addr, char* module, int cap, char* offsetHex);
 LONG CALLBACK diagCrashHandler(EXCEPTION_POINTERS* info);
 void ensureCrashHandler();

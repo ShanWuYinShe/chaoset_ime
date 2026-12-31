@@ -66,18 +66,26 @@ std::wstring uiMutexName() {
 bool uiSendCommandOnce(const char* command) {
     const std::wstring& name = uiPipeName();
     if (name.empty() || command == nullptr) return false;
-    HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
-    if (pipe == INVALID_HANDLE_VALUE) {
-        if (GetLastError() == ERROR_PIPE_BUSY) WaitNamedPipeW(name.c_str(), 50);
-        return false;
+    // 只在 ShellWorker 后台线程调用：ERROR_PIPE_BUSY 时短暂等管道实例空出后真正重试。
+    // 旧实现在 BUSY 时 WaitNamedPipeW 之后**直接 return false**（没有重试），导致紧随
+    // active 之后的 mode 上报被静默丢弃，HKCU UiEnglish 镜像仍是旧值，把 TIP 拉回英文。
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        HANDLE pipe = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                  SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION, nullptr);
+        if (pipe != INVALID_HANDLE_VALUE) {
+            std::string payload(command);
+            payload.push_back('\n');
+            DWORD written = 0;
+            const BOOL ok = WriteFile(pipe, payload.data(), static_cast<DWORD>(payload.size()),
+                                      &written, nullptr);
+            CloseHandle(pipe);
+            return ok != FALSE && written == payload.size();
+        }
+        const DWORD err = GetLastError();
+        if (err != ERROR_PIPE_BUSY) break;
+        if (attempt < 2) WaitNamedPipeW(name.c_str(), 25);
     }
-    std::string payload(command);
-    payload.push_back('\n');
-    DWORD written = 0;
-    const BOOL ok = WriteFile(pipe, payload.data(), static_cast<DWORD>(payload.size()),
-                              &written, nullptr);
-    CloseHandle(pipe);
-    return ok != FALSE && written == payload.size();
+    return false;
 }
 
 // attempts=4（≈40ms）用于按键路径；设置中心请求路径用更多次（≈200ms）。
@@ -205,7 +213,7 @@ static bool uiSpawnHost(const wchar_t* args) {
     if (isProcessElevated()) {
         static volatile LONG loggedElevated = 0;
         if (InterlockedCompareExchange(&loggedElevated, 1, 0) == 0) {
-            diagPrintf(L"tsf.log", "ui host spawn skipped: caller elevated\n");
+            diagPrintf(L"tsf.log", "跳过从当前进程拉起 UI 宿主：调用方是管理员提升进程，避免 UI 权限级别不一致\n");
         }
         return false;
     }
@@ -263,8 +271,9 @@ void ensureUiHostStarted(const wchar_t* args) {
     if (!uiSpawnHost(args)) {
         static volatile LONG logged = 0;
         if (InterlockedCompareExchange(&logged, 1, 0) == 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "ui host spawn failed appcontainer=%d elevated=%d\n",
-                       isAppContainer() ? 1 : 0, isProcessElevated() ? 1 : 0);
+            diagPrintf(L"tsf.log",
+                       "拉起单例 UI 宿主失败（托盘图标与无焦点热键不可用）：AppContainer=%s 当前进程提升=%s\n",
+                       diagYes(isAppContainer()), diagYes(isProcessElevated()));
         }
     }
 }

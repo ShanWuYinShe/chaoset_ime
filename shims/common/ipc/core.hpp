@@ -163,6 +163,8 @@ public:
     bool ensureUiHost(bool settings = false);
     // 上一次 call 失败是否因传输/超时/协议错位（区别于 daemon 业务 error）。
     bool lastCallWasTransportError() const { return lastTransportErr_; }
+    // 传输层主动断连重连时清空迟到响应计数与错误标记（新连接无旧帧残留）。
+    void resetTransportState() { staleResponses_ = 0; lastTransportErr_ = false; }
 
 private:
     JsonValue call(const std::string& method, const std::string& params, bool* ok);

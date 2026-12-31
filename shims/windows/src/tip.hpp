@@ -253,15 +253,14 @@ private:
     void ensureForegroundHook();
     void unhookForeground();
     // ---- 激活状态机（未激活时不做任何操作）----
-    // inputActive_ 是所有 TSF 按键/焦点逻辑的唯一闸门（TSF 焦点在本上下文 + 本线程
-    // 激活档案是 Chaoset）：为 false 时按键回调立即放行、不查询/不清理/不上报——唯一
-    // 例外是按键入口的 ensureActiveForKeyDown（焦点 sink 漏报宿主的按需激活，issue #162）。
+    // inputActive_ 是按键/候选窗唯一闸门；唯一例外是按键入口 ensureActiveForKeyDown。
     bool focused_ = false;      // OnSetFocus 记录的 TSF 焦点
     bool inputActive_ = false;  // 前台激活输入法（真正的“在用”）
+
     bool profileActive_ = false;  // isActiveTip() 最近缓存：按键路径按需激活的零查询预筛（见 ensureActiveForKeyDown）
     bool contextMenuTracking_ = false;  // 右键删除上下文菜单跟踪保护
     bool menuRetirePending_ = false;  // 菜单模态期间被推迟的退场，菜单关闭后按当前状态补做（见 setContextMenuTracking）
-    bool warmed_ = false;       // daemon 预热每实例只发一次（修重复 spawn）
+    bool warmed_ = false, releasedIdle_ = false;  // 预热节流 / 闲置连接已释放标记
     static bool foregroundIsSelf();
     void updateInputActive(bool fromFocusEvent);
     void ensureActiveForKeyDown();  // 焦点 sink 漏报的宿主（issue #162）：按键入口按档案缓存补一次激活，实现见 tip_core.cpp
@@ -404,6 +403,7 @@ private:
     DWORD lastProbeTick_ = 0;        // 失联探测节流
     ITfContext* engineCtx_ = nullptr;  // 异步应用结果用的上下文（AddRef）
     void ensureEnginePump();
+    void releaseIdleEngine();  // 失焦时 FIFO 释放闲置 daemon 连接
     bool engineAvailable();
     void probeEngineIfDown();
     void setEngineContext(ITfContext* pic);

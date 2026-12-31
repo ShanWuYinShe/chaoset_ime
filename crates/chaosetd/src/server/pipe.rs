@@ -1,4 +1,4 @@
-//! Windows 命名管道服务端：常驻监听实例 + 每连接一线程 + 管道 ACL（SDDL）。
+//! Windows 命名管道服务端：常驻空闲监听实例 + 独立连接服务线程 + 管道 ACL（SDDL）。
 //!
 //! 从 server.rs 按职责拆出（server.rs 保留平台无关的连接处理与监听池骨架）。
 //! 整个模块只在 Windows 下编译，条目不再逐个标 `cfg(windows)`。
@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use super::{handle_connection, run_listener_pool, Refill, ServerConfig};
+use super::{handle_connection, run_listener_pool, ServerConfig, SharedPool};
 
-/// 常驻监听实例数。每个实例一个线程阻塞在 ConnectNamedPipe，客户端任意时刻
-/// 都有实例可连；并发连接超过该数时多出的客户端拿到 ERROR_PIPE_BUSY，由壳
-/// 下一键非阻塞重连——旧实现同一时刻只有 1 个监听实例。
+/// 常驻「空闲等待连接」的监听实例数（`ConnectNamedPipe` 阻塞中的实例个数）。
+/// 客户端连接数不受此值限制（`PIPE_UNLIMITED_INSTANCES`）：每接入一条连接立即
+/// 另起服务线程并补建新的监听实例，保证任意时刻都有 `want` 个空闲监听实例可连。
 const PIPE_LISTEN_INSTANCES: usize = 8;
 /// 建实例失败后的退避（daemon 生命周期内一直重试）。
 const CREATE_RETRY: Duration = Duration::from_millis(200);
@@ -43,19 +43,48 @@ pub fn run_windows_server(
     Ok(())
 }
 
-/// 建一个监听实例并起线程等连接；连上后该线程就地变成这条连接的服务线程。
-/// 实例在 spawn 之前创建，CreateNamedPipe 的错误才能回报给监听池（退避重试）。
+/// 建一个监听实例并起线程等连接；连上后**另起连接服务线程**处理该长连接，
+/// 监听 worker 自身立即结束并发补充信号，由监听池补建新的监听实例。
+///
+/// 为什么监听 worker 不直接跑 `handle_connection`：长连接生命周期由客户端决定
+/// （壳里多个 TIP 实例各自维持长连接，部分宿主进程数小时不释放）。若监听 worker
+/// 就地变成服务线程，监听池的 `workers` 里全是永不结束的句柄，被连走 `want` 个
+/// 实例后空闲监听数归零，后续所有应用连管道都拿到 `ERROR_PIPE_BUSY`（231）——
+/// 表现为「中文模式下直接打英文、没有候选窗」。监听与服务线程彻底分离后，同时
+/// 连接多少客户端都不占用监听名额（`PIPE_UNLIMITED_INSTANCES`）。
 fn spawn_pipe_worker(
     pipe_name: &str,
     config: &ServerConfig,
     running: Arc<AtomicBool>,
-    refill: Refill,
+    shared: SharedPool,
 ) -> std::io::Result<thread::JoinHandle<()>> {
     use windows_sys::Win32::Foundation::GetLastError;
     use windows_sys::Win32::System::Pipes::ConnectNamedPipe;
 
-    // 句柄交给 NamedPipeStream 持有：线程起不来时闭包被丢弃，Drop 关闭句柄，
-    // 监听池每次重试不会泄漏一个管道实例；服务结束同样走这条 Drop。
+    // 注意：主循环在 spawn 前已把 shared.in_flight +1 预占名额，因此这里的闭包
+    // 无论正常结束监听、异常返回还是 spawn 失败被 drop，都必须把 in_flight 减回去，
+    // 绝不泄漏「占位计数」。用一个 RAII 守卫保证任何退出路径都恰好扣减一次。
+    struct InFlightGuard {
+        shared: SharedPool,
+        notified: bool,
+    }
+    impl InFlightGuard {
+        fn release(&mut self) {
+            if !self.notified {
+                self.notified = true;
+                self.shared.in_flight.fetch_sub(1, Ordering::SeqCst);
+                let (pending, signal) = &self.shared.wake;
+                *pending.lock().unwrap_or_else(|p| p.into_inner()) += 1;
+                signal.notify_one();
+            }
+        }
+    }
+    impl Drop for InFlightGuard {
+        fn drop(&mut self) {
+            self.release();
+        }
+    }
+
     let stream = NamedPipeStream {
         handle: create_named_pipe_instance(pipe_name)?,
     };
@@ -64,32 +93,29 @@ fn spawn_pipe_worker(
     let fuzzy = config.fuzzy;
     let traditional = config.traditional;
     let shuangpin = config.shuangpin;
-    // thread::spawn 起不了线程会在主线程 panic、整个 daemon 退出；Builder::spawn
-    // 把它变成 io::Err，交给 run_listener_pool 退避重试。
     thread::Builder::new()
-        .name("chaosetd-pipe".to_string())
+        .name("chaosetd-listen".to_string())
         .spawn(move || {
-            // 同步句柄：阻塞到客户端连上；客户端抢在 ConnectNamedPipe 之前连上时
-            // 返回 ERROR_PIPE_CONNECTED（535），同样视为已连接。
+            // 若线程闭包意外提前 return/panic，Drop 也会释放 in_flight 名额。
+            let mut guard = InFlightGuard {
+                shared: Arc::clone(&shared),
+                notified: false,
+            };
             let connected = unsafe {
                 ConnectNamedPipe(stream.handle, std::ptr::null_mut()) != 0 || GetLastError() == 535
             };
-            {
-                let (pending, signal) = &*refill;
-                *pending.lock().unwrap_or_else(|p| p.into_inner()) += 1;
-                signal.notify_one();
-            }
+            // 离开监听态（连上客户端或监听失败）：立即归还监听名额并唤醒主循环补位。
+            guard.release();
             if connected && running.load(Ordering::SeqCst) {
-                handle_connection(
-                    stream,
-                    dict,
-                    user_dict,
-                    fuzzy,
-                    traditional,
-                    shuangpin,
-                );
+                if let Err(e) = thread::Builder::new()
+                    .name("chaosetd-conn".to_string())
+                    .spawn(move || {
+                        handle_connection(stream, dict, user_dict, fuzzy, traditional, shuangpin);
+                    })
+                {
+                    eprintln!("启动管道连接服务线程失败，已关闭该连接: {e}");
+                }
             }
-            // 未连上或 daemon 正在退出：stream 在此 drop（Disconnect + Close）。
         })
 }
 
@@ -229,4 +255,5 @@ fn create_named_pipe_instance(
         Ok(handle)
     }
 }
+
 

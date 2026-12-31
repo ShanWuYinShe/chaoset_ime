@@ -50,6 +50,7 @@ EnginePump::~EnginePump() {
 }
 
 void EnginePump::warmConnect() {
+    released_.store(false);
     // 调用线程（TIP 线程）上只做一次非阻塞探测：不等待、不重试。
     if (transport_.isConnected()) {
         connected_.store(true);
@@ -183,6 +184,7 @@ void EnginePump::shutdown() {
 
 bool EnginePump::ensureConn(bool bypassCooldown) {
     if (transport_.isConnected()) return true;
+    released_.store(false);
     const DWORD now = ::GetTickCount();
     if (!bypassCooldown && static_cast<LONG>(now - connectRetryAfter_) < 0) return false;
     if (transport_.tryConnectOnce()) return true;
@@ -374,6 +376,18 @@ EngineResult EnginePump::exec(const EngineOp& op) {
         } else if (op.kind == EngineOpKind::kPunct) {
             hadCompositionOps_ = false;
         }
+    }
+    if (ok && op.kind == EngineOpKind::kReset && op.aux == "idle") {
+        // 会话已在 daemon 侧复位，随即断开管道释放连接给前台活跃实例：
+        // 不设 connectionLost、不触发重连（引擎线程继续睡眠等待下一次 resume/post）。
+        transport_.closeConn();
+        session_.resetTransportState();
+        connected_.store(false);
+        released_.store(true);
+        sessionDesynced_ = false;
+        hadCompositionOps_ = false;
+        r.connectionLost = false;
+        return r;
     }
     r.ok = ok;
     return r;

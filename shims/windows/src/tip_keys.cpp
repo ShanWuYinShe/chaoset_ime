@@ -13,6 +13,21 @@
 
 using namespace chaoset::win;
 
+namespace {
+
+// 中文模式但字母键被放行时输出限流原因日志（3 秒一次，绝不每键刷盘、绝不同步写盘）。
+void logPassThroughReason(const char* reason) {
+    static DWORD lastTick = 0;
+    const DWORD now = GetTickCount();
+    if (now - lastTick < 3000) return;
+    lastTick = now;
+    if (diagBudget()) {
+        diagPrintf(L"tsf.log", "中文模式下字母键未进入拼音组词、已放行给宿主：原因=%s\n", reason);
+    }
+}
+
+}  // namespace
+
 
 // 标点「无合成直写」能力判定：OnTestKeyDown 探针与 handleKey 标点分支
 // 必须共用同一判据。只在探针处说 FALSE（宿主按 FALSE 把原始键送进文档）、
@@ -58,10 +73,14 @@ BOOL* pfEaten) {
     // OnKeyDown → sinceShift_ 仍为 false → 松 Shift 时误切换中英。
     sinceShift_ = true;
     if (currentEnglish()) {
+        logPassThroughReason("当前处于英文模式（若托盘/隔间显示中文，说明中英状态同步异常）");
         *pfEaten = FALSE;  // 英文模式全放行
         return S_OK;
     }
     if (!wouldHandle(wParam)) {
+        if (wParam >= kVkFirstLetter && wParam <= kVkLastLetter) {
+            logPassThroughReason("引擎连接尚未就绪（daemon 未连接或刚启动），按键按契约放行");
+        }
         *pfEaten = FALSE;
         return S_OK;
     }
@@ -101,6 +120,9 @@ BOOL* pfEaten) {
                 ok = canInsertForPunct(pic);
             }
             if (!ok) {
+                logPassThroughReason(letter
+                    ? "宿主当前文本框拒绝建立输入法合成或上下文只读（canStartComposition 未通过）"
+                    : "宿主当前上下文不支持直写文本");
                 *pfEaten = FALSE;
                 return S_OK;
             }
@@ -135,6 +157,7 @@ BOOL* pfEaten) {
     }
     sinceShift_ = true;  // 幂等兜底（正常已在 OnTestKeyDown 置位）
     if (currentEnglish()) {
+        logPassThroughReason("当前处于英文模式（OnKeyDown 阶段判定）");
         clearAssociate();
         if (isComposing() || hasDpPending() || !confirmedPreedit_.empty()) {
             flushOrCancel(pic);
@@ -582,7 +605,10 @@ bool ChaosetTIP::handleKey(WPARAM vk, ITfContext* pic) {
     ensureEnginePump();
     if (!engineAvailable()) {
         probeEngineIfDown();
-        if (!isComposing() && !hasDpPending() && confirmedPreedit_.empty()) return false;
+        if (!isComposing() && !hasDpPending() && confirmedPreedit_.empty()) {
+            logPassThroughReason("引擎线程尚未连上 daemon（正在后台重连/探测），首键按契约原样放行");
+            return false;
+        }
     }
     setEngineContext(pic);
 

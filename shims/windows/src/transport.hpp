@@ -93,9 +93,12 @@ public:
             // 每进程只记一次：区分 daemon 未起 与 管道 ACL 拒绝。
             static volatile LONG pipeFailLogged = 0;
             if (InterlockedCompareExchange(&pipeFailLogged, 1, 0) == 0 && diagBudget()) {
+                const DWORD err = GetLastError();
+                char errBuf[192];
+                diagErrText(err, errBuf, static_cast<int>(sizeof(errBuf)));
                 diagPrintf(L"tsf.log",
-                           "pipe connect failed err=%lu appcontainer=%d\n",
-                           GetLastError(), isAppContainer() ? 1 : 0);
+                           "连接 daemon 命名管道失败：%s（AppContainer 宿主：%s）\n",
+                           errBuf, diagYes(isAppContainer()));
             }
             return false;
         }

@@ -114,8 +114,15 @@ bool ensureDaemonStarted() {
         CloseHandle(pi.hProcess);
     }
     if (diagBudget()) {
-        diagPrintf(L"tsf.log", "daemon lazy start ok=%d err=%lu appcontainer=%d\n",
-                   ok ? 1 : 0, ok ? 0UL : logErr, isAppContainer() ? 1 : 0);
+        if (ok) {
+            diagPrintf(L"tsf.log", "已在后台发起 daemon 懒启动（chaosetd.exe 已拉起，正在加载词库）\n");
+        } else {
+            char errBuf[192];
+            diagErrText(logErr, errBuf, static_cast<int>(sizeof(errBuf)));
+            diagPrintf(L"tsf.log",
+                       "daemon 懒启动失败：%s（AppContainer 宿主：%s；中文输入将不可用，按键原样放行）\n",
+                       errBuf, diagYes(isAppContainer()));
+        }
     }
     return ok;
 }
@@ -146,8 +153,9 @@ void diagDaemonRequestFailure(PipeTransport& transport, const char* op) {
     if (last != 0 && now - last < 2000) return;
     last = now;
     if (diagBudget()) {
-        diagPrintf(L"tsf.log", "daemon request failed op=%s connected=%d\n",
-                   op, transport.isConnected() ? 1 : 0);
+        diagPrintf(L"tsf.log",
+                   "daemon 请求失败：操作=%s 管道连接=%s（本次按键按降级策略处理）\n",
+                   op, transport.isConnected() ? "已连接但请求超时/异常" : "未连接（daemon 不可达）");
     }
 }
 

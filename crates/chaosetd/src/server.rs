@@ -73,18 +73,20 @@ pub fn run_unix_server(
     Ok(())
 }
 
-/// 监听池的补充信号：监听线程连上客户端（或实例作废）后 +1 并唤醒主循环。
+/// 监听池共享状态：`in_flight` 为正在等连接的监听实例数（新建 +1、离开监听态 -1）；
+/// `wake` 唤醒主循环补位。不用 `JoinHandle::is_finished` 判在听数：worker 连上后另起
+/// 长连接服务线程即退出，原子计数由监听线程离开监听态时精确扣减，长连接不占监听名额。
 #[cfg(any(windows, test))]
-type Refill = Arc<(Mutex<usize>, Condvar)>;
+struct ListenerPoolShared {
+    in_flight: std::sync::atomic::AtomicUsize,
+    wake: (Mutex<usize>, Condvar),
+}
 
-/// 常驻监听循环（平台无关骨架，Windows 命名管道服务端使用）：始终维持 `want`
-/// 个监听 worker，主循环只做补位与回收，绝不阻塞在连接上。
-///
-/// * `spawn` 建一个监听实例并返回它的线程句柄；连上客户端后该线程自己转入
-///   服务（或退出），并通过 [`Refill`] 发补充信号——补位期间到达的信号由
-///   计数保留，不会丢，所以任意时刻未完成的 worker 不少于 `want` 个；
-/// * `spawn` 失败只记日志并退避 `retry_wait` 后重试，循环不会因单次错误退出；
-/// * 空闲时最多每 `idle_wait` 醒一次，只为在 `running` 变 false 后及时收尾。
+#[cfg(any(windows, test))]
+type SharedPool = Arc<ListenerPoolShared>;
+
+/// 常驻监听循环：始终维持 `want` 个等待连接的监听实例；客户端长连接不占监听名额
+/// （连接数不受 `want` 限制）。`spawn` 建实例失败只记日志并退避 `retry_wait` 重试。
 #[cfg(any(windows, test))]
 fn run_listener_pool<F>(
     want: usize,
@@ -93,20 +95,37 @@ fn run_listener_pool<F>(
     retry_wait: Duration,
     mut spawn: F,
 ) where
-    F: FnMut(Refill) -> std::io::Result<thread::JoinHandle<()>>,
+    F: FnMut(SharedPool) -> std::io::Result<thread::JoinHandle<()>>,
 {
-    let refill: Refill = Arc::new((Mutex::new(0), Condvar::new()));
-    let mut workers: Vec<thread::JoinHandle<()>> = Vec::new();
+    use std::sync::atomic::AtomicUsize;
+    let shared: SharedPool = Arc::new(ListenerPoolShared {
+        in_flight: AtomicUsize::new(0),
+        wake: (Mutex::new(0), Condvar::new()),
+    });
     while running.load(Ordering::SeqCst) {
-        // 回收已结束的线程（连接服务完毕，或实例被探测后秒断开）。
-        workers.retain(|w| !w.is_finished());
         let mut spawn_failed = false;
-        while workers.len() < want && running.load(Ordering::SeqCst) && !spawn_failed {
-            match spawn(Arc::clone(&refill)) {
-                Ok(w) => workers.push(w),
+        loop {
+            let cur = shared.in_flight.load(Ordering::SeqCst);
+            if cur >= want || !running.load(Ordering::SeqCst) {
+                break;
+            }
+            // 先占位 in_flight +1，避免并发补位超额；spawn 失败回滚。
+            if shared
+                .in_flight
+                .compare_exchange(cur, cur + 1, Ordering::SeqCst, Ordering::SeqCst)
+                .is_err()
+            {
+                continue;
+            }
+            match spawn(Arc::clone(&shared)) {
+                Ok(_) => {
+                    // 句柄不保留：worker 结束监听时自行扣减 in_flight，内存由 shared Arc 保证。
+                }
                 Err(e) => {
+                    shared.in_flight.fetch_sub(1, Ordering::SeqCst);
                     eprintln!("创建监听实例失败，{}ms 后重试: {e}", retry_wait.as_millis());
                     spawn_failed = true;
+                    break;
                 }
             }
         }
@@ -114,17 +133,17 @@ fn run_listener_pool<F>(
             thread::sleep(retry_wait);
             continue;
         }
-        let (pending, signal) = &*refill;
+        // 容量已满：等待补位信号或 idle_wait 到期。
+        let (pending, signal) = &shared.wake;
         let guard = pending.lock().unwrap_or_else(|p| p.into_inner());
-        let mut guard = if *guard == 0 && running.load(Ordering::SeqCst) {
-            signal
+        if *guard == 0 && running.load(Ordering::SeqCst) {
+            let _guard = signal
                 .wait_timeout(guard, idle_wait)
-                .unwrap_or_else(|p| p.into_inner())
-                .0
+                .unwrap_or_else(|p| p.into_inner());
         } else {
-            guard
-        };
-        *guard = 0;
+            let mut guard = guard;
+            *guard = 0;
+        }
     }
 }
 
@@ -177,43 +196,53 @@ mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
 
-    /// 假监听 worker 的统计：累计启动数与同时在活数的峰值。
     #[derive(Default)]
     struct Stats {
         spawned: AtomicUsize,
-        alive: AtomicUsize,
-        peak: AtomicUsize,
+        /// 当前实际处于「监听等待」状态的实例数（模拟 ConnectNamedPipe 阻塞）。
+        listening: AtomicUsize,
+        long_conns_alive: AtomicUsize,
+        peak_listening: AtomicUsize,
     }
 
-    /// 跑一轮监听池：假 worker 活 `lifetime` 后退出并像真实监听线程一样发补充
-    /// 信号；`fail_first` 让前几次建实例失败（模拟 CreateNamedPipe 报错）。
-    /// `run_for` 后置 running=false 并等监听池退出，返回 (统计, 退出耗时)。
-    fn run_pool(
-        want: usize,
-        idle_wait: Duration,
-        retry_wait: Duration,
-        fail_first: usize,
-        run_for: Duration,
-        lifetime: Duration,
-    ) -> (Arc<Stats>, Duration) {
+    type PoolParams = (usize, Duration, Duration, usize, Duration, Duration, Duration);
+    fn run_pool(p: PoolParams) -> (Arc<Stats>, Duration) {
+        let (want, idle_wait, retry_wait, fail_first, run_for, accept_after, long_conn_hold) = p;
         let stats = Arc::new(Stats::default());
         let attempts = AtomicUsize::new(0);
-        let worker_stats = Arc::clone(&stats);
-        let spawn = move |refill: Refill| -> std::io::Result<thread::JoinHandle<()>> {
+        let st_spawn = Arc::clone(&stats);
+        let spawn = move |shared: SharedPool| -> std::io::Result<thread::JoinHandle<()>> {
             if attempts.fetch_add(1, Ordering::SeqCst) < fail_first {
                 return Err(std::io::Error::other("模拟 CreateNamedPipe 失败"));
             }
-            worker_stats.spawned.fetch_add(1, Ordering::SeqCst);
-            let now = worker_stats.alive.fetch_add(1, Ordering::SeqCst) + 1;
-            worker_stats.peak.fetch_max(now, Ordering::SeqCst);
-            let stats = Arc::clone(&worker_stats);
-            Ok(thread::spawn(move || {
-                thread::sleep(lifetime);
-                stats.alive.fetch_sub(1, Ordering::SeqCst);
-                let (pending, signal) = &*refill;
-                *pending.lock().unwrap() += 1;
-                signal.notify_one();
-            }))
+            st_spawn.spawned.fetch_add(1, Ordering::SeqCst);
+            let listening_now = st_spawn.listening.fetch_add(1, Ordering::SeqCst) + 1;
+            st_spawn.peak_listening.fetch_max(listening_now, Ordering::SeqCst);
+            let st = Arc::clone(&st_spawn);
+
+            thread::Builder::new()
+                .name("sim-listen".into())
+                .spawn(move || {
+                    thread::sleep(accept_after);
+                    // 离开监听：扣减 in_flight 并唤醒主循环补位。
+                    st.listening.fetch_sub(1, Ordering::SeqCst);
+                    shared.in_flight.fetch_sub(1, Ordering::SeqCst);
+                    {
+                        let (pending, signal) = &shared.wake;
+                        *pending.lock().unwrap_or_else(|p| p.into_inner()) += 1;
+                        signal.notify_one();
+                    }
+                    // 另起长连接服务线程：
+                    let st_conn = Arc::clone(&st);
+                    thread::Builder::new()
+                        .name("sim-conn".into())
+                        .spawn(move || {
+                            st_conn.long_conns_alive.fetch_add(1, Ordering::SeqCst);
+                            thread::sleep(long_conn_hold);
+                            st_conn.long_conns_alive.fetch_sub(1, Ordering::SeqCst);
+                        })
+                        .expect("spawn sim connection");
+                })
         };
         let running = Arc::new(AtomicBool::new(true));
         let pool_running = Arc::clone(&running);
@@ -227,32 +256,54 @@ mod tests {
         (stats, stopped.elapsed())
     }
 
-    /// 常驻容量：worker 不断连上退出时监听池持续补位，同时在活的 worker 永不
-    /// 超过 `want`。空闲等待设成比整段运行还长：补位只能来自补充信号——若像
-    /// 旧实现那样靠轮询，整段只来得及补第一轮。
+    /// 长连接永不关闭时仍持续补位，连接数不受监听池大小限制。
     #[test]
-    fn listener_pool_keeps_capacity_without_exceeding_it() {
-        let (stats, _) = run_pool(3, Duration::from_millis(2000), Duration::from_millis(10), 0, Duration::from_millis(600), Duration::from_millis(40));
+    fn listener_pool_keeps_capacity_with_unbounded_persistent_connections() {
+        let (stats, _) = run_pool((8, Duration::from_millis(2000), Duration::from_millis(10), 0, Duration::from_millis(600), Duration::from_millis(20), Duration::from_secs(30)));
+        // 给长连接计数一个稳定窗口后再读取（600ms 内每次 20ms 接入 8 个 ≈ 200+ 连接）。
         let spawned = stats.spawned.load(Ordering::SeqCst);
-        assert_eq!(stats.peak.load(Ordering::SeqCst), 3, "同时在活的监听 worker 不得超过 want");
-        assert!(spawned >= 9, "监听池应随 worker 退出持续补位，实际只启动 {spawned} 个");
-        assert!(spawned <= 120, "补位次数异常（疑似忙等循环）：{spawned}");
+        assert_eq!(
+            stats.peak_listening.load(Ordering::SeqCst),
+            8,
+            "同时在等连接的监听实例峰值不得超过 want"
+        );
+        assert!(
+            spawned >= 40,
+            "600ms 内若每 20ms 接入 8 个实例，应持续补位启动远多于 8 个监听实例（证明未被长连接卡死），实际 spawned={spawned}"
+        );
+        assert!(spawned <= 800, "补位次数异常（疑似忙等循环）：{spawned}");
     }
 
     /// 建实例失败不退出：退避后重试，直到补满容量。
     #[test]
     fn listener_pool_retries_after_spawn_error() {
-        let (stats, _) = run_pool(2, Duration::from_millis(200), Duration::from_millis(20), 5, Duration::from_millis(600), Duration::from_millis(10_000));
+        let (stats, _) = run_pool((
+            2,
+            Duration::from_millis(200),
+            Duration::from_millis(20),
+            5,
+            Duration::from_millis(600),
+            Duration::from_millis(10_000),
+            Duration::from_secs(10),
+        ));
         let spawned = stats.spawned.load(Ordering::SeqCst);
-        assert_eq!(spawned, 2, "失败后必须重试并最终恰好补满容量");
-        assert_eq!(stats.peak.load(Ordering::SeqCst), spawned);
+        assert_eq!(stats.listening.load(Ordering::SeqCst), 2, "失败后必须重试并最终恰好补满监听容量");
+        assert_eq!(stats.peak_listening.load(Ordering::SeqCst), spawned);
     }
 
     /// 停止：监听 worker 都还活着（相当于阻塞在等连接）时，监听池也必须在一个
     /// 空闲等待周期内退出，让 daemon 正常收尾。
     #[test]
     fn listener_pool_exits_promptly_when_stopped() {
-        let (stats, exit_took) = run_pool(4, Duration::from_millis(50), Duration::from_millis(10), 0, Duration::from_millis(150), Duration::from_millis(10_000));
+        let (stats, exit_took) = run_pool((
+            4,
+            Duration::from_millis(50),
+            Duration::from_millis(10),
+            0,
+            Duration::from_millis(150),
+            Duration::from_millis(10_000),
+            Duration::from_secs(10),
+        ));
         assert_eq!(stats.spawned.load(Ordering::SeqCst), 4);
         assert!(
             exit_took < Duration::from_millis(500),

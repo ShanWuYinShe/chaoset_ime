@@ -155,7 +155,9 @@ private:
     static void logFailure(const char* what, unsigned long err) {
         static volatile LONG logged = 0;
         if (InterlockedCompareExchange(&logged, 1, 0) != 0) return;
-        diagPrintf(L"tsf.log", "tray icon FAILED: %s err=%lu\n", what, err);
+        char errBuf[192];
+        diagErrText(err, errBuf, static_cast<int>(sizeof(errBuf)));
+        diagPrintf(L"tsf.log", "系统托盘图标操作失败（%s）：%s\n", what, errBuf);
     }
 
     // 统一填 NOTIFYICONDATAW：add/show、setMode（NIM_MODIFY）、hide（NIM_DELETE）
@@ -764,7 +766,7 @@ static PSECURITY_DESCRIPTOR uiPipeSecurityDescriptor() {
                                                             &sd, nullptr)) {
         if (diagBudget()) {
             diagPrintf(L"tsf.log",
-                       "ui pipe: integrity label failed, AppContainer hosts may be unable to write\\n");
+                       "UI 命令管道设置低完整性标签失败：开始菜单/搜索等 AppContainer 宿主可能无法写命令\n");
         }
         return sd;
     }
@@ -838,7 +840,6 @@ static DWORD WINAPI uiPipeThreadProc(LPVOID) {
 }
 
 // UI 宿主主函数（由导出 ChaosetRunUi 调用，运行在 chaoset-ui.exe 进程里）。
-// UI 宿主主函数（由导出 ChaosetRunUi 调用，运行在 chaoset-ui.exe 进程里）。
 static int finishUiHost(int code) {
     // 先停后台 worker 并等它退出（它跑本 DLL 的代码，FreeLibrary 前必须结束）。
     // worker 原语由导出入口 ChaosetRunUi 注入（shell_worker.cpp 的 ShellWorker）。
@@ -887,7 +888,7 @@ int runUiHost(LPCWSTR cmdLine) {
                 }
                 bool sent = sentSettings && sentMode;
                 if (!sent) {
-                    diagPrintf(L"tsf.log", "ui host: forward settings failed after retry\n");
+                    diagPrintf(L"tsf.log", "UI 宿主把设置中心请求转发给首实例失败（重试后仍无响应）\n");
                 }
             }
             CloseHandle(mutex);
@@ -930,7 +931,7 @@ int runUiHost(LPCWSTR cmdLine) {
     // 到达（虽然它自身有重试，这里尽量避免）。
     HANDLE pipeThread = CreateThread(nullptr, 0, uiPipeThreadProc, nullptr, 0, nullptr);
     if (pipeThread == nullptr) {
-        diagPrintf(L"tsf.log", "ui host: create pipe thread FAILED\n");
+        diagPrintf(L"tsf.log", "UI 宿主创建命令管道监听线程失败（托盘控制命令不可用）\n");
         uiUnregisterToggleModeHotkey(g_uiHostWnd);
         delete g_uiTray;
         g_uiTray = nullptr;

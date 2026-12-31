@@ -2,13 +2,9 @@
 // （Windows 壳，issue #149；I/O 线程见 engine_pump.*）。
 //
 // 不变量（由 checkuiparity「异步引擎管线」组断言）：
-//   1. TSF 回调里绝不出现 session_/transport_ 直连；所有引擎操作只经
-//      submitEngineOp/queuePendingOp，宿主 UI 线程不等待 daemon。
-//   2. 结果按 seq 顺序应用；应用前先丢弃 seq <= 本结果的乐观项。
-//   3. 失焦/取消一律 resetEnginePipeline（纪元++、清 pending、取消积压），
-//      过期结果在 applyEngineResults 入口被丢弃，绝不写进新会话。
-//   4. 显式选词（数字/空格/鼠标/联想）在 daemon 失败时用壳侧已显示文本兜底
-//      上屏，绝不静默丢键；其余请求失败保留本地组词，2s 宽限后按原始串落盘。
+//   1. TSF 回调只经 submitEngineOp/queuePendingOp 入队，绝不直连 daemon、绝不等待。
+//   2. 结果按 seq 顺序应用并丢弃 seq <= 本结果的乐观项；纪元不符直接丢弃。
+//   4. 显式选词在失败时用壳侧已显示文本兜底上屏；其余失败保留组词并重建。
 
 #include "tip.hpp"
 #include "shell_worker.hpp"  // postDaemonConnect（零等待入队；worker 负责拉起 daemon）
@@ -31,11 +27,26 @@ void ChaosetTIP::ensureEnginePump() {
 
 bool ChaosetTIP::engineAvailable() {
     ensureEnginePump();
-    return pump_ != nullptr && pump_->connected();
+    if (pump_ == nullptr) return false;
+    if (releasedIdle_) {
+        releasedIdle_ = false;
+        pump_->resumeConnection();
+    }
+    return pump_->connected();
 }
 
-// 失联时按节流投一个探测请求：daemon 恢复后连接状态由结果更新，下一次按键
-// 即可正常进入组词（按键路径本身仍然零等待）。
+void ChaosetTIP::releaseIdleEngine() {  // 失焦时释放闲置 daemon 连接
+    engineLost_ = false;
+    if (pump_ == nullptr || !pump_->alive()) return;
+    releasedIdle_ = true;
+    ++engineEpoch_;  // 作废在飞纪元，但不往 pump_ 投新 kReset（releaseIdle 内部已排一个）
+    pendingOps_.clear();
+    pendingSinceMs_ = 0;
+    loadingGraceArmed_ = false;
+    comp_.dpPending.clear();
+    pump_->releaseIdle();
+}
+
 void ChaosetTIP::probeEngineIfDown() {
     if (!pump_ || pump_->connected()) return;
     const DWORD now = ::GetTickCount();
@@ -67,8 +78,7 @@ std::uint64_t ChaosetTIP::queuePendingOp(EngineOp op) {
     return op.seq;
 }
 
-// 首屏 loading 占位的 100ms 宽限期：已有真实候选时从不显示占位，只有尚无候选可展示
-// 且在飞请求超过宽限期时才显示 `...`，避免每次击键都闪一次占位。
+// 首屏 loading 100ms 宽限期：无候选且在飞超宽限期才显示 `...`。
 bool ChaosetTIP::pendingLoadingGraceElapsed() const {
     return pendingSinceMs_ == 0 || GetTickCount64() - pendingSinceMs_ >= 100;
 }
@@ -118,10 +128,7 @@ std::uint64_t ChaosetTIP::submitNonComposingOp(EngineOp op) {
     return op.seq;
 }
 
-// 乐观显示：最后一个已应用组词态 + 未应用输入/退格操作的回放。
-// 只回放会改变预编辑的操作（字母/撇号/双拼 ';' 与退格），翻页/选词/标点
-// 在结果回来前不改变预编辑。候选窗始终显示 comp_ 的候选（不关闭、不清空），
-// 结果回来后按序刷新。
+// 乐观显示：最后一个已应用组词态 + 未应用输入/退格回放；翻页/选词在结果回来前不改预编辑。
 void ChaosetTIP::computeOptimistic(chaoset::Comp* dispOut, std::string* baseOut,
                                    std::string* textOut) const {
     chaoset::Comp disp = comp_;
@@ -186,8 +193,7 @@ bool ChaosetTIP::onWorkerEngineTimer() {
     return engineLost_;
 }
 
-// 上屏（commit 结束合成）后，若用户已经在后续按键里继续输入，立即用乐观
-// 预编辑重建新合成：不能让这些键等自己的引擎结果回来才显示。
+// 上屏后若已有后续按键在队列里，立即用乐观预编辑重建新合成。
 void ChaosetTIP::renderAfterCommit(ITfContext* ctx) {
     if (pendingOps_.empty()) return;
     render(ctx);
@@ -214,16 +220,14 @@ bool ChaosetTIP::applyCommitted(const std::string& text) {
     ITfContext* ctx = (compCtx_ != nullptr) ? compCtx_ : engineCtx_;
     const bool ok = commit(ctx, text);
     if (!ok && diagBudget()) {
-        diagPrintf(L"tsf.log", "async commit failed len=%lu\n",
+        diagPrintf(L"tsf.log",
+                   "异步上屏写入文档失败：待上屏文本 %lu 字符（宿主上下文可能已失焦或只读）\n",
                    static_cast<unsigned long>(text.size()));
     }
     return ok;
 }
 
-// 显式上屏/标点失败时已在本地把文本写进文档，引擎侧组词状态不可信（可能已执行
-// 也可能没执行）：作废在飞结果，并用**本地剩余输入**整串重建（不包含刚上屏的
-// 内容），保证下一键从干净状态开始。必须在 commit 之后调用（comp_ 已清空、
-// pendingOps_ 里只剩后续按键）。
+// 显式上屏兜底已在本地写入文档后：作废在飞结果并按本地剩余输入整串重建（须在 commit 后调用）。
 void ChaosetTIP::restartEngineFromLocalState() {
     std::string base, text;
     computeOptimistic(nullptr, &base, &text);
@@ -538,10 +542,15 @@ void ChaosetTIP::applyEngineResult(const EngineResult& r) {
     }
 }
 
-void ChaosetTIP::markEngineLost(const EngineResult& /*r*/) {
+void ChaosetTIP::markEngineLost(const EngineResult& r) {
+    // 非激活/闲置释放后的断连不进入失联重建循环、不触发 daemon 拉起。
+    if (!inputActive_ || r.op.aux == "idle") return;
     if (!engineLost_) {
         engineLost_ = true;
-        if (diagBudget()) diagPrintf(L"tsf.log", "engine lost (async)\n");
+        if (diagBudget()) {
+            diagPrintf(L"tsf.log",
+                       "daemon 连接中断或请求超时（当前组词已保留在本地，进入自动重连恢复）\n");
+        }
     }
     postDaemonConnect();  // 零等待：worker 负责拉起 daemon（AC 宿主自行跳过）
     startEngineLostTimer();
