@@ -15,10 +15,6 @@ const FUZZY_PAIRS: &[(&str, &str)] = &[
     ("eng", "en"),
     ("in", "ing"),
     ("ing", "in"),
-    ("l", "n"),
-    ("n", "l"),
-    ("f", "h"),
-    ("h", "f"),
 ];
 
 /// 为单个标准音节生成所有合法模糊音变体
@@ -36,10 +32,7 @@ pub fn fuzzy_syllable_variants(syllable: &str) -> Vec<String> {
         cursor += 1;
         for &(from, to) in FUZZY_PAIRS {
             // 声母替换（只在词头匹配）
-            if matches!(
-                from,
-                "zh" | "z" | "ch" | "c" | "sh" | "s" | "l" | "n" | "f" | "h"
-            ) {
+            if matches!(from, "zh" | "z" | "ch" | "c" | "sh" | "s") {
                 // 防止单字母声母（如 z/c/s）误伤双字母声母（zh/ch/sh）
                 if (from == "z" && current.starts_with("zh"))
                     || (from == "c" && current.starts_with("ch"))
@@ -88,8 +81,10 @@ mod tests {
         assert!(vars.contains(&"zhan".to_string())); // ang -> an
 
         let vars = fuzzy_syllable_variants("lan");
-        assert!(vars.contains(&"nan".to_string())); // l -> n
+        assert!(!vars.contains(&"nan".to_string())); // l/n 不属于模糊音
         assert!(vars.contains(&"lang".to_string())); // an -> ang
+        assert!(!fuzzy_syllable_variants("hang").contains(&"fang".to_string()));
+        // f/h 不属于模糊音
     }
 
     /// 双模糊：声母与韵尾各替换一次也要可达（zan → zhang，sen → sheng）。
