@@ -107,6 +107,30 @@ public:
     // 连接是否可用（原子快照；TIP 线程据此对首个内容键做 fail-open 判定）。
     bool connected() const { return connected_.load(); }
 
+    // 闲置释放（TIP 失焦/退场时调用）：入队一个「会话复位后断开管道」任务，FIFO 排在
+    // 当前所有请求之后执行——绝不打断在飞请求，也绝不让后台预激活 TIP 长期霸占
+    // daemon 连接。立即把 released_ 置真，重新激活时 resumeConnection() 恢复。
+    void releaseIdle() {
+        released_.store(true);
+        if (!alive_.load()) {
+            connected_.store(false);
+            return;
+        }
+        EngineOp op;
+        op.kind = EngineOpKind::kReset;
+        op.aux = "idle";
+        post(std::move(op));
+    }
+
+    // 重新激活时恢复连接：清除闲置释放标记，投递 kProbe 触发引擎线程非阻塞重连。
+    void resumeConnection() {
+        released_.store(false);
+        if (!alive_.load()) return;
+        EngineOp op;
+        op.kind = EngineOpKind::kProbe;
+        post(std::move(op));
+    }
+
 private:
     static DWORD WINAPI threadProc(LPVOID self);
     void run();
@@ -122,6 +146,7 @@ private:
     std::atomic<bool> alive_{false};
     bool joinOk_ = false;
     std::atomic<bool> connected_{false};
+    std::atomic<bool> released_{false};
     std::uint64_t nextSeq_ = 0;
     DWORD tid_ = 0;
     HANDLE thread_ = nullptr;

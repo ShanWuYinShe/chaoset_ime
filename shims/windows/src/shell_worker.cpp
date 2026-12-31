@@ -256,8 +256,20 @@ private:
             if (task.kind == ShellTask::Kind::kWriteLog) {
                 diagWrite(L"tsf.log", task.text.data(), static_cast<int>(task.text.size()));
             } else if (!dropLogged && diagBudget()) {
-                diagPrintf(L"tsf.log", "worker stopping: dropped pending task kind=%d\n",
-                           static_cast<int>(task.kind));
+                const char* kindName = "其他后台任务";
+                switch (task.kind) {
+                    case ShellTask::Kind::kReportMode: kindName = "中英模式上报"; break;
+                    case ShellTask::Kind::kQueryMode: kindName = "中英模式查询"; break;
+                    case ShellTask::Kind::kConnectDaemon: kindName = "daemon 连接请求"; break;
+                    case ShellTask::Kind::kWarmDaemon: kindName = "daemon 预热"; break;
+                    case ShellTask::Kind::kOpenSettings: kindName = "打开设置中心"; break;
+                    case ShellTask::Kind::kEnsureUiHost: kindName = "拉起 UI 宿主"; break;
+                    case ShellTask::Kind::kReportActive: kindName = "输入法激活状态上报"; break;
+                    default: break;
+                }
+                diagPrintf(L"tsf.log",
+                           "后台 worker 正在停止，丢弃尚未执行的%s（下一次事件会自动重发）\n",
+                           kindName);
                 dropLogged = true;
             }
         }

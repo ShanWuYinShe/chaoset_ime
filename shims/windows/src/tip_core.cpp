@@ -127,10 +127,10 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Activate(ITfThreadMgr* ptim, TfClientId ti
         const HWND fg = GetForegroundWindow();
         DWORD fgPid = 0;
         if (fg != nullptr) GetWindowThreadProcessId(fg, &fgPid);
-        diagPrintf(L"tsf.log", "activate pid=%lu fgpid=%lu host=%s appcontainer=%d build=%s %s\n",
-                   static_cast<unsigned long>(GetCurrentProcessId()),
-                   static_cast<unsigned long>(fgPid), host,
-                   isAppContainer() ? 1 : 0, __DATE__, __TIME__);
+        const char* fgNote = (fgPid == 0) ? "无前台窗口" : (fgPid == GetCurrentProcessId() ? "本进程" : "其它进程");
+        diagPrintf(L"tsf.log",
+                   "TIP 已在宿主进程加载并激活：AppContainer=%s 前台进程=%s 构建时间=%s %s\n",
+                   diagYes(isAppContainer()), fgNote, __DATE__, __TIME__);
     }
     // UILess 模式探测（2026-10-30 开始菜单候选窗排障）：每进程只记一次。
     static volatile LONG activeFlagsLogged = 0;
@@ -144,11 +144,10 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Activate(ITfThreadMgr* ptim, TfClientId ti
                               ? tme->GetActiveFlags(&flags)
                               : E_NOINTERFACE;
         if (tme != nullptr) tme->Release();
-        diagPrintf(L"tsf.log", "activeflags hr_qi=0x%08lX hr=0x%08lX flags=0x%08lX uiless=%d\n",
-                   static_cast<unsigned long>(hrEx),
-                   static_cast<unsigned long>(hrFlags),
-                   static_cast<unsigned long>(flags),
-                   (SUCCEEDED(hrFlags) && (flags & 0x4)) ? 1 : 0);
+        char hrBuf[160];
+        diagHrText(SUCCEEDED(hrFlags) ? hrFlags : hrEx, hrBuf, static_cast<int>(sizeof(hrBuf)));
+        diagPrintf(L"tsf.log", "宿主 UILess 模式检测：查询状态=%s 需要宿主导绘候选=%s\n",
+                   hrBuf, diagYes(SUCCEEDED(hrFlags) && (flags & 0x4) != 0));
     }
     // 部分宿主会重复调用 Activate：初始化必须幂等（否则泄漏 ITfThreadMgr、
     // 重复 Advise 会让每个按键投递两次）。换 tm_ 时先把旧 source 上的焦点
@@ -169,8 +168,11 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::Activate(ITfThreadMgr* ptim, TfClientId ti
             IID_ITfInputProcessorProfileMgr, reinterpret_cast<void**>(&profileMgr_));
         static volatile LONG loggedProfileMgr = 0;
         if (InterlockedCompareExchange(&loggedProfileMgr, 1, 0) == 0) {
-            diagPrintf(L"tsf.log", "activetip profile mgr hr=0x%08lX\n",
-                       static_cast<unsigned long>(hrProfile));
+            if (FAILED(hrProfile)) {
+                char hrBuf[160];
+                diagHrText(hrProfile, hrBuf, static_cast<int>(sizeof(hrBuf)));
+                diagPrintf(L"tsf.log", "档案管理器创建失败（激活判定将不可用）：%s\n", hrBuf);
+            }
         }
     }
     // 线程级隔间：把中英模式交给 Windows 输入指示器（任务栏「中/英」）。
@@ -249,10 +251,10 @@ DWORD dwFlags) {
     // 每进程只记一次（异步写盘）：UILess 宿主会反复激活，避免刷预算。
     static volatile LONG loggedEx = 0;
     if (InterlockedCompareExchange(&loggedEx, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "activateEx flags=0x%08lX uielementonly=%d selfpid=%lu\n",
-                   static_cast<unsigned long>(dwFlags),
-                   (dwFlags & TF_TMAE_UIELEMENTENABLEDONLY) ? 1 : 0,
-                   static_cast<unsigned long>(GetCurrentProcessId()));
+        diagPrintf(L"tsf.log",
+                   "宿主以扩展模式激活 TIP：仅宿主导绘（UILess）=%s 安全模式=%s\n",
+                   diagYes((dwFlags & TF_TMAE_UIELEMENTENABLEDONLY) != 0),
+                   diagYes((dwFlags & TF_TMAE_SECUREMODE) != 0));
     }
     if ((dwFlags & TF_TMAE_UIELEMENTENABLEDONLY) != 0) {
         uilessThread_ = true;  // UILess 线程：候选经官方 ITfUIElementMgr 协商
@@ -449,13 +451,13 @@ ITfComposition* pComposition) {
                 range->Release();
                 if (diagBudget()) {
                     diagPrintf(L"tsf.log",
-                               "composition terminated externally same=%d cleaned=%d exp_len=%lu keep_len=%lu\n",
-                               same ? 1 : 0, cleaned ? 1 : 0,
+                               "宿主外部终止了输入合成：预编辑内容是否原样保留=%s 是否已清理未上屏拼音=%s（预编辑 %lu 字符，已选汉字段 %lu 字符）\n",
+                               diagYes(same), diagYes(cleaned),
                                static_cast<unsigned long>(expected.size()),
                                static_cast<unsigned long>(confirmedPreedit_.size()));
                 }
             } else if (diagBudget()) {
-                diagPrintf(L"tsf.log", "composition terminated: GetRange failed, cleanup skipped\n");
+                diagPrintf(L"tsf.log", "宿主外部终止合成后读取文本范围失败：保留文档现状不强改\n");
             }
         }
     }
@@ -677,8 +679,7 @@ void ChaosetTIP::onForegroundChanged(HWND fg) {
         const DWORD now = GetTickCount();
         if (diagBudget() && (lastLog == 0 || now - lastLog >= 5000)) {
             lastLog = now;
-            diagPrintf(L"tsf.log", "stale state dropped (foreground changed) selfpid=%lu\n",
-                       static_cast<unsigned long>(GetCurrentProcessId()));
+            diagPrintf(L"tsf.log", "前台窗口切到其它进程：已丢弃挂起的组词状态，防止串到别的文档\n");
         }
     }
     unhookForeground();
@@ -705,7 +706,9 @@ void ChaosetTIP::ensureForegroundHook() {
                                      nullptr, fgHookProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         if (g_tlFgHook == nullptr) {
             if (diagBudget()) {
-                diagPrintf(L"tsf.log", "foreground hook FAILED err=%lu\n", GetLastError());
+                char errBuf[192];
+                diagErrText(GetLastError(), errBuf, static_cast<int>(sizeof(errBuf)));
+                diagPrintf(L"tsf.log", "注册前台窗口变化监听失败：%s\n", errBuf);
             }
             return;
         }
@@ -768,11 +771,13 @@ void ChaosetTIP::updateInputActive(bool fromFocusEvent) {
     if (fromFocusEvent && !threadFocused) {
         static volatile LONG loggedTrustFocusEvent = 0;
         if (InterlockedCompareExchange(&loggedTrustFocusEvent, 1, 0) == 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "focus gain event: IsThreadFocus=0, trust event\n");
+            diagPrintf(L"tsf.log",
+                       "收到 TSF 焦点恢复通知时 IsThreadFocus 暂为否：以 TSF 事件为准开启按键处理\n");
         }
         threadFocused = true;
     }
-    const bool next = focused_ && isActiveTip() && threadFocused;
+    const bool profileOk = isActiveTip();  // 始终查询并刷新 profileActive_ 缓存，避免短路陈旧
+    const bool next = focused_ && profileOk && threadFocused;
     if (next == inputActive_) {
         if (!next) {
             candidateWnd_.setActiveGate(false);
@@ -803,12 +808,15 @@ void ChaosetTIP::updateInputActive(bool fromFocusEvent) {
         // 异步管线：激活时预起引擎线程并让 worker 懒启动 daemon（零等待），
         // 首个内容键到来前连接通常已就绪。
         ensureEnginePump();
+        if (releasedIdle_) {
+            releasedIdle_ = false;
+            pump_->resumeConnection();
+        }
         warmDaemonInBackgroundOnce();
         static volatile LONG loggedOn = 0;
         if (InterlockedCompareExchange(&loggedOn, 1, 0) == 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "input active=1 pid=%lu fgpid=%lu\n",
-                       static_cast<unsigned long>(GetCurrentProcessId()),
-                       static_cast<unsigned long>(0));
+            diagPrintf(L"tsf.log", "按键处理已开启：本输入法处于激活档案，当前模式=%s\n",
+                       diagModeText(enMode_));
         }
     } else {
         // 失焦/停用/前台离开：**只退场、不上报 active 0**（托盘继续显示，
@@ -819,8 +827,7 @@ void ChaosetTIP::updateInputActive(bool fromFocusEvent) {
         suspendShiftHoldOnFocusLost();
         static volatile LONG loggedOff = 0;
         if (InterlockedCompareExchange(&loggedOff, 1, 0) == 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "input active=0 pid=%lu\n",
-                       static_cast<unsigned long>(GetCurrentProcessId()));
+            diagPrintf(L"tsf.log", "按键处理已暂停（失去焦点或切换中）：按键将原样透传给宿主\n");
         }
     }
 }
@@ -837,15 +844,27 @@ void ChaosetTIP::updateInputActive(bool fromFocusEvent) {
 // 才补一次激活。非本输入法/后台预激活实例保持零动作；真正的档案复核仍由
 // updateInputActive 内的 isActiveTip() 完成（失败即不激活）。
 void ChaosetTIP::ensureActiveForKeyDown() {
-    if (inputActive_ || !profileActive_) return;
-    if (!foregroundIsSelf()) return;
+    if (inputActive_) return;
+    // 判据用 TSF 线程焦点（IsThreadFocus）而非 GetForegroundWindow 的 pid：
+    // UWP/WinUI/跨进程嵌入窗口的前台 HWND 属于其它进程，用 foregroundIsSelf 会把
+    // 记事本/开始菜单等宿主的正常输入永久判成「非前台」而整键放行成英文。
+    bool threadFocused = false;
+    if (tm_ != nullptr) {
+        BOOL f = FALSE;
+        if (SUCCEEDED(tm_->IsThreadFocus(&f))) threadFocused = (f != FALSE);
+    }
+    if (!threadFocused && !foregroundIsSelf()) return;
+    // profileActive_ 可能因前一次后台短路由未刷新：持焦点按键到达时实时复核一次档案
+    //（isActiveTip 非本输入法即置 profileActive_=false 并放行，非本输入法零副作用）。
+    if (!isActiveTip()) return;
     focused_ = true;
     updateInputActive(true);
     if (inputActive_) {
         static volatile LONG loggedRecover = 0;
         if (InterlockedCompareExchange(&loggedRecover, 1, 0) == 0 && diagBudget()) {
-            diagPrintf(L"tsf.log", "input active=1 via key recovery pid=%lu\n",
-                       static_cast<unsigned long>(GetCurrentProcessId()));
+            diagPrintf(L"tsf.log",
+                       "宿主漏报焦点回调，按键入口按需补激活成功：当前模式=%s\n",
+                       diagModeText(enMode_));
         }
     }
 }
@@ -886,7 +905,10 @@ void ChaosetTIP::retireUiCompletely() {
     toast_.destroy();
     // 2) 所有钩子（全局前台钩子只在激活时挂，这里撤销即回到「零钩子」）。
     unhookForeground();
-    // 3) 焦点锚点与联想态作废：它们只对「刚才那个窗口」有意义。
+    // 3) 释放后台闲置的 daemon 连接：失焦/后台预激活实例不得长期霸占管道连接（FIFO 入队，
+    //    不打断任何在飞请求；重新激活时由 ensureEnginePump/engineAvailable 自动恢复）。
+    releaseIdleEngine();
+    // 4) 焦点锚点与联想态作废：它们只对「刚才那个窗口」有意义。
     caretFound_ = false;
     caretFromMouse_ = false;
     clearAssociate();
@@ -905,8 +927,8 @@ void ChaosetTIP::switchToInactiveProfile() {
     suspendShiftHoldOnFocusLost();
     static volatile LONG logged = 0;
     if (InterlockedCompareExchange(&logged, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "profile switched: input inactive pid=%lu\n",
-                   static_cast<unsigned long>(GetCurrentProcessId()));
+        diagPrintf(L"tsf.log",
+                   "输入法档案已切走（切换到其它输入法或键盘布局）：停止处理按键并隐藏托盘\n");
     }
 }
 
@@ -919,9 +941,13 @@ bool ChaosetTIP::bailOutIfInactive() {
     // 非激活：**绝对零动作**（2026-11-07 用户要求：没激活时不要处理任何
     // 东西、不要拦截按键、不要获取鼠标事件）。这里不 retire、不查询档案、
     // 不写盘、不动钩子/候选窗——清理已在 active→inactive 迁移时完成。
-    static volatile LONG loggedInactive = 0;
-    if (InterlockedCompareExchange(&loggedInactive, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "inactive: keys passed through untouched\n");
+    static DWORD lastInactiveLog = 0;
+    const DWORD nowLog = GetTickCount();
+    if (diagBudget() && (lastInactiveLog == 0 || nowLog - lastInactiveLog >= 5000)) {
+        lastInactiveLog = nowLog;
+        diagPrintf(L"tsf.log",
+                   "按键原样透传（未匹配拼音的原因）：TIP 输入闸门未开启（focused_=%s，档案缓存=本输入法 %s）。若此时确实在本输入法中文模式，请把本行反馈给开发者\n",
+                   diagYes(focused_), diagYes(profileActive_));
     }
     return true;
 }
@@ -979,10 +1005,12 @@ void ChaosetTIP::syncModeCompartment() {
     const DWORD now = GetTickCount();
     if (failed && diagBudget() && (lastFailLog == 0 || now - lastFailLog >= 2000)) {
         lastFailLog = now;
+        char hrBuf1[160], hrBuf2[160];
+        diagHrText(hr, hrBuf1, static_cast<int>(sizeof(hrBuf1)));
+        diagHrText(hrGet, hrBuf2, static_cast<int>(sizeof(hrBuf2)));
         diagPrintf(L"tsf.log",
-                   "mode compartment failed en=%d set_hr=0x%08lX get_hr=0x%08lX read=%ld\n",
-                   enMode_ ? 1 : 0, static_cast<unsigned long>(hr),
-                   static_cast<unsigned long>(hrGet),
+                   "写入系统「中/英」线程隔间失败：当前目标模式=%s 写入结果=%s 回读结果=%s 回读值=%ld\n",
+                   diagModeText(enMode_), hrBuf1, hrBuf2,
                    static_cast<long>(SUCCEEDED(hrGet) ? back.lVal : -1));
     }
 }
@@ -992,41 +1020,18 @@ void ChaosetTIP::toggleEnMode(ITfContext* pic) {
     // 翻转：读当前（可能来自 UI 宿主的权威值）→ 取反 → 写回。
     storeEnglish(!currentEnglish());
     if (diagBudget()) {
-        // 诊断补前台信息：Firefox/Chrome 的「安装应用」(PWA) 窗口是独立
-        // 进程/窗口，若 fgpid != selfpid 说明本 TIP 并不在拥有焦点的那个
-        // 进程里——这是判断「PWA 里切不了」到底卡在哪一层的直接证据。
-        const HWND fg = GetForegroundWindow();
-        DWORD fgPid = 0;
-        if (fg != nullptr) GetWindowThreadProcessId(fg, &fgPid);
-        // 合成上下文所属窗口：**只在真有合成时**才有意义（没合成时
-        // compCtx_ 为空，之前据此算出的 samewnd 恒为 0，是无效字段）。
-        // Firefox 多窗口场景下若合成窗口 != 前台窗口，切换时对旧窗口上下文
-        // 做编辑会话就可能把那个窗口顶到前面（2026-11-05 用户反馈）。
-        DWORD compPid = 0;
-        HWND composeWnd = nullptr;
-        if (compCtx_ != nullptr) {
-            composeWnd = hostWindowOf(compCtx_);
-            if (composeWnd != nullptr) GetWindowThreadProcessId(composeWnd, &compPid);
-        }
-        const bool pending = isComposing() || !confirmedPreedit_.empty();
+        // 记录切换后的模式（中文/英文）、作用域与是否有未上屏组词——替代原先晦涩的
+        // enMode=0/1（1 其实是英文）与 comppid/samewnd 组合。
+        bool prevEn = !enMode_;
+        const char* scopeText = (cachedModeScope() == ModeScope::Process) ? "每进程独立" : "全局共享";
         diagPrintf(L"tsf.log",
-                   "shift toggle enMode=%d fgpid=%lu selfpid=%lu pending=%d "
-                   "comppid=%lu samewnd=%d\n",
-                   currentEnglish() ? 1 : 0, static_cast<unsigned long>(fgPid),
-                   static_cast<unsigned long>(GetCurrentProcessId()), pending ? 1 : 0,
-                   static_cast<unsigned long>(compPid),
-                   (!pending || (composeWnd != nullptr && composeWnd == fg)) ? 1 : 0);
+                   "Shift 切换中英模式：%s → %s（作用域：%s，切换时有未上屏组词：%s）\n",
+                   diagModeText(prevEn), diagModeText(enMode_), scopeText,
+                   diagYes(isComposing() || !confirmedPreedit_.empty()));
     }
-    // 模式切换收尾：已确认段先落盘（用户确认过的字不能丢），纯拼音仍按
-    // 旧语义丢弃；此前直接 endComposition 会清空 confirmedPreedit_
-    // （审计 P1-3）。
+    // 模式切换收尾：已确认段先落盘，纯拼音按旧语义丢弃。
     //
-    // 收尾按「有没有未上屏内容」分流（2026-11-05 三审）：
-    //
-    // 切中英本身是纯壳本地状态，唯一需要通知 daemon 的理由是丢弃当前组词。
-    // 没有未上屏内容时这次 IPC 纯属空转（同步往返，daemon 忙时可达 250ms），
-    // 而且它发生在按键回调里——PWA/独立窗口这类宿主对 TSF 编辑会话更敏感，
-    // 少做一次无意义往返就少一类干扰源。
+    // 没有未上屏内容时切中英纯本地处理，零 IPC（少一次无意义往返）。
     //
     // 保留 resetComposition 语义：只丢组词、**保留** prev/history，
     // 所以「切模式把刚上屏的词也忘掉」的问题不会回来。

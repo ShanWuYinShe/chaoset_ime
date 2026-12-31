@@ -125,10 +125,9 @@ bool ChaosetTIP::canStartComposition(ITfContext* ctx) {
 // OnKeyDown 返回 false 是两阶段按键模型的最终裁决，TSF 会把原键交还。
 bool ChaosetTIP::bailOutNoComposition() {
     if (diagBudget()) {
-        char host[260];
-        diagHostName(host, static_cast<int>(sizeof(host)));
-        diagPrintf(L"tsf.log", "no composition after render host=%s preedit_len=%lu\n",
-                   host, static_cast<unsigned long>(comp_.preedit.size()));
+        diagPrintf(L"tsf.log",
+                   "预编辑渲染后仍无合成对象，放弃本轮放行原键（防止吞键）：预编辑 %lu 字符\n",
+                   static_cast<unsigned long>(comp_.preedit.size()));
     }
     resetComposition();
     comp_ = chaoset::Comp();
@@ -221,8 +220,9 @@ void ChaosetTIP::render(ITfContext* pic) {
         (composition_ == nullptr || !preeditWritten_)) {
         candidateWnd_.hide();
         if (diagBudget()) {
-            diagPrintf(L"tsf.log", "render: preedit not written composition=%d, hide candidate wnd\n",
-                       composition_ != nullptr ? 1 : 0);
+            diagPrintf(L"tsf.log",
+                       "预编辑未写入文档（合成对象=%s），已隐藏候选窗避免无字出候选\n",
+                       composition_ != nullptr ? "已建但写失败" : "未建立");
         }
         return;
     }
@@ -330,10 +330,12 @@ void ChaosetTIP::updateCaretFromRange(ITfContext* ctx, TfEditCookie ec, ITfRange
                 hr = view->GetTextExt(ec, range, &rc, &fClipped);
                 view->Release();
             }
-            diagPrintf(L"tsf.log", "uiless gettextext hr=0x%08lX rc=%ld,%ld,%ld,%ld\n",
-                       static_cast<unsigned long>(hr), static_cast<long>(rc.left),
-                       static_cast<long>(rc.top), static_cast<long>(rc.right),
-                       static_cast<long>(rc.bottom));
+            char hrB[128];
+            diagHrText(hr, hrB, 128);
+            diagPrintf(L"tsf.log",
+                       "UILess 宿主不采信 GetTextExt 坐标（查询结果=%s 矩形=(%ld,%ld)-(%ld,%ld)），改用 IMM32/兜底锚点\n",
+                       hrB, static_cast<long>(rc.left), static_cast<long>(rc.top),
+                       static_cast<long>(rc.right), static_cast<long>(rc.bottom));
         }
         return;
     }
@@ -395,8 +397,7 @@ bool ChaosetTIP::updateGameCaretAnchor(ITfContext* ctx) {
     if (himc == nullptr) {
         if (!gameAnchorLogged_ && diagBudget()) {
             gameAnchorLogged_ = true;
-            diagPrintf(L"tsf.log", "gameanchor himc=0 host=%p\n",
-                       reinterpret_cast<void*>(host));
+            diagPrintf(L"tsf.log", "游戏输入锚点回退：宿主窗口无 IMM32 输入上下文（HIMC 为空）\n");
         }
         return false;
     }
@@ -420,17 +421,7 @@ bool ChaosetTIP::updateGameCaretAnchor(ITfContext* ctx) {
         if (!gameAnchorLogged_ && diagBudget()) {
             gameAnchorLogged_ = true;
             diagPrintf(L"tsf.log",
-                       "gameanchor unusable host=%p cf=%d pt=%ld,%ld rc=%ld,%ld,%ld,%ld "
-                       "caf=%d cpt=%ld,%ld client=%ld,%ld,%ld,%ld\n",
-                       reinterpret_cast<void*>(host), haveCf ? 1 : 0,
-                       static_cast<long>(cf.ptCurrentPos.x),
-                       static_cast<long>(cf.ptCurrentPos.y),
-                       static_cast<long>(cf.rcArea.left),
-                       static_cast<long>(cf.rcArea.top),
-                       static_cast<long>(cf.rcArea.right),
-                       static_cast<long>(cf.rcArea.bottom), haveCaf ? 1 : 0,
-                       static_cast<long>(caf.ptCurrentPos.x),
-                       static_cast<long>(caf.ptCurrentPos.y),
+                       "游戏 IMM32 锚点坐标超出宿主客户区，回退默认锚点（客户区 %ld,%ld-%ld,%ld）\n",
                        static_cast<long>(client.left), static_cast<long>(client.top),
                        static_cast<long>(client.right), static_cast<long>(client.bottom));
         }
@@ -474,10 +465,9 @@ bool ChaosetTIP::updateGameCaretAnchor(ITfContext* ctx) {
     if (!gameAnchorLogged_ && diagBudget()) {
         gameAnchorLogged_ = true;
         diagPrintf(L"tsf.log",
-                   "gameanchor host=%p cf=%d caf=%d pt=%ld,%ld lineH=%d screen=%ld,%ld\n",
-                   reinterpret_cast<void*>(host), cfOk ? 1 : 0, cafOk ? 1 : 0,
-                   static_cast<long>(pt.x), static_cast<long>(pt.y), lineH,
-                   static_cast<long>(screen.x), static_cast<long>(screen.y));
+                   "已获取游戏输入锚点：组成坐标有效=%s 候选坐标有效=%s 屏幕锚点=(%ld,%ld) 行高=%d\n",
+                   diagYes(cfOk), diagYes(cafOk),
+                   static_cast<long>(screen.x), static_cast<long>(screen.y), lineH);
     }
     return true;
 }
@@ -867,8 +857,8 @@ bool ChaosetTIP::presentCandidatesUiElement() {
         const HRESULT hr = uiElementMgr_->BeginUIElement(candUiElement_, &shown, &uiElementId_);
         if (FAILED(hr)) {
             if (diagBudget()) {
-                diagPrintf(L"tsf.log", "BeginUIElement failed hr=0x%08lX\n",
-                           static_cast<unsigned long>(hr));
+                char hrB[128]; diagHrText(hr, hrB, 128);
+                diagPrintf(L"tsf.log", "UILess BeginUIElement 失败，回退自绘候选窗：%s\n", hrB);
             }
             uiElementId_ = static_cast<DWORD>(-1);
             return false;

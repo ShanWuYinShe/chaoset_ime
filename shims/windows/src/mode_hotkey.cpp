@@ -25,14 +25,15 @@ void uiRegisterToggleModeHotkey(HWND hwnd) {
     if (g_toggleHotkeyRegistered || hwnd == nullptr) return;
     if (::RegisterHotKey(hwnd, kToggleHotkeyId, kToggleHotkeyMods, kToggleHotkeyVk)) {
         g_toggleHotkeyRegistered = true;
-        diagPrintf(L"tsf.log", "ui host: Ctrl+Shift+Space 中英切换热键已注册\n");
+        diagPrintf(L"tsf.log", "UI 宿主已注册全局中英切换热键 Ctrl+Shift+Space\n");
         return;
     }
     const DWORD err = ::GetLastError();
+    char errBuf[192];
+    diagErrText(err, errBuf, static_cast<int>(sizeof(errBuf)));
     diagPrintf(L"tsf.log",
-               "ui host: 中英切换热键注册失败 err=%lu（可能已被其它程序占用），"
-               "降级为托盘左键切换\n",
-               static_cast<unsigned long>(err));
+               "注册 Ctrl+Shift+Space 中英切换热键失败：%s（可能被其它软件占用，已降级为托盘图标左键切换）\n",
+               errBuf);
     g_toggleHotkeyRegistered = false;
 }
 

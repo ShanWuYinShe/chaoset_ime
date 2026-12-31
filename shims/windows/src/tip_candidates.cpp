@@ -66,13 +66,13 @@ void ChaosetTIP::deleteCandidateByIndex(int index) {
     // 不删、不刷新、不 render。
     if (diagBudget()) {
         diagPrintf(L"tsf.log",
-                   "candidate delete enter active=%d focused=%d composing=%d candidates=%lu raw_len=%lu\n",
-                   inputActive_ ? 1 : 0, focused_ ? 1 : 0, isComposing() ? 1 : 0,
+                   "请求删除候选词：输入激活=%s 有焦点=%s 组词中=%s 当前候选数=%lu 原拼音长度=%lu\n",
+                   diagYes(inputActive_), diagYes(focused_), diagYes(isComposing()),
                    static_cast<unsigned long>(comp_.candidates.size()),
                    static_cast<unsigned long>(comp_.input.size()));
     }
     if (!inputActive_) {
-        if (diagBudget()) diagPrintf(L"tsf.log", "candidate delete skipped: inactive\n");
+        if (diagBudget()) diagPrintf(L"tsf.log", "候选词删除已取消：输入法当前未处于激活状态\n");
         return;
     }
     // 异步管线（issue #149）：删除只入队；成功后的刷新由 tip_async.cpp 的
@@ -257,8 +257,9 @@ void ChaosetTIP::showSettingsWindow() {
     if (isAppContainer()) ensureUiHostStartedByDaemon(/*settings=*/true);
     static volatile LONG logged = 0;
     if (InterlockedCompareExchange(&logged, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "open settings failed: ui host unavailable appcontainer=%d\n",
-                   isAppContainer() ? 1 : 0);
+        diagPrintf(L"tsf.log",
+                   "打开设置中心失败：单例 UI 宿主未运行且未能拉起（AppContainer 宿主：%s）\n",
+                   diagYes(isAppContainer()));
     }
     showToast(L"设置窗口打不开：chaoset-ui.exe 未运行", true);
 }

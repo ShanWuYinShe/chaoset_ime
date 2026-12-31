@@ -57,14 +57,14 @@ void ChaosetTIP::adviseThreadSinks() {
             inputProcessorCookie_ = cookie;
         }
     }
-    // 每进程一条：三个 cookie 是「托盘该隐藏时收不到事件」的第一手排障数据
-    //（TF_INVALID_COOKIE = 挂载失败，托盘常显/不显示都先看这里）。
-    static volatile LONG loggedAdvise = 0;
-    if (InterlockedCompareExchange(&loggedAdvise, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "thread sinks advised tf=%lu lp=%lu ip=%lu\n",
-                   static_cast<unsigned long>(threadFocusCookie_),
-                   static_cast<unsigned long>(languageProfileCookie_),
-                   static_cast<unsigned long>(inputProcessorCookie_));
+    // 三个焦点/档案 sink 是否全部挂载成功（cookie 大整数无排障意义，只记录哪个失败）。
+    if ((threadFocusCookie_ == TF_INVALID_COOKIE || languageProfileCookie_ == TF_INVALID_COOKIE ||
+         inputProcessorCookie_ == TF_INVALID_COOKIE) && diagBudget()) {
+        diagPrintf(L"tsf.log",
+                   "TSF 焦点/档案监听挂载不完整：线程焦点=%s 输入法切换=%s 档案激活=%s（部分状态可能漏通知）\n",
+                   threadFocusCookie_ != TF_INVALID_COOKIE ? "成功" : "失败",
+                   languageProfileCookie_ != TF_INVALID_COOKIE ? "成功" : "失败",
+                   inputProcessorCookie_ != TF_INVALID_COOKIE ? "成功" : "失败");
     }
     source->Release();
 }
@@ -181,21 +181,40 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::OnActivated(REFCLSID clsid, REFGUID /*guid
 //     语音/手写类 TIP 激活不挤占键盘槽位，档案仍是我们就绝不能隐藏托盘。
 HRESULT STDMETHODCALLTYPE ChaosetTIP::OnActivated(DWORD dwProfileType, LANGID /*langid*/,
 REFCLSID clsid, REFGUID /*catid*/, REFGUID /*guidProfile*/, HKL /*hkl*/, DWORD dwFlags) {
-    // 每进程只记一次：这条日志是「切走输入法托盘没隐藏」的第一手证据（本 sink
-    // 是否真的收到事件、事件类型与方向）。
-    static volatile LONG logged = 0;
-    if (InterlockedCompareExchange(&logged, 1, 0) == 0 && diagBudget()) {
-        diagPrintf(L"tsf.log", "activation sink: type=%lu activated=%d ours=%d\n",
-                   static_cast<unsigned long>(dwProfileType),
-                   (dwFlags & TF_IPSINK_FLAG_ACTIVE) ? 1 : 0,
-                   clsid == CLSID_ChaosetTIP ? 1 : 0);
+    // 与本输入法相关或前台进程的输入法/布局切换事件每次记录（限流 500ms 防风暴），
+    // 直观写出「激活/失活 + 输入法/键盘布局 + 是否本输入法 + 切后是否开启按键处理」。
+    static DWORD lastActLog = 0;
+    const DWORD nowAct = GetTickCount();
+    if (diagBudget() && (lastActLog == 0 || nowAct - lastActLog >= 500 ||
+                         ((dwFlags & TF_IPSINK_FLAG_ACTIVE) != 0 &&
+                          clsid == CLSID_ChaosetTIP))) {
+        lastActLog = nowAct;
+        diagPrintf(L"tsf.log",
+                   "收到系统输入法/布局切换通知：事件=%s 目标类型=%s 目标=%s 本输入法原为输入状态=%s\n",
+                   (dwFlags & TF_IPSINK_FLAG_ACTIVE) ? "激活" : "失活",
+                   diagProfileTypeText(dwProfileType),
+                   clsid == CLSID_ChaosetTIP ? "Chaoset 拼音输入法" : "其它输入法或键盘布局",
+                   diagYes(inputActive_));
     }
     if ((dwFlags & TF_IPSINK_FLAG_ACTIVE) == 0) {
         // 失活通知只认本输入法（别的 TIP 失活与我们无关）。
         if (clsid == CLSID_ChaosetTIP) switchToInactiveProfile();
         return S_OK;
     }
-    if (clsid == CLSID_ChaosetTIP) return S_OK;  // 自身激活：归上面的 OnActivated(TRUE)
+    if (clsid == CLSID_ChaosetTIP) {
+        // 切到键盘布局再切回本输入法时只有本 sink 通知（ITfActiveLanguageProfileNotifySink
+        // 不通知键盘布局切换）：同步档案缓存并走正常激活迁移，修复「切回来后仍打英文」。
+        profileActive_ = true;
+        if (tm_ != nullptr) {
+            focused_ = true;
+            updateInputActive(true);
+            if (!inputActive_ && foregroundIsSelf()) {
+                applyModeForCurrentScope();
+                postActiveReport(true, enMode_, true);
+            }
+        }
+        return S_OK;
+    }
     // 其它输入法/键盘布局占用键盘槽位 = 本输入法已被切走（边界见函数头注释）。
     if (foregroundIsSelf() && !isActiveTip()) switchToInactiveProfile();
     return S_OK;
@@ -217,14 +236,15 @@ bool ChaosetTIP::isActiveTip() {
     }
     TF_INPUTPROCESSORPROFILE prof{};
     const HRESULT hr = profileMgr_->GetActiveProfile(GUID_TFCAT_TIP_KEYBOARD, &prof);
-    // 首次查询结果留一条日志：否则「非激活整键放行」是否生效只能靠猜
-    //（2026-11-05 回归审计 P2-5：全量日志 0 条 inactive 无法自证）。
+    // 档案复核结果留一条可读日志：看清当前系统选的是「本输入法 / 其它输入法 / 键盘布局」。
     static volatile LONG loggedQuery = 0;
     if (InterlockedCompareExchange(&loggedQuery, 1, 0) == 0) {
-        diagPrintf(L"tsf.log", "activetip query hr=0x%08lX type=%lu match=%d\n",
-                   static_cast<unsigned long>(hr),
-                   static_cast<unsigned long>(prof.dwProfileType),
-                   prof.clsid == CLSID_ChaosetTIP ? 1 : 0);
+        char hrBuf[160];
+        diagHrText(hr, hrBuf, static_cast<int>(sizeof(hrBuf)));
+        diagPrintf(L"tsf.log",
+                   "首次复核当前激活输入法：查询结果=%s 档案类型=%s 是否本输入法=%s\n",
+                   hrBuf, diagProfileTypeText(prof.dwProfileType),
+                   diagYes(SUCCEEDED(hr) && prof.clsid == CLSID_ChaosetTIP));
     }
     // 查询失败同样 fail-closed：宁可放行按键，也不在不确定时干预用户。
     if (FAILED(hr)) {

@@ -76,9 +76,7 @@ bool launchAtPage(const wchar_t* page) {
         // 安装包/便携包必须带 chaoset-settings.exe（package_msvc.sh 与 NSIS 都
         // 强制校验）；走到这里说明安装不完整，或只把 DLL/UI 宿主单独拷了出来。
         diagPrintf(L"tsf.log",
-                   "settings center missing: %s not found next to chaoset-ui.exe or "
-                   "ChaosetIME.dll (incomplete install)\n",
-                   "chaoset-settings.exe");
+                   "找不到设置中心程序 chaoset-settings.exe（不在 chaoset-ui.exe 或 ChaosetIME.dll 同目录，安装包不完整）\n");
         return false;
     }
 
@@ -109,8 +107,9 @@ bool launchAtPage(const wchar_t* page) {
                                    workDir.empty() ? nullptr : workDir.c_str(), &si, &pi);
     if (!ok) {
         const std::string utf8 = utf8Of(exe);
-        diagPrintf(L"tsf.log", "settings center launch failed: %s err=%lu\n", utf8.c_str(),
-                   static_cast<unsigned long>(GetLastError()));
+        char errBuf[192];
+        diagErrText(GetLastError(), errBuf, static_cast<int>(sizeof(errBuf)));
+        diagPrintf(L"tsf.log", "启动设置中心失败：路径=%s 原因=%s\n", utf8.c_str(), errBuf);
         return false;
     }
     CloseHandle(pi.hThread);

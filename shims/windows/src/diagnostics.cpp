@@ -7,6 +7,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <msctf.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -153,7 +154,16 @@ void diagPrintf(const wchar_t* name, const char* fmt, ...) {
     char stamp[40];
     diagStamp(stamp, static_cast<int>(sizeof(stamp)));
     char line[1200];
-    int n = snprintf(line, sizeof(line), "[%s] ", stamp);
+    int n;
+    if (wcscmp(name, L"tsf.log") == 0) {
+        // 每行统一带宿主进程名与 pid：TSF 会加载进十几个宿主进程，没有来源标识根本没法排障。
+        char host[128];
+        diagHostName(host, static_cast<int>(sizeof(host)));
+        n = snprintf(line, sizeof(line), "[%s] [%s:%lu] ", stamp, host,
+                     static_cast<unsigned long>(GetCurrentProcessId()));
+    } else {
+        n = snprintf(line, sizeof(line), "[%s] ", stamp);
+    }
     if (n < 0 || n >= static_cast<int>(sizeof(line))) return;
     va_list ap;
     va_start(ap, fmt);
@@ -180,8 +190,10 @@ bool diagBudget() {
 
 void diagTsfFail(const char* op, HRESULT hr) {
     if (!diagBudget()) return;
-    diagPrintf(L"tsf.log", "%s failed hr=0x%08lX appcontainer=%d\n", op,
-               static_cast<unsigned long>(hr), isAppContainer() ? 1 : 0);
+    char hrBuf[160];
+    diagHrText(hr, hrBuf, static_cast<int>(sizeof(hrBuf)));
+    diagPrintf(L"tsf.log", "TSF 调用失败 [%s]：%s（AppContainer 宿主：%s）\n", op, hrBuf,
+               diagYes(isAppContainer()));
 }
 
 void diagHostName(char* out, int cap) {
@@ -284,6 +296,70 @@ LONG CALLBACK diagCrashHandler(EXCEPTION_POINTERS* info) {
 
     InterlockedExchange(&busy, 0);
     return EXCEPTION_CONTINUE_SEARCH;
+}
+
+
+const char* diagModeText(bool english) { return english ? "英文模式" : "中文模式"; }
+const char* diagYes(bool v) { return v ? "是" : "否"; }
+
+const char* diagProfileTypeText(DWORD type) {
+    switch (type) {
+        case 1: return "输入法处理器（TIP）";
+        case 2: return "键盘布局（非输入法）";
+        case 3: return "语音输入档案";
+        case 4: return "手写输入档案";
+        default: return "未知档案类型";
+    }
+}
+
+void diagHrText(HRESULT hr, char* out, int cap) {
+    if (out == nullptr || cap <= 0) return;
+    const unsigned long u = static_cast<unsigned long>(hr);
+    const char* reason = nullptr;
+    switch (hr) {
+        case S_OK: reason = "成功"; break;
+        case E_NOINTERFACE: reason = "接口不支持（E_NOINTERFACE）"; break;
+        case E_INVALIDARG: reason = "参数无效（E_INVALIDARG）"; break;
+        case E_FAIL: reason = "未指定错误（E_FAIL）"; break;
+        case TF_E_NOTOWNEDRANGE: reason = "范围不属于本合成（TF_E_NOTOWNEDRANGE）"; break;
+        case TF_E_COMPOSITION_REJECTED: reason = "合成请求被拒绝（TF_E_COMPOSITION_REJECTED）"; break;
+        case TF_E_READONLY: reason = "上下文只读/不可编辑（TF_E_READONLY）"; break;
+        case TF_E_LOCKED: reason = "文档被其它编辑会话锁定（TF_E_LOCKED）"; break;
+        case TF_E_DISCONNECTED: reason = "TSF 连接已断开（TF_E_DISCONNECTED）"; break;
+        case TF_E_EMPTYCONTEXT: reason = "文档上下文为空（TF_E_EMPTYCONTEXT）"; break;
+        case TF_E_FORMAT: reason = "文本格式不支持（TF_E_FORMAT）"; break;
+        default: break;
+    }
+    if (reason != nullptr) {
+        snprintf(out, static_cast<size_t>(cap), "%s [0x%08lX]", reason, u);
+    } else {
+        snprintf(out, static_cast<size_t>(cap), "HRESULT 错误码 0x%08lX", u);
+    }
+}
+
+void diagErrText(DWORD err, char* out, int cap) {
+    if (out == nullptr || cap <= 0) return;
+    const char* reason = nullptr;
+    switch (err) {
+        case 0: reason = "成功（无错误）"; break;
+        case 2: reason = "管道或文件不存在（ERROR_FILE_NOT_FOUND：daemon 未启动或尚未创建监听实例）"; break;
+        case 3: reason = "路径不存在（ERROR_PATH_NOT_FOUND）"; break;
+        case 5: reason = "访问被拒绝（ERROR_ACCESS_DENIED：权限/管道 ACL 拦截）"; break;
+        case 109: reason = "管道已断开（ERROR_BROKEN_PIPE）"; break;
+        case 121: reason = "等待超时（ERROR_SEM_TIMEOUT：管道长时间无空闲监听实例）"; break;
+        case 225: reason = "操作被中止（ERROR_OPERATION_ABORTED）"; break;
+        case 231: reason = "管道忙（ERROR_PIPE_BUSY：daemon 所有监听实例均被长连接占满）"; break;
+        case 232: reason = "管道关闭中（ERROR_PIPE_CLOSING）"; break;
+        case 233: reason = "管道另一端已断开（ERROR_PIPE_NOT_CONNECTED）"; break;
+        case 995: reason = "I/O 请求被取消（ERROR_OPERATION_ABORTED）"; break;
+        case 1460: reason = "等待超时（ERROR_TIMEOUT）"; break;
+        default: break;
+    }
+    if (reason != nullptr) {
+        snprintf(out, static_cast<size_t>(cap), "%s（错误码 %lu）", reason, static_cast<unsigned long>(err));
+    } else {
+        snprintf(out, static_cast<size_t>(cap), "系统错误码 %lu", static_cast<unsigned long>(err));
+    }
 }
 
 // VEH 句柄：**必须在 DLL 动态卸载前 RemoveVectoredExceptionHandler**。

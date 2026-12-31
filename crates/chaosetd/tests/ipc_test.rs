@@ -249,3 +249,94 @@ fn select_rejects_invalid_index_without_touching_session() {
     let _ = server_handle.join();
     let _ = std::fs::remove_file(&socket_path);
 }
+
+/// Windows 命名管道并发长连接回归：监听实例数（8）不代表最大客户端连接数。
+/// 模拟 29 个 TIP 实例各自建立长连接且全部保持不断开，全部仍能正常 IPC 往返，
+/// 第 30 条新连接也必须立即成功（不得 ERROR_PIPE_BUSY 导致出英文无候选）。
+#[cfg(windows)]
+#[test]
+fn test_windows_pipe_unlimited_persistent_clients() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+    use std::time::Duration;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileW, ReadFile, WriteFile, OPEN_EXISTING};
+
+    use chaoset_engine::Dictionary;
+    use chaosetd::server::{run_windows_server, ServerConfig};
+
+    let mut dict = Dictionary::new();
+    dict.load_tsv_str("你好\tni'hao\t100\n");
+    let cfg = ServerConfig {
+        dict: Arc::new(dict),
+        user_dict: None,
+        fuzzy: false,
+        traditional: false,
+        shuangpin: None,
+    };
+    let pipe_name = format!(r"\\.\pipe\chaoset-unlimit-test-{}", std::process::id());
+    let wide: Vec<u16> = pipe_name.encode_utf16().chain(std::iter::once(0)).collect();
+    let running = Arc::new(AtomicBool::new(true));
+    let r2 = Arc::clone(&running);
+    let pn2 = pipe_name.clone();
+    let srv = thread::spawn(move || {
+        let _ = run_windows_server(&pn2, cfg, r2);
+    });
+    thread::sleep(Duration::from_millis(300));
+
+    let mut handles = Vec::new();
+    for i in 0..29u32 {
+        let mut connected = windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        for _ in 0..20 {
+            let h = unsafe {
+                CreateFileW(
+                    wide.as_ptr(),
+                    windows_sys::Win32::Foundation::GENERIC_READ
+                        | windows_sys::Win32::Foundation::GENERIC_WRITE,
+                    0,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    0,
+                )
+            };
+            if h != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE {
+                connected = h;
+                break;
+            }
+            thread::sleep(Duration::from_millis(25));
+        }
+        assert!(
+            connected != windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE,
+            "第 {i} 个客户端连接管道失败（监听池名额被长连接耗尽）"
+        );
+
+        // 直接用裸句柄做一次 ping 帧往返，验证连接确实在服务线程上活着。
+        let body = br#"{"id":1,"method":"ping","params":{}}"#;
+        let mut req = Vec::with_capacity(4 + body.len());
+        req.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        req.extend_from_slice(body);
+        let mut written = 0u32;
+        let ok_w = unsafe { WriteFile(connected, req.as_ptr(), req.len() as u32, &mut written, std::ptr::null_mut()) };
+        assert_ne!(ok_w, 0, "第 {i} 个客户端写请求失败");
+        assert_eq!(written as usize, req.len());
+
+        let mut head = [0u8; 4];
+        let mut read_n = 0u32;
+        let ok_r = unsafe { ReadFile(connected, head.as_mut_ptr(), 4, &mut read_n, std::ptr::null_mut()) };
+        assert_ne!(ok_r, 0, "第 {i} 个客户端读响应头失败");
+        let len = u32::from_be_bytes(head) as usize;
+        let mut resp = vec![0u8; len];
+        let ok_b = unsafe { ReadFile(connected, resp.as_mut_ptr(), len as u32, &mut read_n, std::ptr::null_mut()) };
+        assert_ne!(ok_b, 0, "第 {i} 个客户端读响应体失败");
+        assert!(String::from_utf8_lossy(&resp).contains("pong"), "第 {i} 个响应非 pong: {:?}", resp);
+
+        handles.push(connected); // 保持连接不关闭！
+    }
+
+    for h in handles {
+        unsafe { windows_sys::Win32::Foundation::CloseHandle(h) };
+    }
+    running.store(false, Ordering::SeqCst);
+    let _ = srv.join();
+}

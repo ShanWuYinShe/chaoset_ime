@@ -73,9 +73,9 @@ func checkUILessCapability(fsys fs.FS, problems *[]string) {
 		"ImmReleaseContext(",
 		// 真机排障证据：锚点来源/宿主原始坐标与 GetTextExt 原始值各记一条
 		// （游戏内问题真机才能复现，日志是唯一取证通道，删掉即失去定位能力）。
-		"gameanchor host=%p",
-		"gameanchor unusable host=%p",
-		"uiless gettextext hr=0x%08lX",
+		"已获取游戏输入锚点",
+		"游戏 IMM32 锚点坐标超出宿主客户区",
+		"UILess 宿主不采信 GetTextExt 坐标",
 	)
 }
 
@@ -89,8 +89,8 @@ func checkForegroundFallback(fsys fs.FS, problems *[]string) {
 		"SetWinEventHook(EVENT_SYSTEM_FOREGROUND",
 		"onForegroundChanged",
 		"pendingStaleReset_",
-		"applyPendingStaleReset();",                // 必须在按键入口被调用
-		"stale state dropped (foreground changed)", // 留证据，便于排障
+		"applyPendingStaleReset();", // 必须在按键入口被调用
+		"前台窗口切到其它进程：已丢弃挂起的组词状态",     // 留证据，便于排障
 	)
 }
 
@@ -120,8 +120,8 @@ func checkActiveProfileGate(fsys fs.FS, problems *[]string) {
 // 只投递按键、不投递 OnSetFocus / OnSetThreadFocus，inputActive_ 会永久停在 false，
 // 用户表现为「打开程序后不能立马输入中文，等也没用」。OnTestKeyDown / OnKeyDown
 // 入口在 bailOutIfInactive 之前调 ensureActiveForKeyDown：
-//   - 预筛只读本地缓存 inputActive_ / profileActive_，任一不满足即零动作、零查询；
-//   - 只有「档案缓存为本输入法 + 本进程在前台」才补一次 updateInputActive(true)，
+//   - 已激活（inputActive_）直接返回；未激活时用 IsThreadFocus/前台窗口判线程焦点，
+//   - 并实时复核 isActiveTip()（刷新 profileActive_ 缓存）后才补 updateInputActive(true)，
 //     真正的档案复核仍在 updateInputActive 内（isActiveTip 实时查询）；
 //   - profileActive_ 必须在 isActiveTip 每条返回路径与两条失活收口同步，否则缓存
 //     会把「已切走」误判为「仍是我们」；
@@ -138,8 +138,9 @@ func checkKeyDownRecovery(fsys fs.FS, problems *[]string) {
 	} else {
 		code := stripCppComments(body)
 		for _, need := range []string{
-			"if (inputActive_ || !profileActive_) return;",
-			"if (!foregroundIsSelf()) return;",
+			"if (inputActive_) return;",
+			"IsThreadFocus(",
+			"if (!isActiveTip()) return;",
 			"updateInputActive(true)",
 		} {
 			if !strings.Contains(code, need) {
@@ -261,7 +262,7 @@ func checkModeIndicator(fsys fs.FS, problems *[]string) {
 		"PIPE_REJECT_REMOTE_CLIENTS", "PeekNamedPipe(", "deadline")
 	// 设置失败不得静默：必须留日志并给用户可见反馈（否则回归无人发现）。
 	checkContains(fsys, problems, group, winShell,
-		"open settings failed", "设置窗口打不开：chaoset-ui.exe 未运行")
+		"打开设置中心失败：单例 UI 宿主未运行", "设置窗口打不开：chaoset-ui.exe 未运行")
 	// AppContainer 内 UI 未运行时由 daemon 代拉起（IPC "ui"），不能静默失败。
 	checkContains(fsys, problems, group, winShell,
 		"ensureUiHostStartedByDaemon", "session_.ensureUiHost(settings)")

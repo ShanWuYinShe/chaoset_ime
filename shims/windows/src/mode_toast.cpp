@@ -76,9 +76,8 @@ void ModeToast::show(HINSTANCE hinst, const std::wstring& text, int x, int y) {
         const HWND fg = GetForegroundWindow();
         DWORD fgPid = 0;
         if (fg != nullptr) GetWindowThreadProcessId(fg, &fgPid);
-        diagPrintf(L"tsf.log", "toast shown ownpid=%lu fgpid=%lu selfpid=%lu\n",
-                   static_cast<unsigned long>(ownPid), static_cast<unsigned long>(fgPid),
-                   static_cast<unsigned long>(GetCurrentProcessId()));
+        const char* rel = (ownPid == 0) ? "无前台窗口" : (ownPid == fgPid ? "前台即本宿主" : "前台属于其它进程（跨进程宿主）");
+        diagPrintf(L"tsf.log", "模式提示条已显示：提示窗口与前台窗口关系=%s\n", rel);
     }
     InvalidateRect(hwnd_, nullptr, TRUE);
     SetTimer(hwnd_, kTimerId, kDurationMs, nullptr);

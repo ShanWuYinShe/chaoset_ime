@@ -129,8 +129,8 @@ CLI 契约（供 shim/脚本调用；**冷路径**使用，热路径仍读本机
 | `chaosetd/src/main.rs` | daemon 参数、词库/用户词典加载、启动编排、退出信号（Unix SIGINT/SIGTERM/SIGHUP）、2s 后台刷盘线程 | ≤600 |
 | `chaosetd/src/flush_log.rs` | 后台刷盘失败日志节流（同一错误 60s 一次、恢复后记一条） | ≤100 |
 | `chaosetd/src/ipc.rs` | IPC 方法分发（19 方法）与会话调用（`input` 的可选 `base`：壳重连后先整串重建再追加；`select*` 的 `index` 严格校验） | ≤500 |
-| `chaosetd/src/server.rs` | 连接处理 `handle_connection`、Unix socket 服务端（accept 报错 / 起不了连接线程时有界退避，不 panic）、平台无关的常驻监听池 `run_listener_pool`（Windows 管道服务端的补位/回收/退避骨架） | ≤320 |
-| `chaosetd/src/server/pipe.rs` | Windows 命名管道服务端：常驻监听实例（每实例一线程阻塞在 ConnectNamedPipe，连上即转为该连接的服务线程）与管道 ACL（SDDL 构造） | ≤260 |
+| `chaosetd/src/server.rs` | 连接处理 `handle_connection`、Unix socket 服务端（accept 报错 / 起不了连接线程时有界退避，不 panic）、平台无关的常驻监听池 `run_listener_pool`（按 `ListenerPoolShared.in_flight` 原子计数只把「阻塞等连接」的实例计入容量，连接移交独立线程后监听线程退出并由主循环补位——客户端连接数不受监听池大小限制） | ≤320 |
+| `chaosetd/src/server/pipe.rs` | Windows 命名管道服务端：常驻空闲监听实例（每实例一线程阻塞在 ConnectNamedPipe，连上后把连接移交独立 `chaosetd-conn` 服务线程、监听线程立即退出由池补位）与管道 ACL（SDDL 构造） | ≤260 |
 | `chaosetd/src/singleton.rs` | 单实例锁（flock / Windows 互斥体） | ≤150 |
 | `chaosetd/src/ui.rs` | Windows UI 宿主懒启动 | ≤80 |
 | `chaoset-config/src/model.rs` | 设置模型、默认值、JSON 契约 | ≤200 |
@@ -169,7 +169,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `tip_candidates.cpp` | 候选点选/删除/翻页、showToast、设置窗入口、联想面板与 CandidateWindowHost 转发、右键菜单跟踪期间退场的推迟与菜单关闭后按当前状态补做（`setContextMenuTracking`） | tip.hpp | ≤500 |
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
-| `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
+| `engine_pump.cpp` `.hpp` | 每 TIP 一个引擎线程：独占 daemon 连接（组词会话按连接隔离）、FIFO 执行与全拼输入合并、无硬等待超时（`INFINITE` + `abortEvent_` 取消）、连接冷却与探测、失焦后 `releaseIdle()` 复位并断连释放闲置连接（重新激活 `resumeConnection()` 恢复）、结果经 `kTipEngineResultMsg` 回投 TIP 线程；线程句柄与 `alive_` 在同一临界区创建，`stop()` 有界 join、`joinOk()` 以线程确已退出为准；叶子模块，不 include tip.hpp | core, transport, tip_thread | ≤500 / ≤300 |
 | `candidate_window.cpp` `.hpp` | 候选窗原生 HWND 编排：DPI/鼠标与右键菜单/鼠标 hover 跟踪/UIA 宿主 provider/防卸载计数；Direct2D 分层主路径入口与 GDI 回退重排（D2D 接入在 candidate_window_d2d，D2D 绘制在 candidate_d2d，GDI 回退绘制在 candidate_window_gdi）；TIP 侧只经 CandidateWindowHost 抽象接口 | winutil, theme, config, diagnostics, candidate_layout, candidate_d2d, core | ≤1200 / ≤300 |
 | `candidate_window_gdi.cpp` | Windows 候选窗 GDI 回退绘制：圆角面板、键帽/学习星、分页胶囊/箭头、双滑杆、鼠标 hover 淡色底与 GDI 回退绘制计数；D2D 不可用或运行失败时由 onPaint 落入本模块 | candidate_window, theme | ≤420 |
 | `candidate_window_d2d.cpp` | CandidateWindow 的 Direct2D 分层接入：组装 CandidateD2DFrame（布局结果→D2D 项，含 settingsRect 与阴影留白 origin/面板宽高）、刷新入口与绘制失败时去 WS_EX_LAYERED、清零阴影留白重排回退 GDI；成员函数定义，可访问私有布局结果 | candidate_window, candidate_d2d, winutil | ≤160 |
@@ -186,7 +186,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `ui_element.cpp` `.hpp` | UILess 官方协商：ITfCandidateListUIElement 实现（mingw 缺声明自补，IID/标志三源验证）+ UiElementHost 回呼；TIP 侧经 snapshot 灌数据、协商生命周期归 tip_composition/tip_core（开关 UiElementRender 启用时使用） | winutil | ≤450 / ≤200 |
 | `transport.cpp` `.hpp` | daemon 命名管道名/探测/PipeTransport | winutil | ≤500 |
 | `daemon.cpp` `.hpp` | daemon 懒启动/连接/熔断原语（仅 worker 调用）；`ensureDaemonStarted` 内含单实例互斥体判据（所有 spawn 路径统一受护） | winutil, transport, diagnostics | ≤500 |
-| `ui_client.cpp` `.hpp` | UI 宿主管道低层（命令/查询/拉起原语）；管道探测把 `ERROR_PIPE_BUSY`/`ERROR_ACCESS_DENIED` 视为「已在运行」（与 daemon 同一判据） | winutil, diagnostics | ≤700 |
+| `ui_client.cpp` `.hpp` | UI 宿主管道低层（命令/查询/拉起原语）；管道探测把 `ERROR_PIPE_BUSY`/`ERROR_ACCESS_DENIED` 视为「已在运行」（与 daemon 同一判据）；命令写入遇 `ERROR_PIPE_BUSY` 短暂等待后最多重试 3 次 | winutil, diagnostics | ≤700 |
 | `settings_launcher.cpp` `.hpp` | 统一设置中心启动器：定位/前置/启动 `chaoset-settings.exe`（不创建窗口、不在 TIP 进程调用） | diagnostics, winutil | ≤200 / ≤100 |
 | `ui_host.cpp` `.hpp` | 单例 UI 宿主：UiTray、托盘菜单、runUiHost、命令管道线程、设置中心入口 | ui_client, settings_launcher, config, diagnostics, mode_hotkey | ≤1000 |
 | `mode_hotkey.cpp` `.hpp` | 无文本输入焦点时的中英切换热键（issue #132）：`RegisterHotKey` 注册/注销与 WM_HOTKEY 判定；叶子模块，不引用 TIP/候选窗/托盘类型 | diagnostics | ≤200 |
