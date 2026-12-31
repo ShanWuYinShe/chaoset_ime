@@ -477,11 +477,12 @@ xianjiaotongdaxue）；这一步只沿词库已有词条边前进，不会造词
 bin/chaosetd -fuzzy          # 或设置中心「模糊音」开关后重启 daemon（持久生效）
 ```
 
-规则（微软拼音常用集）：声母对 zh/z、ch/c、sh/s、n/l；韵母对
-an/ang、en/eng、in/ing（含 ian/iang、uan/uang）。输入侧展开等价
-音节后并集查询：`ni` 同时出「泥/里」，`zhu` 同时出「主/组」，
-声母+韵母可叠加（zhang → zang/zhan/zan）。残缺音节前缀查询不做
-模糊；变体组合每路径封顶 8 条。规则表见 `crates/chaoset-engine/src/fuzzy.rs`。
+规则：声母对 zh/z、ch/c、sh/s；韵母对 an/ang、en/eng、in/ing
+（含 ian/iang、uan/uang）。**不含 n/l 或 f/h 等唇鼻音混淆**（那些差异太日常，开了会干扰正常拼音）。
+模糊音只作为**补充召回通道**：候选带上「模糊音命中」标记，严格排在原输入拼音命中的词之后，
+不与精确词同层比词频（例如开启模糊音后打 `shiji` 仍是「世纪/实际/司机」中 `shi'ji` 的词在前，打 `li` 仍是「里」在首位）。
+声母+韵母可叠加（zhang → zang/zhan/zan）；残缺音节前缀查询不做模糊；变体组合每路径封顶 8 条。
+规则表见 `crates/chaoset-engine/src/fuzzy.rs`，五阶段流水线见 `crates/chaoset-engine/src/session/pipeline.rs`。
 
 ## 简繁转换
 

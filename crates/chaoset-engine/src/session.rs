@@ -12,22 +12,23 @@ use crate::{SearchBudget, MAX_SEARCH_STEPS};
 
 // 上屏学习（调频/共现/历史/词组进化、渐进整句固化、分段推断）按职责独立成文件。
 mod learn;
+mod pipeline;
 
 pub const PAGE_SIZE: usize = 6;
 
 // ── 匹配层级常量（对齐 Go compose_rank.go，数值相对关系不能变）────────
 // 层级是第一排序维度：跨层的先后由 rank 决定，词频打分只在同层内起作用。
-const RANK_EXACT: i32 = 0; // 全拼单词完全匹配（jingchang → 经常）
-const RANK_INITIAL_EXACT: i32 = 1; // 简拼/混拼单词完全匹配（zg → 中国）
+pub(crate) const RANK_EXACT: i32 = 0; // 全拼单词完全匹配（jingchang → 经常）
+pub(crate) const RANK_INITIAL_EXACT: i32 = 1; // 简拼/混拼单词完全匹配（zg → 中国）
 // 末段残缺续接（zhonggu → 中国，daxu → 大学）：存在干净解析时落在该层，
 // 严格排在完整消费输入的精确匹配之后；无法干净切分时改用
 // RANK_CONTINUATION_LEAD 领跑（见 compose 里的 continuation_rank）。
-const RANK_CONTINUATION: i32 = 2;
-const RANK_INITIAL_PREFIX: i32 = 3; // 简拼偏长词（zg → 中国人民）
-const RANK_PREFIX: i32 = 4; // 全拼偏长词续接（jing → 经济）
-const RANK_BACKOFF: i32 = 5; // 逐级回退前缀（nihaox → 你好）
-const RANK_CONTINUATION_LEAD: i32 = 6; // 无法干净切分时的续接领跑（quanmia → 全面）
-const RANK_TYPO_FIX: i32 = 7; // 错拼修正候选初始层级（最低，仅保证列表末尾可见）
+pub(crate) const RANK_CONTINUATION: i32 = 2;
+pub(crate) const RANK_INITIAL_PREFIX: i32 = 3; // 简拼偏长词（zg → 中国人民）
+pub(crate) const RANK_PREFIX: i32 = 4; // 全拼偏长词续接（jing → 经济）
+pub(crate) const RANK_BACKOFF: i32 = 5; // 逐级回退前缀（nihaox → 你好）
+pub(crate) const RANK_CONTINUATION_LEAD: i32 = 6; // 无法干净切分时的续接领跑（quanmia → 全面）
+pub(crate) const RANK_TYPO_FIX: i32 = 7; // 错拼修正候选初始层级（最低，仅保证列表末尾可见）
 
 /// 按切分边界重建预编辑，并**原样保留用户输入**（对齐 Go preeditWithCase）。
 ///
@@ -115,23 +116,31 @@ fn split_separator_runs(input: &str) -> Vec<(bool, &str)> {
 /// 决定续接层级、常规路径是否走昂贵的 prefix 收集、超段仲裁口径与错拼
 /// 走不走纠错路径。
 #[derive(Debug, Clone, Default)]
-struct ComposeShape {
-    /// 最短切分的段数（0 = 没有任何合法切分）。
-    min_pattern_len: usize,
-    /// 存在一条「所有音节都是完整全拼、没有声母简拼段」的最干净解析。
-    all_exact_shape: bool,
-    /// 错拼形态（互斥的细分层级）。
-    typo_suspicious: bool,
-    /// 最优切分里非末位有单字母声母碎片（zhengchagn 的 g）。
-    mid_suspicious: bool,
-    /// 末位是孤立声母碎片（chifanl 的 l / nihap 的 p）。
-    tail_suspicious: bool,
-    /// 含反序双字母且不能按正常切分解释：只走归位修正。
-    mistake_input: bool,
-    /// 超段仲裁口径：首选切分段数、所有切分最多段数、是否有简拼段。
-    input_segs: i32,
-    max_input_segs: i32,
-    input_has_initials: bool,
+pub(crate) struct ComposeShape {
+    pub(crate) min_pattern_len: usize,
+    pub(crate) all_exact_shape: bool,
+    pub(crate) typo_suspicious: bool,
+    pub(crate) mid_suspicious: bool,
+    pub(crate) tail_suspicious: bool,
+    pub(crate) mistake_input: bool,
+    pub(crate) input_segs: i32,
+    pub(crate) max_input_segs: i32,
+    pub(crate) input_has_initials: bool,
+}
+
+/// 候选召回通道（显式来源标签，独立于数值 rank——rank 数值在不同召回通道会复用）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum RecallTag {
+    #[default]
+    Exact, // 原串整词精确（纯全拼 token，无模糊替换）
+    Initials,         // 原串含声母碎片的简拼/混拼整词命中
+    Continuation,     // 末音节残缺续接
+    ContinuationLead, // 无法干净切分时的续接领跑（quanmia → 全面）
+    Prefix,           // 前缀扩展词（如中国人之于中国）
+    Backoff,          // 截断部分输入 token 后的回退命中（含回退命中的单字）
+    Typo,             // 纯纠错路径命中
+    Composition,      // 已有词拼接候选
+    SingleBackfill,   // 首段单字兜底
 }
 
 /// 计算输入形态（Go analyzeShape 的逐项镜像）。
@@ -225,6 +234,8 @@ fn pool_key(word: &str, syllables: &str) -> String {
 struct Pool {
     map: std::collections::HashMap<String, (Candidate, i32, i32)>,
     order: Vec<String>,
+    /// 候选 key → 最佳召回通道标签（优先级：Exact > Initials > Continuation > Prefix > Backoff > Composition > SingleBackfill）。
+    tags: std::collections::HashMap<String, RecallTag>,
     traditional: bool,
 }
 
@@ -268,6 +279,41 @@ impl Pool {
         rank: i32,
         typo_fix: bool,
     ) -> String {
+        let tag = Self::infer_tag(rank, typo_fix);
+        self.add_tagged(
+            word, syllables, score, from_user, rank, typo_fix, false, tag,
+        )
+    }
+
+    fn infer_tag(rank: i32, typo_fix: bool) -> RecallTag {
+        if typo_fix {
+            return RecallTag::Typo;
+        }
+        match rank {
+            RANK_EXACT => RecallTag::Exact,
+            RANK_INITIAL_EXACT => RecallTag::Initials,
+            RANK_CONTINUATION => RecallTag::Continuation,
+            RANK_CONTINUATION_LEAD => RecallTag::ContinuationLead,
+            RANK_PREFIX | RANK_INITIAL_PREFIX => RecallTag::Prefix,
+            RANK_COMPOSITION => RecallTag::Composition,
+            r if r >= RANK_SINGLE_BACKFILL => RecallTag::SingleBackfill,
+            r if r >= RANK_BACKOFF => RecallTag::Backoff,
+            _ => RecallTag::Exact,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn add_tagged(
+        &mut self,
+        word: &str,
+        syllables: String,
+        score: i32,
+        from_user: bool,
+        rank: i32,
+        typo_fix: bool,
+        fuzzy_only: bool,
+        tag: RecallTag,
+    ) -> String {
         let (display_text, key) = self.key_for(word, &syllables);
         if let Some(slot) = self.map.get_mut(&key) {
             if score > slot.1 {
@@ -282,9 +328,32 @@ impl Pool {
             if typo_fix {
                 slot.0.typo_fix = true;
             }
+            if !fuzzy_only {
+                slot.0.fuzzy_only = false;
+            }
+            // 更新更可信的召回通道标签：Typo < 非Typo
+            let prev_tag = self.tags.get(&key).copied().unwrap_or(tag);
+            // 通道优先级（只让更完整覆盖输入的通道覆盖弱通道）：原串整词 > 纠错 > 回退碎片。
+            // 回退（少切了一段输入）绝不把纯纠错候选洗成原串词；但 Typo 的 rank 可能已被
+            // promote_typo_corrections 提升到 RANK_EXACT，靠这里的 tag 而非 rank 判断。
+            let prio = |t: RecallTag| match t {
+                RecallTag::Exact => 0,
+                RecallTag::Initials => 1,
+                RecallTag::Continuation | RecallTag::ContinuationLead => 2,
+                RecallTag::Prefix => 3,
+                RecallTag::Typo => 4,
+                RecallTag::Backoff => 5,
+                RecallTag::Composition => 6,
+                RecallTag::SingleBackfill => 7,
+            };
+            // 模糊音变体召回不提升常规通道标签（保留精确原串标签）。
+            if !fuzzy_only && prio(tag) < prio(prev_tag) {
+                self.tags.insert(key.clone(), tag);
+            }
             return key;
         }
         self.order.push(key.clone());
+        self.tags.insert(key.clone(), tag);
         self.map.insert(
             key.clone(),
             (
@@ -294,12 +363,18 @@ impl Pool {
                     score: 0,
                     from_user,
                     typo_fix,
+                    fuzzy_only,
+                    tag,
                 },
                 score,
                 rank,
             ),
         );
         key
+    }
+
+    fn tags_snapshot(&self) -> std::collections::HashMap<String, RecallTag> {
+        self.tags.clone()
     }
 
     /// 按插入序取出（排序前的稳定基准）。
@@ -458,7 +533,10 @@ struct ComposeUserCache<'a> {
     bigram_buf: String,
     scores: std::collections::HashMap<String, (i32, bool)>,
     tokens_cache: std::collections::HashMap<String, usize>,
-    tokens_results: Vec<(Vec<crate::userdict::TokenHit>, Vec<crate::userdict::TokenHit>)>,
+    tokens_results: Vec<(
+        Vec<crate::userdict::TokenHit>,
+        Vec<crate::userdict::TokenHit>,
+    )>,
     exact_cache: std::collections::HashMap<String, usize>,
     exact_results: Vec<Vec<crate::userdict::TokenHit>>,
     key_buf: String,
@@ -508,7 +586,10 @@ impl<'a> ComposeUserCache<'a> {
         tokens: &[(&str, bool)],
         limit: usize,
         budget: &mut SearchBudget,
-    ) -> &(Vec<crate::userdict::TokenHit>, Vec<crate::userdict::TokenHit>) {
+    ) -> &(
+        Vec<crate::userdict::TokenHit>,
+        Vec<crate::userdict::TokenHit>,
+    ) {
         self.fill_token_key(tokens, limit);
         if let Some(&idx) = self.tokens_cache.get(self.key_buf.as_str()) {
             return &self.tokens_results[idx];
@@ -556,11 +637,35 @@ fn fill_dict_key(buf: &mut String, tokens: &[&str], limit: usize) {
     }
 }
 
+fn syllable_letters_len(syllables: &str) -> usize {
+    syllables.chars().filter(|c| *c != '\'').count()
+}
+
+fn compute_collapse_fix(
+    dict: &Dictionary,
+    input: &str,
+    shape: &ComposeShape,
+    budget: &mut SearchBudget,
+) -> Option<String> {
+    if shape.typo_suspicious || shape.mid_suspicious || shape.tail_suspicious {
+        return None;
+    }
+    let bare = input.replace('\'', "");
+    crate::syllable::collapse_repeated(&bare).filter(|collapsed| {
+        let pats = crate::syllable::tokenize_pinyin_budgeted(&bare, budget);
+        let vowel_case = crate::syllable::has_isolated_vowel_syllable(&pats)
+            && crate::syllable::has_clean_syllable_split(collapsed);
+        let boundary_case = collapse_hits_word_boundary(dict, &bare, collapsed, budget);
+        vowel_case || boundary_case
+    })
+}
+
 fn add_typo_corrections(
     dict: &Dictionary,
     user_cache: &mut ComposeUserCache<'_>,
     input: &str,
     shape: &ComposeShape,
+    collapse_fix: Option<&str>,
     pool: &mut Pool,
     typo: &mut TypoState,
     budget: &mut SearchBudget,
@@ -579,20 +684,7 @@ fn add_typo_corrections(
     //     yinggai（应该）这类天然含 XX 连写的真实词区分，必须加词频判据：折叠后整词
     //     词频 ≥ 原整词词频 × 2（原串不是词时 orig=0，任何折叠成词都满足）。实测
     //     高频真实词零误翻转（中国 81→0、应该 71→0、相关 66→39 不到 2 倍）。
-    let dup_collapse = if !shape.typo_suspicious && !shape.mid_suspicious && !tail_suspicious {
-        let bare = input.replace('\'', "");
-        crate::syllable::collapse_repeated(&bare).filter(|collapsed| {
-            let pats = crate::syllable::tokenize_pinyin_budgeted(&bare, budget);
-            let vowel_case =
-                crate::syllable::has_isolated_vowel_syllable(&pats)
-                    && crate::syllable::has_clean_syllable_split(collapsed);
-            let boundary_case = collapse_hits_word_boundary(dict, &bare, collapsed, budget);
-            vowel_case || boundary_case
-        })
-    } else {
-        None
-    };
-    if shape.typo_suspicious || shape.mid_suspicious || tail_suspicious || dup_collapse.is_some() {
+    if shape.typo_suspicious || shape.mid_suspicious || tail_suspicious || collapse_fix.is_some() {
         // 含「反序双字母」时只使用最高置信度的归位修正；归位之外仍保留通用
         // 纠错作为兜底（单字候选来自这里），归位候选会无条件提升到精确层。
         //
@@ -609,11 +701,11 @@ fn add_typo_corrections(
         let input = if shape.mid_suspicious { input } else { bare_input.as_str() };
         let mistake_only = shape.mistake_input;
         let mut fixes: Vec<TypoCorrection> = Vec::new();
-        if let Some(collapsed) = &dup_collapse {
+        if let Some(collapsed) = collapse_fix {
             // 只做连击折叠这一种修正：它是最高置信度的手误形态（重复字母在
             // 拼音里不存在），不混入通用编辑以免干净切分的正常输入被搅动。
             fixes.push(TypoCorrection {
-                text: collapsed.clone(),
+                text: collapsed.to_string(),
                 is_near: true,
             });
         } else if mistake_only {
@@ -684,14 +776,7 @@ fn add_typo_corrections(
                 if score < 1 {
                     score = 1;
                 }
-                pool.add(
-                    &word,
-                    syllables,
-                    score,
-                    boost > 0,
-                    RANK_TYPO_FIX,
-                    true,
-                );
+                pool.add(&word, syllables, score, boost > 0, RANK_TYPO_FIX, true);
                 if is_cluster_fix {
                     typo.mistake_keys.insert(key);
                 }
@@ -717,14 +802,7 @@ fn add_typo_corrections(
                     if score < 1 {
                         score = 1;
                     }
-                    pool.add(
-                        &hit.word,
-                        syllables,
-                        score,
-                        true,
-                        RANK_TYPO_FIX,
-                        true,
-                    );
+                    pool.add(&hit.word, syllables, score, true, RANK_TYPO_FIX, true);
                     if is_cluster_fix {
                         typo.mistake_keys.insert(key);
                     }
@@ -742,13 +820,9 @@ fn add_typo_corrections(
             if let Some(phrase_bonus) = typo_fix_phrase_bonus(input, &fix.text) {
                 if !tail_suspicious && typo.phrase_queries < TYPO_MAX_PHRASE_QUERIES {
                     typo.phrase_queries += 1;
-                    for e in crate::typo::composed_phrase_entries_budgeted(
-                        dict,
-                        qp,
-                        6,
-                        false,
-                        budget,
-                    ) {
+                    for e in
+                        crate::typo::composed_phrase_entries_budgeted(dict, qp, 6, false, budget)
+                    {
                         let syllables = e.syllables.join("'");
                         let (_, key) = pool.key_for(&e.word, &syllables);
                         if typo.added.contains(&key) {
@@ -762,14 +836,7 @@ fn add_typo_corrections(
                         if score < 1 {
                             score = 1;
                         }
-                        pool.add(
-                            &e.word,
-                            syllables,
-                            score,
-                            false,
-                            RANK_TYPO_FIX,
-                            true,
-                        );
+                        pool.add(&e.word, syllables, score, false, RANK_TYPO_FIX, true);
                     }
                 }
             }
@@ -801,14 +868,7 @@ fn add_typo_corrections(
                 typo.added.insert(key.clone());
                 typo.is_near.insert(key.clone(), true);
                 typo.lens.insert(key.clone(), input.len());
-                pool.add(
-                    &word,
-                    syllables,
-                    freq as i32,
-                    false,
-                    RANK_TYPO_FIX,
-                    true,
-                );
+                pool.add(&word, syllables, freq as i32, false, RANK_TYPO_FIX, true);
             }
         }
     }
@@ -1043,112 +1103,6 @@ fn promote_typo_corrections(pool: &mut Pool, typo: &TypoState, shape: &ComposeSh
     }
 }
 
-/// 错拼修正候选固定展示位（Go placeTypoFixedPosition，第 3 位起）。
-///
-/// 只有**非错拼的常规候选**（`!it.0.typo_fix`）排在前面固定位之前；低置信度
-/// 错拼及反序归位补出的首音节单字兜底（`it.0.typo_fix && it.2 >= RANK_BACKOFF`）
-/// 必须留在已提升的精确纠错之后——否则 `zhezhogn` 会把兜底单字「这 / 者」
-/// （`dign` 的「点 / 电」、`niihao` 的「内耗 / 您好」）塞进前两位，把高置信度纠错
-/// 「这种 / 定 / 你好」挤到第 3 位。
-fn place_typo_fixed_position(items: Vec<(Candidate, i32, i32)>) -> Vec<(Candidate, i32, i32)> {
-    const TYPO_CANDIDATE_FIXED_POSITION: usize = 3;
-    if items.is_empty() {
-        return items;
-    }
-    let mut normal: Vec<(Candidate, i32, i32)> = Vec::new();
-    let mut fixed: Vec<(Candidate, i32, i32)> = Vec::new();
-    let mut low_typo: Vec<(Candidate, i32, i32)> = Vec::new();
-    for it in items {
-        if it.0.typo_fix {
-            if it.2 < RANK_BACKOFF {
-                fixed.push(it);
-            } else {
-                low_typo.push(it);
-            }
-        } else {
-            normal.push(it);
-        }
-    }
-    if fixed.is_empty() {
-        let mut out = Vec::with_capacity(normal.len() + low_typo.len());
-        out.extend(normal);
-        out.extend(low_typo);
-        return out;
-    }
-    let insert_at = (TYPO_CANDIDATE_FIXED_POSITION - 1).min(normal.len());
-    let mut out = Vec::with_capacity(normal.len() + fixed.len() + low_typo.len());
-    out.extend(normal.drain(..insert_at));
-    out.extend(fixed);
-    out.extend(normal);
-    out.extend(low_typo);
-    out
-}
-
-/// 候选优先级分层（第一排序维度，层号越小越靠前）。用户要求的第一顺位是「能够匹配全部
-/// 输入的候选」：先完整消费输入，再谈来源与词频。
-///
-/// 0. **用户完整消费**：用户学过/自定义/导入的词条恰好把输入吃完；也包含「学过的续接词」
-///    （用户曾在这个输入下确认过少打一个字母的词，shiji → 世界），下次同一输入置顶。
-/// 1. **内置完整消费**：词典真实词条恰好把输入吃完（音节数 == 本次首选切分的段数）。
-/// 2. **续接补全**：末音节还没打完，候选在输入之后继续（daxu → 大学、zhonggu → 中国、
-///    zhongguo → 中国人）。这是当前最可能的意图，排在拼接产物之前。必须与「丢字回退」
-///    区分：`changshuru` 下续接层给出的「常数」(chang'shu) 是把末段丢掉的回退解，不是
-///    在输入后面继续，不能借这一层压住真正吃完输入的「长输入」。
-/// 3. **组合完整消费**：词库真实词段拼起来恰好吃完输入（changshuru → 长+输入）。只在本次
-///    输入**没有任何真实词条整词命中**时才启用：`nihao` 已能出「你好」时，把「你号/你毫」
-///    这类拼接产物提到单字之前就是噪声——拼接能保证的只是「每段都是真词」，不能证明整串
-///    是人话。
-/// 4. **未完整消费（常规层）**：其余正常命中——精确但欠段/超段、前缀、偏长词。
-/// 5. **回退层**：逐级回退碎片与单字兜底（rank ≥ RANK_BACKOFF），排在所有常规候选之后。
-///    层内先按来源（用户 > 内置），再按层级 rank、得分降序、词长、字典序。
-fn candidate_tier(item: &(Candidate, i32, i32), ctx: &TierCtx) -> u8 {
-    let rank = item.2;
-    let from_user = item.0.from_user;
-    let syllables = &item.0.syllables;
-    let segs = syllables.split('\'').count() as i32;
-    // 「完整消费」的判据是覆盖全部**精确音节**：`changshuru` 的 chang/shu/ru 都是完整音节，
-    // 2 个音节的「常数」漏掉了 ru，不算吃完；而 `womend` 的末段 d 只是没打完的碎片，
-    // 「我们」(wo'men) 已经覆盖了全部完整音节，仍算吃完（这也是它一直以来的首选语义）。
-    let consumes_all = ctx.exact_segs > 0 && segs >= ctx.exact_segs;
-    // 「在输入后面继续」= 候选字母序列以整串输入开头；丢字回退不满足。
-    let extends = !ctx.input_plain.is_empty()
-        && syllables.chars().filter(|c| *c != '\'').collect::<String>().starts_with(&ctx.input_plain);
-    // 纠错候选不参与分层：先后由 `place_typo_fixed_position` 统一接管（固定从第 3 位起），
-    // 这里给同一层，避免「恰好消费全部音节」的纠错组合把同批纠错单字挤到后面。
-    if item.0.typo_fix {
-        return 4;
-    }
-    if from_user && (rank <= RANK_CONTINUATION || (rank <= RANK_INITIAL_EXACT && consumes_all)) {
-        return 0;
-    }
-    if rank <= RANK_INITIAL_EXACT && consumes_all {
-        return 1;
-    }
-    if (rank == RANK_CONTINUATION || rank == RANK_CONTINUATION_LEAD) && extends && !ctx.has_real_full {
-        return 2;
-    }
-    // 纠错/手误输入不启用组合层：此时用户要的是被纠正的那个词，拼接产物往前挤会把
-    // 纠错候选顶出「固定第 3 位」契约（hoa → 好哦/好啊 压住「好」）。
-    if rank == RANK_COMPOSITION && consumes_all && !ctx.has_real_full && !ctx.typo_input {
-        return 3;
-    }
-    if rank >= RANK_BACKOFF {
-        5
-    } else {
-        4
-    }
-}
-
-/// 分层判定所需的输入上下文。
-struct TierCtx {
-    /// 首选切分里**完整音节**的个数（碎片 token 不计）。
-    exact_segs: i32,
-    input_plain: String,
-    has_real_full: bool,
-    /// 本次输入是错拼/手误（纠错路径接管）。
-    typo_input: bool,
-}
-
 /// 正常输入的「已有词组合」候选（Go addCompositionCandidates）：
 /// 正确拼写的多音节输入如果整串在词库里没有单条词条、但能切成已有词的序列
 /// （changshuru → 长+输入、tuzhong → 图+中），也作为候选给出。约束：只允许
@@ -1305,11 +1259,11 @@ fn cap_dict_phrases(sorted: Vec<(Candidate, i32, i32)>) -> Vec<(Candidate, i32, 
 // 组合候选层（Go rankComposition = rankBackoff+64）：把多音节输入切成「词库里
 // 真实存在的词」序列（changshuru → 长+输入）。放在所有真实词条与逐级回退碎片
 // 之后，只作为列表末尾的额外选项——组合没有语言模型，不得改变原有候选先后。
-const RANK_COMPOSITION: i32 = RANK_BACKOFF + 64;
+pub(crate) const RANK_COMPOSITION: i32 = RANK_BACKOFF + 64;
 // 单字收尾（Go rankSingleBackfill = rankComposition+16）：排序上在列表最末（纯单字块），
 // 分页时再由 interleave_single_chars 与词组按页平分呈现；
 // 单字块之后不得再出现词组。
-const RANK_SINGLE_BACKFILL: i32 = RANK_COMPOSITION + 16;
+pub(crate) const RANK_SINGLE_BACKFILL: i32 = RANK_COMPOSITION + 16;
 
 /// 续接候选每多补一个字符的得分折价。Go 数据扫描定型值：30 是唯一同时保住
 /// 「全拼完整输入首选率」与「末音节残缺首选率」的点（中国 85−30=55 > 中古 36）。
@@ -1341,6 +1295,12 @@ pub struct Candidate {
     /// SelectPrefix 的整串消费语义与「纠错固定第 3 位」排序契约。
     #[serde(skip, default)]
     pub typo_fix: bool,
+    /// 仅模糊音变体召回（未同时被原串非模糊召回）：内部排序标记，不进 IPC JSON。
+    #[serde(skip, default)]
+    pub(crate) fuzzy_only: bool,
+    /// 召回通道标签（内部排序用，不进 IPC JSON）。
+    #[serde(skip, default)]
+    pub(crate) tag: RecallTag,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
@@ -1867,11 +1827,13 @@ impl Session {
         }
 
         // 4.2 错拼修正（Go addTypoCorrections）+ 组合候选提升（F）
+        let collapse_fix = compute_collapse_fix(&dict, &match_input, &shape, search_budget);
         add_typo_corrections(
             &dict,
             &mut user_cache,
             &match_input,
             &shape,
+            collapse_fix.as_deref(),
             &mut pool,
             &mut typo,
             search_budget,
@@ -1905,7 +1867,14 @@ impl Session {
                 .iter()
                 .filter(|p| pattern_has_fragment(p) == want_fragment)
             {
-                for qp in expand_token_variants(pat, self.fuzzy) {
+                // 原串切分与模糊变体分通道召回：模糊变体打 fuzzy_only 标记，不与精确词同层比分。
+                let mut variant_list = vec![(pat.clone(), false)];
+                if self.fuzzy && !shape.mistake_input {
+                    for qp in expand_token_variants(pat, true).into_iter().skip(1) {
+                        variant_list.push((qp, true));
+                    }
+                }
+                for (qp, is_fuzzy_variant) in variant_list {
                     let has_fragment_in_pat = pattern_has_fragment(&qp);
                     let tokens: Vec<&str> = qp.iter().map(|t| t.text.as_str()).collect();
 
@@ -1973,11 +1942,8 @@ impl Session {
                                 };
                             fill_dict_key(&mut dict_key_buf, sub, backoff_limit);
                             if !dict_exact_cache.contains_key(dict_key_buf.as_str()) {
-                                let res = dict.query_exact_budgeted(
-                                    sub,
-                                    backoff_limit,
-                                    search_budget,
-                                );
+                                let res =
+                                    dict.query_exact_budgeted(sub, backoff_limit, search_budget);
                                 dict_exact_cache.insert(dict_key_buf.clone(), res);
                             }
                             (dict_exact_cache[dict_key_buf.as_str()].as_slice(), &[])
@@ -2014,13 +1980,26 @@ impl Session {
                         for e in exacts {
                             let (boost, from_user) = user_cache.score(&e.word);
                             let rank = if is_full { rank_exact } else { effective_rank };
-                            pool.add(
+                            let tag = if is_full {
+                                if has_fragment_in_pat {
+                                    RecallTag::Initials
+                                } else {
+                                    RecallTag::Exact
+                                }
+                            } else if promote_to_exact {
+                                RecallTag::Exact
+                            } else {
+                                RecallTag::Backoff
+                            };
+                            pool.add_tagged(
                                 &e.word,
                                 e.syllables.join("'"),
                                 e.freq as i32 + boost,
                                 from_user,
                                 rank,
                                 false,
+                                is_fuzzy_variant,
+                                tag,
                             );
                         }
                         // 单段输入只出单字：前缀扩展词不进池（exact 池天然只有单字）
@@ -2029,13 +2008,15 @@ impl Session {
                                 continue;
                             }
                             let (boost, from_user) = user_cache.score(&e.word);
-                            pool.add(
+                            pool.add_tagged(
                                 &e.word,
                                 e.syllables.join("'"),
                                 e.freq as i32 + boost,
                                 from_user,
                                 rank_prefix,
                                 false,
+                                is_fuzzy_variant,
+                                RecallTag::Prefix,
                             );
                         }
                         // 用户词库：自学习词组/调频词与主词典同层参与召回（Go 同
@@ -2074,13 +2055,19 @@ impl Session {
                                     {
                                         continue;
                                     }
-                                    pool.add(
+                                    pool.add_tagged(
                                         &hit.word,
                                         hit.syllables.join("'"),
                                         hit.freq,
                                         true,
                                         rank_exact,
                                         false,
+                                        is_fuzzy_variant,
+                                        if has_fragment_in_pat {
+                                            RecallTag::Initials
+                                        } else {
+                                            RecallTag::Exact
+                                        },
                                     );
                                 }
                                 for hit in u_prefixes {
@@ -2088,13 +2075,15 @@ impl Session {
                                     {
                                         continue;
                                     }
-                                    pool.add(
+                                    pool.add_tagged(
                                         &hit.word,
                                         hit.syllables.join("'"),
                                         hit.freq,
                                         true,
                                         rank_prefix,
                                         false,
+                                        is_fuzzy_variant,
+                                        RecallTag::Prefix,
                                     );
                                 }
                             } else {
@@ -2102,11 +2091,9 @@ impl Session {
                                     .iter()
                                     .map(|t| (t.text.as_str(), t.is_exact))
                                     .collect();
-                                for hit in user_cache.query_tokens_exact(
-                                    &sub_tokens,
-                                    5,
-                                    search_budget,
-                                ) {
+                                for hit in
+                                    user_cache.query_tokens_exact(&sub_tokens, 5, search_budget)
+                                {
                                     // 回退层（非完整输入）同样不得放出整句式学习记录。
                                     if self.is_sentence_continuation_entry(
                                         &hit.word,
@@ -2115,13 +2102,19 @@ impl Session {
                                     ) {
                                         continue;
                                     }
-                                    pool.add(
+                                    pool.add_tagged(
                                         &hit.word,
                                         hit.syllables.join("'"),
                                         hit.freq,
                                         true,
                                         effective_rank,
                                         false,
+                                        is_fuzzy_variant,
+                                        if promote_to_exact {
+                                            RecallTag::Exact
+                                        } else {
+                                            RecallTag::Backoff
+                                        },
                                     );
                                 }
                             }
@@ -2141,11 +2134,7 @@ impl Session {
                 if first_pat.len() >= 2 {
                     let first = [first_pat[0].text.as_str()];
                     let singles: Vec<(String, Vec<String>, u32)> = dict
-                        .query_exact_budgeted(
-                            &first,
-                            SINGLE_SYLLABLE_EXACT_LIMIT,
-                            search_budget,
-                        )
+                        .query_exact_budgeted(&first, SINGLE_SYLLABLE_EXACT_LIMIT, search_budget)
                         .iter()
                         .filter(|e| e.word.chars().count() == 1)
                         .map(|e| (e.word.clone(), e.syllables.clone(), e.freq))
@@ -2198,90 +2187,82 @@ impl Session {
         // 在写回 self 字段前显式释放 user_cache（及其 UserDict 读锁与 self.last_committed 借用）。
         drop(user_cache);
 
-        // 4.7 纠错层级提升（Go promoteTypoCorrections）：必须在常规/单字收集
-        // 完之后、单段过滤之前——它按 rank 反推「纯错拼来源」。
+        // 阶段 1 预处理 + 阶段 4 排序裁决（pipeline 模块）：
+        let bare_in = match_input.replace('\'', "");
+        let has_typo_last_char_fix = shape.tail_suspicious
+            && !shape.mistake_input
+            && pool.snapshot().iter().any(|(c, _, _)| {
+                let key = pool_key(&c.text, &c.syllables);
+                if !typo.added.contains(&key) || typo.phrase_added.contains(&key) {
+                    return false;
+                }
+                let t_len = typo.lens.get(&key).copied().unwrap_or(0);
+                let near = typo.is_near.get(&key).copied().unwrap_or(false);
+                let t_syll_len = syllable_letters_len(&c.syllables);
+                near && t_len >= bare_in.len() && t_syll_len == t_len
+            });
+        let preplan = pipeline::analyze_preprocess(
+            &match_input,
+            &shape,
+            collapse_fix.as_deref(),
+            has_typo_last_char_fix,
+        );
+        promote_typo_compositions(&mut pool, &typo);
+        drop_typo_compositions_when_word_found(&mut pool, &typo);
         promote_typo_corrections(&mut pool, &typo, &shape, &match_input);
-
-        // 4.7 单段输入只出单字（Go filterSingleSegment）
         filter_single_segment(&mut pool, &patterns);
 
-        // 5. 排序（Go sortCandidates/lessCand 镜像；Pool 保插入序 + Rust
-        // sort_by 稳定排序 = Go sort.SliceStable）：① 回退层后置；② 超段仲裁
-        // （仅全拼输入，候选音节数多于输入段数的后置——用户候选按 maxInputSegs
-        // 判，非用户按首选切分判；简拼/混拼 token 数不是音节数，不参与）；
-        // ③ 完整消费输入的候选（RANK_EXACT / RANK_INITIAL_EXACT，含提升到精确层
-        // 的纠错，以及**学过的续接词**）优先于还要补字母的续接/偏长词——未学过的
-        // 续接词（shiji 下的 世界）排在 shi'ji 的词典词之后，学过的置顶（见 a_full 判定）；
-        // ④ 用户加权候选优先；⑤ 层级；⑥ 得分降序、词长、字典序。
-        let input_segs = shape.input_segs;
-        let max_input_segs = shape.max_input_segs;
-        let input_has_initials = shape.input_has_initials;
-        let mut sorted: Vec<(Candidate, i32, i32)> = pool.into_ordered_vec();
-        // 分层上下文：去分隔符的小写输入、是否存在「真实词条整词命中」的候选。
-        let input_plain: String = match_input.chars().filter(|c| *c != '\'').collect();
-        let exact_segs = patterns
-            .first()
-            .map(|p| p.iter().filter(|t| t.is_exact).count() as i32)
-            .unwrap_or(0);
-        let has_real_full = sorted.iter().any(|it| {
-            let segs = it.0.syllables.split('\'').count() as i32;
-            it.2 <= RANK_INITIAL_EXACT && exact_segs > 0 && segs >= exact_segs
-        });
-        let tier_ctx = TierCtx {
-            exact_segs,
+        let input_plain = bare_in.clone();
+        let typo_meta: std::collections::HashMap<String, (usize, bool, bool, bool)> = pool
+            .snapshot()
+            .into_iter()
+            .filter(|(c, _, _)| c.typo_fix)
+            .map(|(c, _, _)| {
+                let key = pool_key(&c.text, &c.syllables);
+                (
+                    key.clone(),
+                    (
+                        typo.lens.get(&key).copied().unwrap_or(bare_in.len()),
+                        typo.is_near.get(&key).copied().unwrap_or(false),
+                        typo.phrase_added.contains(&key),
+                        typo.mistake_keys.contains(&key),
+                    ),
+                )
+            })
+            .collect();
+        let tag_map = pool.tags_snapshot();
+        let items: Vec<pipeline::RankItem> = pool
+            .into_ordered_vec()
+            .into_iter()
+            .map(|(mut c, s, r)| {
+                let key = pool_key(&c.text, &c.syllables);
+                let tag = tag_map.get(&key).copied().unwrap_or(RecallTag::Exact);
+                let pure_typo = tag == RecallTag::Typo;
+                c.typo_fix = pure_typo;
+                c.tag = tag;
+                let meta = typo_meta.get(&key).copied();
+                let fz = c.fuzzy_only;
+                (c, s, r, fz, meta)
+            })
+            .collect();
+        let mut alt_blocks: Vec<Vec<String>> = Vec::new();
+        for (head, frag) in crate::syllable::partial_tail_splits(&input_plain) {
+            if head.is_empty() || frag.is_empty() {
+                continue;
+            }
+            let mut b = head;
+            b.push(frag);
+            alt_blocks.push(b);
+        }
+        let tier_ctx = pipeline::RankCtx::new(
             input_plain,
-            has_real_full,
-            typo_input: shape.typo_suspicious
-                || shape.mid_suspicious
-                || shape.tail_suspicious
-                || shape.mistake_input
-                || !typo.added.is_empty(),
-        };
-        sorted.sort_by(|a, b| {
-            use std::cmp::Ordering;
-            // ① 优先级分层（见 `candidate_tier`）：完整消费输入的候选永远排在「只吃到
-            //    一部分输入」的候选之前；层内才比较来源、层级与得分。
-            let a_tier = candidate_tier(a, &tier_ctx);
-            let b_tier = candidate_tier(b, &tier_ctx);
-            if a_tier != b_tier {
-                return a_tier.cmp(&b_tier);
-            }
-            if max_input_segs > 0 && !input_has_initials {
-                let a_n = a.0.syllables.split('\'').count() as i32;
-                let b_n = b.0.syllables.split('\'').count() as i32;
-                let a_over = a_n > max_input_segs || (!a.0.from_user && a_n > input_segs);
-                let b_over = b_n > max_input_segs || (!b.0.from_user && b_n > input_segs);
-                if a_over != b_over {
-                    return if a_over {
-                        Ordering::Greater
-                    } else {
-                        Ordering::Less
-                    };
-                }
-            }
-            // 同一层内：来源（用户 > 内置）→ 层级（真实词条先于拼接、续接先于回退）。
-            if a.0.from_user != b.0.from_user {
-                return if a.0.from_user {
-                    Ordering::Less
-                } else {
-                    Ordering::Greater
-                };
-            }
-            if a.2 != b.2 {
-                return a.2.cmp(&b.2);
-            }
-            if a.1 != b.1 {
-                return b.1.cmp(&a.1);
-            }
-            // Go len(Text) 是字节数；中文等宽 3 字节，与字符数比较等价
-            if a.0.text.len() != b.0.text.len() {
-                return a.0.text.len().cmp(&b.0.text.len());
-            }
-            a.0.text.cmp(&b.0.text)
-        });
-        // 纠错固定第 3 位（Go placeTypoFixedPosition）；之后再做词典词组封顶——
-        // 固定位在索引 2，必在前 2 页之内，不会被封顶截掉。
-        let sorted = place_typo_fixed_position(sorted);
+            &patterns,
+            alt_blocks,
+            shape.clone(),
+            preplan,
+            &items,
+        );
+        let sorted = pipeline::sort_ranked(items, &tier_ctx);
         let sorted = cap_dict_phrases(sorted);
         // 分页交织：词组与单字按页平分（见函数注释），在封顶与纠错固定位之后。
         let sorted = interleave_single_chars(sorted, self.page_size);
@@ -2925,6 +2906,8 @@ impl Session {
                     score: h.freq,
                     from_user: false,
                     typo_fix: false,
+                    fuzzy_only: false,
+                    tag: RecallTag::Exact,
                 },
                 true, // 全部来自字前缀层
             ));
@@ -3771,9 +3754,11 @@ mod tests {
             );
         }
 
-        // 正向：womend 是打「我们的」的必经中间态——「我门/握们/我闷/沃们」不得占位。
+        // 正向：womend 是打「我们的」的必经中间态——「我们的」把 wo'men'd 全部字母吃完
+        // （延长全消耗），排在只吃掉 wo'men 的「我们」之前；两者都在首页且拼合噪声不得占位。
         let comp = comp_of("womend");
-        assert_eq!(comp.candidates[0].text, "我们");
+        assert_eq!(comp.candidates[0].text, "我们的");
+        assert_eq!(comp.candidates[1].text, "我们");
         for noise in ["我门", "握们", "我闷", "沃们"] {
             assert!(
                 !comp.candidates.iter().any(|c| c.text == noise),
@@ -4710,10 +4695,21 @@ mod tests {
         let dict = common_dict();
         let mut sess = Session::new(Arc::clone(&dict), None);
         let comp = sess.input("tamennlaile", false).unwrap();
-        let texts: Vec<&str> = comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect();
-        assert!(texts.contains(&"他们来了"), "首页应含「他们来了」: {texts:?}");
+        let texts: Vec<&str> = comp
+            .candidates
+            .iter()
+            .take(6)
+            .map(|c| c.text.as_str())
+            .collect();
         assert!(
-            comp.candidates.iter().take(6).any(|c| c.text == "他们来了" && c.typo_fix),
+            texts.contains(&"他们来了"),
+            "首页应含「他们来了」: {texts:?}"
+        );
+        assert!(
+            comp.candidates
+                .iter()
+                .take(6)
+                .any(|c| c.text == "他们来了" && c.typo_fix),
             "应为纠错候选"
         );
     }
@@ -4728,5 +4724,4 @@ mod tests {
         let texts: Vec<&str> = comp.candidates.iter().take(6).map(|c| c.text.as_str()).collect();
         assert!(texts.contains(&"长输入"), "首页应含「长输入」: {texts:?}");
     }
-
 }

@@ -91,7 +91,7 @@ CLI 契约（供 shim/脚本调用；**冷路径**使用，热路径仍读本机
 | :--- | :--- |
 | `chaosetctl config get` | 单行 JSON：`{"associate":true,"fuzzy":false,"shuangpin":"","mode_scope":"system","ui_english":false,"theme":"system"}` |
 | `chaosetctl config set associate on\|off` | 写 Associate，成功退出 0 |
-| `chaosetctl config set fuzzy on\|off` | 写模糊音开关（zh/z、ch/c、sh/s、n/l、an/ang、en/eng、in/ing） |
+| `chaosetctl config set fuzzy on\|off` | 写模糊音开关（zh/z、ch/c、sh/s、an/ang、en/eng、in/ing，不含 n/l、f/h） |
 | `chaosetctl config set shuangpin full\|zrm\|mspy\|flypy` | 写双拼方案（full = 全拼，等同空串） |
 | `chaosetctl config set mode-scope system\|process` | 写作用域（两档；旧值 window 也接受并归一化为 process），成功退出 0 |
 | `chaosetctl config set theme system\|light\|dark` | 写设置中心外观主题 |
@@ -114,7 +114,8 @@ CLI 契约（供 shim/脚本调用；**冷路径**使用，热路径仍读本机
 
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
-| `chaoset-engine/src/session.rs` | 组词会话状态机：切分/召回/排序/分页/渐进选择/联想（词典词组封顶 `cap_dict_phrases`） | ≤3000 |
+| `chaoset-engine/src/session.rs` | 组词会话状态机：分词/按通道召回（`RecallTag` 标记）/渐进选择/联想/预编辑与分页后处理（预处理与排序分层见 `session/pipeline.rs`） | ≤3000 |
+| `chaoset-engine/src/session/pipeline.rs` | 拼音匹配流水线阶段模块：阶段 1 预处理（纠错策略：无/打字中间态补充/折叠修正/手误主路径）与阶段 4 排序分层（等长全消耗、延长全消耗、简拼全消耗优先于未完全消耗词，模糊音词严格在精确词之后；单测在同目录 `pipeline/tests.rs`） | ≤400 |
 | `chaoset-engine/src/session/learn.rs` | 上屏学习：调频/共现/历史/词组进化（`learn_selection`/`learn_phrase`）、渐进选段整句固化（`seq_segs`）、分段推断与整句式记录的边界剥前缀 | ≤600 |
 | `chaoset-engine/src/dict.rs` | 音节 Trie 词典、TSV 加载、查询/续接/连写 DP（单测在同目录 `dict/tests.rs`：含 `query_exact_and_prefix` 对旧算法参考实现的逐条等价性） | ≤800 |
 | `chaoset-engine/src/userdict.rs` | 用户调频/词组/上下文学习记录与查询、持久化 | ≤1100 |
