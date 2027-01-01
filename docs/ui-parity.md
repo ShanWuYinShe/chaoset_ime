@@ -271,6 +271,7 @@ GDI `Segoe UI` 600 10.5pt（`MulDiv(21, dpi, 144)`）、Slint 预览 10.5pt）�
 | 能力 | macOS | Windows | Linux | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | 设置入口 | 候选栏齿轮（mouseUp 抬起才打开）→ 拉起 Slint 统一设置中心 | 候选栏齿轮 / 托盘图标 → 单例 UI 宿主 → 拉起 Slint 统一设置中心 | ibus-setup「首选项」/ 系统菜单 → chaoset-setup 启动器 → 拉起 Slint 统一设置中心 | **设置 UI 只有 Slint 一处实现**（`shims/settings`，产物 `chaoset-settings`）；三端壳只保留启动器，不实现原生设置窗，也没有回退旧窗口；齿轮按下只记录、抬起且仍在齿轮区才触发 |
+| 标准输入法菜单 | 系统输入法菜单（`IMKInputController.menu()`）：中英切换 / 打开设置… / 关于 Chaoset 输入法 | 托盘右键菜单「打开设置… / 关于 Chaoset」（左键单击切换中英） | ibus-setup 入口 | macOS `menu()` 只构建菜单（零阻塞，不访问 client、不拉起进程），点击才执行动作；打开设置与关于分别直达设置中心 input / about 页；中英切换与 Shift 空按同语义（当前作用域状态、收起联想、在飞组词丢弃、已确认段落盘、模式提示） |
 | 中英状态指示器 | 无常驻指示器（系统菜单栏图标由系统绘制、不区分中英），故**切换到本输入法时**（`activateServer`，含首次激活；刚在文本框间点转的毫秒级间隔不弹）在光标附近短暂提示当前「中文模式/英文模式」；Shift 空按切换时同地提示 | `chaoset-ui.exe` 的唯一托盘「中/英」图标，显示**当前输入上下文的实际状态**；中英状态由输入法自己维护（TSF 只提供线程隔间与焦点/激活原语，不代管中英模式），TIP 经命名管道上报，不在光标/鼠标旁弹提示。**两档同步方向**：`system`（全局共享）下托盘是权威——TIP 获得焦点时从托盘同步，托盘左键切换全局中英；`process`（每进程独立）下托盘是镜像——TIP 激活/切进程时把本进程状态上报到托盘，托盘左键只显示、不切换 | 桌面指示器只显示引擎名、不显示中英模式，故引擎被选为当前输入法（ibus `enable`）且已有文本焦点时，用辅助文本短暂提示当前「中文模式/英文模式」（本轮启用周期内只提示一次，切换应用不重复弹；Shift 空按切换时同地提示） | 每用户会话只许一个状态指示器；托盘可见性由 TSF 信号事件驱动：只要系统当前选中的输入法是本输入法就显示（与输入焦点解耦），切到其它输入法才隐藏（见下文「非激活与托盘可见性」） |
 | Windows UI 宿主 | — | `chaoset-ui.exe`（**不写登录 Run 项；TIP 首次激活带 --mode 懒启动；托盘可见性事件驱动（无周期定时器/心跳）：TSF 激活状态变化时 TIP 上报带中英值与 pid 的 `active 1`（显示并把该进程设为 owner）或 `active 0`（用户切到其它输入法；300ms 防抖后隐藏，失焦/前台离开/Deactivate 只退场不隐藏，owner 进程退出只清 owner 不隐藏），UI 宿主用 `OpenProcess`+`RegisterWaitForSingleObject` 监听 owner 退出并清理，隐藏保留 300ms 防抖；mode 只更新图标；启动 --mode 不显示**；`Local\ChaosetUi-<SID>` 单例）；托盘 + 设置窗唯一宿主，UI 实现仍在 `ChaosetIME.dll` | — | TSF 会把 TIP 加载进每个宿主进程，进程内自绘托盘会出现多个图标；升级/便携包必须清掉旧版 `ChaosetUi` Run 项 |
 | 关闭联想即时性 | 设置中心写入后，候选窗**下一次显示**时读取并收起联想 | 同左；候选窗自身保留 `Chaoset.AssociateChanged` 处理，齿轮快捷切换等进程内路径仍然即时 | 同左 | 设置中心是独立进程，不再有跨进程通知链（旧原生设置窗时代遗留）；文档口径为「下一次显示生效」 |
@@ -289,7 +290,7 @@ GDI `Segoe UI` 600 10.5pt（`MulDiv(21, dpi, 144)`）、Slint 预览 10.5pt）�
 | 窗口层级 | .floating(3)，不遮蔽菜单栏 | WS_EX_TOPMOST + owner=宿主窗口；显示/改尺寸用 `SWP_NOOWNERZORDER`，不得重排 owner 的 z 序或带动其布局/输入框尺寸 | owned 候选窗在宿主之上，可跨开始菜单/搜索的沉浸式 z 序 |
 | 全屏免打扰 | 无 AppKit 对应机制 | D3D 全屏/演示模式抑制候选窗；FullscreenSuppress 注册表可关 | 只抑制显示，不改变按键/组词；无边框全屏不触发 |
 | 游戏/UILess 宿主输入 | 无对应机制（宿主不经文本输入系统则任何 IMK 输入法收不到按键） | UILess 线程照常激活 + 候选默认自绘（Direct2D，失败回退 GDI；通用无名单）；锚点优先取宿主经 IMM32 兼容层写进 HIMC 的输入框位置，并用同值把系统组字窗挪到输入区；拿不到才退回 GDI 光标/鼠标；官方协商为显式开关 UiElementRender（缺省 0）；UILessActivate 注册表可关 | ibus 由面板/宿主呈现候选，无 UILess 概念 |
-| 齿轮 hover | 无 | 无 | 刻意不做随输入变色 |
+| 齿轮 hover | 8% 淡色软底 + 手型光标（仅悬停反馈，不随输入变色） | 同左（D2D / GDI 同一 hover 软底） | 不适用（ibus 面板无齿轮） | 与未选中候选、可用翻页半区、滑杆 hover 共用 `hoverBg` 令牌（浅 #EBF3FD / 深 #2C384E）；不改 mouseup 触发与命中区契约 |
 | 齿轮触发时机 | mouseDown 只记录命中，mouseUp 仍在齿轮区才打开设置窗 | 同左（gearPressed_） | 不适用（ibus 面板无齿轮） | 同一条 mouseup 契约也适用于候选词点选/翻页：按下只记录、抬起才执行，按下后拖走不触发（2026-11-06 用户要求） |
 | 翻页器显示 | 多页绘制横向胶囊 `‹ N/M ›`（在左），双滑杆设置图标固定最右；不可用方向置灰、仅可用方向可点；单页只留齿轮不画分页器 | 同左（同几何：68×24pt 胶囊 + 28pt 齿轮槽 + 10pt 间距） | ibus 面板自绘，壳拿不到箭头绘制/命中回调（按键语义一致） | 预览与真机几何同源（checkuiparity 断言）；Windows 像素效果需真机验收 |
 | 设置中心 | Slint 统一设置中心：640×560、148pt 导航、三页卡片、页脚版本号；深浅主题跟随系统或用户选择；唯一 UI 实现 | 同左（同一份 Slint UI） | 同左（同一份 Slint UI） | 三端不再各自绘制；入口见「设置入口」行 |
@@ -755,6 +756,33 @@ Electron/终端对 marked 区激活期间的 insertText 有缺陷；Windows 部�
 切换输入法时已确认段先落盘（用户确认过的字不丢）。引擎侧不变：
 `SelectPrefix` 依旧只消耗候选音节对应的前缀、剩余回灌、即时学习（纯算法，
 与平台无关）。
+
+### 预编辑分层样式（已确认段 vs 剩余拼音）
+
+三端预编辑都把「已确认段」与「剩余拼音」放在同一条合成里；macOS / Windows 用同一套
+品牌蓝 `#0066EB` 双层样式把它们区分开（Linux ibus 预编辑文本由桌面面板绘制，壳只送
+纯文本，样式跟随桌面主题）：
+
+| 段 | 视觉 | macOS（`NSAttributedString` + `setMarkedText`） | Windows（TSF `TF_DISPLAYATTRIBUTE`） |
+| :--- | :--- | :--- | :--- |
+| 剩余拼音（未确认） | 品牌蓝 `#0066EB` 文字 + 点状下划线 | `.foregroundColor = #0066EB`；`.underlineStyle = single \| patternDot`、`.underlineColor = #0066EB` | `crText = TF_CT_COLORREF #0066EB`、`lsStyle = TF_LS_DOT`、`crLine = #0066EB`、`bAttr = TF_ATTR_INPUT` |
+| 已确认段（已转换） | 宿主默认正文色 + 品牌蓝实线下划线 | 不覆盖文字色（跟随宿主）；`.underlineStyle = single`、`.underlineColor = #0066EB` | `crText = TF_CT_NONE`（宿主默认正文色）、`lsStyle = TF_LS_SOLID`、`crLine = #0066EB`、`bAttr = TF_ATTR_TARGET_CONVERTED` |
+
+- macOS：`ChaosetController.refresh` 把
+  `ChaosetController.preeditAttributedString(confirmed:pinyin:)` 传给 `setMarkedText`
+  （`selectionRange` 仍钉在整串末尾）。宿主若不支持富文本标记属性，会按自身默认标记
+  下划线显示整段，提交/取消语义不变（仍只走 `setMarkedText` / `insertText`）。
+- Windows：TIP 实现 `ITfDisplayAttributeProvider`（`tip_display.cpp`；类别
+  `GUID_TFCAT_DISPLAYATTRIBUTEPROVIDER` 注册见 `tip_registration.cpp`），首次预编辑用
+  `ITfCategoryMgr::RegisterGUID` 把两个稳定 GUID（未确认 / 已确认）换成进程级
+  `TfGuidAtom`，在 `applyPreedit` 里对合成范围设 `GUID_PROP_ATTRIBUTE`（`VT_I4` atom）：
+  整段先设已确认样式，再用 `Clone` + `ShiftStart(confirmedUnits)` 把剩余拼音后缀改成
+  未确认样式。提交 / 取消 / 外部终止（`applyCommit`、`applyEndComposition`、
+  `OnCompositionTerminated`）前清除显示属性，避免样式残留到落盘正文；atom 注册失败
+  时退回宿主默认样式，不影响提交。
+- 回归：`shims/macos/tests/key_routing` 断言富文本属性按段分层（`expectedChecks` 同步）；
+  `tools/checkuiparity` 的「预编辑分层样式」组静态锁住两端接口 / 颜色 / 属性 / 清理调用。
+
 ## macOS 异步引擎管线（2026-11-25，issue #149）
 
 用户要求：**所有平台**的输入法壳都走异步引擎管线——按键路径不等待 daemon，daemon

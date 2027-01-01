@@ -24,13 +24,28 @@ import AppKit
 import os
 
 enum SettingsLauncher {
+    /// 统一设置中心三页（与 shims/settings/src/main.rs 的 --page 取值一一对应）。
+    enum Page: String {
+        case input
+        case dict
+        case about
+    }
+
+    /// 单测注入：拦截真实拉起过程（生产为 nil）。
+    static var openHandlerForTests: ((Page) -> Void)?
+
     private static let logger = Logger(subsystem: "ime.chaoset.inputmethod", category: "settings")
 
     /// 统一设置中心可执行文件名（三端统一产物名，不带扩展名）。
     private static let binaryName = "chaoset-settings"
 
-    /// 候选栏齿轮入口：打开统一设置中心；找不到/启动失败弹窗报错，不回退旧窗口。
-    static func open() {
+    /// 候选栏齿轮 / 输入法菜单入口：打开统一设置中心（默认输入页）；找不到/启动失败
+    /// 弹窗报错，不回退旧窗口。
+    static func open(page: Page = .input) {
+        if let handler = openHandlerForTests {
+            handler(page)
+            return
+        }
         guard let path = resolveBinary() else {
             logger.error("未找到统一设置中心 chaoset-settings")
             showAlert(
@@ -50,13 +65,13 @@ enum SettingsLauncher {
 
         // 发行路径：交给 LaunchServices 注册并启动 app bundle（图标/名称正确）。
         if let appURL = enclosingAppBundle(for: path) {
-            openAppBundle(appURL, executable: path)
+            openAppBundle(appURL, executable: path, page: page)
             return
         }
 
         // 开发态：直接 exec 构建产物。
         do {
-            try launchRaw(path: path)
+            try launchRaw(path: path, page: page)
             logger.info("已拉起统一设置中心（开发路径） path=\(path, privacy: .public)")
         } catch {
             reportLaunchFailure(path: path, error: error)
@@ -97,10 +112,20 @@ enum SettingsLauncher {
         return nil
     }
 
+    /// 设置中心页参数（与 Windows settings_launcher.cpp 同口径：默认页不带参数）。
+    private static func pageArguments(_ page: Page) -> [String] {
+        page == .input ? [] : ["--page", page.rawValue]
+    }
+
     /// 经 LaunchServices 打开 app bundle：Dock/Cmd-Tab 显示 Info.plist 里的名称与图标。
-    private static func openAppBundle(_ appURL: URL, executable path: String) {
+    private static func openAppBundle(_ appURL: URL, executable path: String, page: Page) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
+        // 参数（如 --page about）只有新进程才会送到设置中心：允许新实例，由设置中心的
+        // 单实例 socket 把页号转发给已运行窗口后立即退出（否则 LaunchServices 会复用
+        // 现有实例、静默丢弃参数，菜单「关于」无法直达关于页）。
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = pageArguments(page)
         NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { _, error in
             if let error {
                 reportLaunchFailure(path: path, error: error)
@@ -111,9 +136,10 @@ enum SettingsLauncher {
     }
 
     /// 开发态：拉起独立进程（脱钩于输入法壳：壳退出/被系统回收不影响已打开的设置中心）。
-    private static func launchRaw(path: String) throws {
+    private static func launchRaw(path: String, page: Page) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = pageArguments(page)
         try process.run()
     }
 

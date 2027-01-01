@@ -333,6 +333,93 @@ final class ChaosetController: IMKInputController {
         SettingsLauncher.open()
     }
 
+    // MARK: - 标准输入法菜单（IMKInputController.menu()）
+
+    /// 系统输入法菜单（输入源菜单）：中英切换 / 打开设置… / 关于 Chaoset 输入法。
+    /// menu() 会被系统在绘制菜单时反复调用：这里只读状态并构建菜单，不访问 client、
+    /// 不拉起进程、不重置管线；真正动作只在点击后执行（与 Windows 托盘右键菜单同口径）。
+    override func menu() -> NSMenu! {
+        let english = ModeState.english(bundleId: currentBundleId)
+        let menu = NSMenu(title: "Chaoset")
+        let toggle = NSMenuItem(
+            title: english ? "切换到中文模式" : "切换到英文模式",
+            action: #selector(toggleModeFromMenu(_:)), keyEquivalent: "")
+        toggle.target = self
+        menu.addItem(toggle)
+        menu.addItem(.separator())
+        let settings = NSMenuItem(
+            title: "打开设置…", action: #selector(openSettingsFromMenu(_:)), keyEquivalent: "")
+        settings.target = self
+        menu.addItem(settings)
+        let about = NSMenuItem(
+            title: "关于 Chaoset 输入法", action: #selector(openAboutFromMenu(_:)), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
+        return menu
+    }
+
+    /// 菜单「中英切换」：与 Shift 空按同一语义（切换当前作用域状态、收起联想、
+    /// 丢弃在飞组词、已确认段落盘、弹模式提示）。
+    @objc func toggleModeFromMenu(_ sender: Any?) {
+        let client: (any IMKTextInput)? = lastClient ?? self.client()
+        toggleEnglishMode(client: client)
+    }
+
+    /// 中英切换唯一语义入口（Shift 空按与输入法菜单共用）：写当前作用域状态、
+    /// 切到英文时收起联想、丢弃在飞组词、已确认段落盘、弹模式提示并刷新。
+    @discardableResult
+    func toggleEnglishMode(client: (any IMKTextInput)?) -> Bool {
+        let nextEnglish = ModeState.toggle(bundleId: currentBundleId)
+        if nextEnglish {
+            exitAssociate()
+        }
+        // 异步管线：本地立即丢弃组词并让引擎复位（不等待）。
+        if isComposingOptimistic() || hasDpPending() || !pendingOps.isEmpty {
+            resetEnginePipeline(keepLearning: true)
+        }
+        current = nil
+        // 已确认段随模式切换落盘：用户确认过的字不能丢。
+        flushConfirmed(client)
+        showToast(nextEnglish ? "英文模式" : "中文模式", client: client)
+        refresh(client)
+        return nextEnglish
+    }
+
+    /// 菜单「打开设置…」：统一设置中心默认输入页（与候选栏齿轮同入口）。
+    @objc func openSettingsFromMenu(_ sender: Any?) {
+        SettingsLauncher.open(page: .input)
+    }
+
+    /// 菜单「关于 Chaoset 输入法」：直达统一设置中心关于页（--page about）。
+    @objc func openAboutFromMenu(_ sender: Any?) {
+        SettingsLauncher.open(page: .about)
+    }
+
+    // MARK: - 预编辑分层样式（与 Windows TF_DISPLAYATTRIBUTE 同值）
+
+    /// 品牌蓝 #0066EB（与候选选中胶囊 / Windows 显示属性同值）。
+    static let preeditAccent = NSColor(srgbRed: 0, green: 102.0 / 255.0, blue: 235.0 / 255.0, alpha: 1)
+
+    /// 预编辑富文本：已确认段＝宿主默认正文色 + 品牌蓝实线下划线；剩余拼音＝品牌蓝文字 +
+    /// 品牌蓝点状下划线。宿主不认识富文本属性时会退回系统自带标记下划线，不影响提交。
+    static func preeditAttributedString(confirmed: String, pinyin: String) -> NSAttributedString {
+        let out = NSMutableAttributedString()
+        if !confirmed.isEmpty {
+            out.append(NSAttributedString(string: confirmed, attributes: [
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .underlineColor: preeditAccent,
+            ]))
+        }
+        if !pinyin.isEmpty {
+            out.append(NSAttributedString(string: pinyin, attributes: [
+                .foregroundColor: preeditAccent,
+                .underlineStyle: NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue,
+                .underlineColor: preeditAccent,
+            ]))
+        }
+        return out
+    }
+
     // MARK: - 展示
 
     /// 在光标附近短暂显示模式提示（中英切换反馈，三端统一）；
@@ -363,15 +450,17 @@ final class ChaosetController: IMKInputController {
         // （与整句上屏同原语），不存在「组词中写正文」这一易碎操作。
         // 预编辑 = 已确认段 + 乐观组词态（最后一次已应用 Comp + 未应用输入/退格）：
         // 按键必须立即显示，不能等引擎结果回来。
-        let marked = confirmedText + (optimisticComp()?.preedit ?? "")
+        let remaining = optimisticComp()?.preedit ?? ""
+        let marked = confirmedText + remaining
         if marked.isEmpty {
             // 组词结束：收掉客户端里的标记区（in-place 预编辑）。
             clearMarkedText(client)
         } else {
-            // selectionRange 用 (0,0) 而不是 (0,length)：整段全选会让部分客户端
-            // 把后续输入当成「替换整个选区」，退格时连带删掉已上屏内容。
+            // 预编辑分层（docs/ui-parity.md「预编辑分层样式」）：已确认段与剩余拼音
+            // 用富文本属性区分；selectionRange 仍在整串末尾（(length,0) 而非全选，
+            // 避免部分客户端把后续输入当成「替换整个选区」、退格连带删掉已上屏内容）。
             client?.setMarkedText(
-                marked,
+                Self.preeditAttributedString(confirmed: confirmedText, pinyin: remaining),
                 selectionRange: NSRange(location: (marked as NSString).length, length: 0),
                 replacementRange: NSRange(location: NSNotFound, length: 0)
             )

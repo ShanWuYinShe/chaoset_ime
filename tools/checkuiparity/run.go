@@ -113,6 +113,8 @@ var checkGroups = []checkGroup{
 	{groupToastTheme, onLogical(checkToastColors)},
 	// shell 转义/文档对照/设置核心/Linux 装配/模块布局/架构文档。
 	{groupMacTisIdempotent, onLogical(checkMacTisRegisterIdempotent)},
+	{groupPreeditStyle, onLogical(checkPreeditStyle)},
+	{groupMacMenu, onLogical(checkMacInputMenu)},
 	{groupShellEscaping, onLogical(checkShellVarEscaping)},
 	{groupDocParity, onLogical(checkDocParity)},
 	{groupSettingsCore, onLogical(checkSettingsCore)},

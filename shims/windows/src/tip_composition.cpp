@@ -10,6 +10,7 @@
 // 模块边界：只依赖 tip.hpp 与 core.hpp 的 IPC 纯数据；不 include win32.cpp。
 
 #include "tip.hpp"
+#include "tip_display.hpp"
 
 // IMM32 兼容层（CUAS）互操作：UILess 宿主（SDL2/Dota 2 等）以 IMM32 方式承载
 // TSF，游戏经 ImmSetCompositionWindow/ImmSetCandidateWindow 把输入框位置写进
@@ -490,6 +491,7 @@ void ChaosetTIP::applyPreedit(ITfContext* ctx, TfEditCookie ec) {
     // 预编辑**立即**出现，不等 daemon；候选窗始终显示 comp_ 的候选，结果回来再刷新。
     const chaoset::Comp display = optimisticComp();
     const std::string combinedPreedit = confirmedPreedit_ + display.preedit;
+    const std::size_t confirmedUnits = toWide(confirmedPreedit_).size();
     // 「预编辑是否真的写进了文档」：字符串为空视作已写（无需合成）；
     // SetText 失败时保持 false，字母分支据此判定该上下文不可用并放行。
     preeditWritten_ = combinedPreedit.empty();
@@ -538,6 +540,7 @@ void ChaosetTIP::applyPreedit(ITfContext* ctx, TfEditCookie ec) {
         lastPreeditValid_ = true;
         preeditWritten_ = true;
         updateCaretFromRange(ctx, ec, range);
+        applyPreeditDisplayAttributes(ctx, ec, range, confirmedUnits, wide.size());
         range->Release();
         return;
     }
@@ -592,6 +595,9 @@ void ChaosetTIP::applyPreedit(ITfContext* ctx, TfEditCookie ec) {
     }
     // 合成建立失败也尝试取一次光标位置：候选窗仍能贴住插入点显示
     updateCaretFromRange(ctx, ec, range);
+    if (composition_ != nullptr && preeditWritten_) {
+        applyPreeditDisplayAttributes(ctx, ec, range, confirmedUnits, wide.size());
+    }
     range->Release();
     insert->Release();
 }
@@ -643,6 +649,7 @@ void ChaosetTIP::applyCommit(ITfContext* ctx, TfEditCookie ec) {
                 range->SetText(ec, 0, wide.c_str(), static_cast<LONG>(wide.size()));
             if (FAILED(hrText)) diagTsfFail("ITfRange::SetText(commit)", hrText);
             else commitWritten_ = true;
+            clearPreeditDisplayAttributes(ctx, ec, range);
             range->Release();
         }
         const HRESULT hrEnd = comp->EndComposition(ec);
@@ -777,12 +784,13 @@ void ChaosetTIP::endComposition() {
 }
 
 
-void ChaosetTIP::applyEndComposition(ITfContext* /*ctx*/, TfEditCookie ec) {
+void ChaosetTIP::applyEndComposition(ITfContext* ctx, TfEditCookie ec) {
     ITfComposition* comp = endTarget_;
     if (comp == nullptr) return;
     if (ec > 0) compEditCookie_ = ec;  // 记录成功 cookie（endComposition 兜底用）
     ITfRange* range = nullptr;
     if (SUCCEEDED(comp->GetRange(&range)) && range != nullptr) {
+        clearPreeditDisplayAttributes(ctx, ec, range);
         const HRESULT hrText = range->SetText(ec, 0, L"", 0);
         if (FAILED(hrText)) diagTsfFail("ITfRange::SetText(clear)", hrText);
         range->Release();

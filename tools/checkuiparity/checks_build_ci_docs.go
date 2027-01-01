@@ -68,8 +68,14 @@ var shimModuleBudgets = []shimModuleBudget{
 	// 只剩类厂/导出/DllMain/DllGetClassObject/DllCanUnloadNow（≤2000 目标达成）。
 	// 新文件预算按实测行数留余量，防止回搬大文件。
 	{"shims/windows/src/win32.cpp", 1200},
-	{"shims/windows/src/tip.hpp", 510},
-	{"shims/windows/src/tip_core.cpp", 1100},
+	// 2026-12 预编辑分层样式：tip.hpp 增加 ITfDisplayAttributeProvider 继承与两方法；
+	// TIP 侧显示属性实现独立为 tip_display.cpp/.hpp（ITfDisplayAttributeProvider /
+	// TF_DISPLAYATTRIBUTE / GUID_PROP_ATTRIBUTE），tip_core 只在 QI 与外部终止清理处
+	// 各补几行。
+	{"shims/windows/src/tip.hpp", 525},
+	{"shims/windows/src/tip_core.cpp", 1120},
+	{"shims/windows/src/tip_display.cpp", 320},
+	{"shims/windows/src/tip_display.hpp", 60},
 	// tip_profiles.cpp：2026-11-13 从 tip_core.cpp 按「TSF 信号 sink 与激活档案」
 	// 职责拆出（键盘布局切换只有 ITfInputProcessorProfileActivationSink 通知，
 	// 托盘常显收口新增）。

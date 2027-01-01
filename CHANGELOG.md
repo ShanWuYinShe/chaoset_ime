@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- **改进(macOS/Windows/预编辑)：已确认段与剩余拼音分层显示**：macOS 壳把 `setMarkedText` 从纯文本改为 `NSAttributedString`——已确认段用宿主默认正文色 + 品牌蓝 `#0066EB` 实线下划线，剩余拼音用品牌蓝文字 + 点状下划线（`NSUnderlineStyle.single | .patternDot`）；宿主不支持富文本标记属性时仍退回其默认下划线，提交语义不变。Windows TIP 补齐 `ITfDisplayAttributeProvider` / `ITfDisplayAttributeInfo` / `IEnumTfDisplayAttributeInfo`（`tip_display.cpp`）：两个稳定显示属性 GUID 经 `ITfCategoryMgr::RegisterGUID` 换成进程级 `TfGuidAtom`，在 `applyPreedit` 对合成范围设 `GUID_PROP_ATTRIBUTE`（已确认段 `TF_LS_SOLID` + 宿主正文色，剩余拼音 `TF_LS_DOT` + 品牌蓝），并在提交 / 取消 / 外部终止前清除属性，避免样式残留到落盘正文。
+- **改进(macOS/输入法菜单)：补齐系统标准输入法菜单**：实现 `IMKInputController.menu()`，提供「中英切换 / 打开设置… / 关于 Chaoset 输入法」三项；`menu()` 只构建菜单（零阻塞，不访问 client、不拉起进程），点击才执行动作；中英切换与 Shift 空按同语义，设置 / 关于分别直达 Slint 设置中心 input / about 页（`SettingsLauncher` 支持 `--page`）；同步修正 `docs/ui-parity.md` 过时的「齿轮 hover 无」行与预编辑分层契约、`checkuiparity` 两组静态断言及变异测试、`key_routing` 106→112 项断言。
 - **改进(拼音引擎)：改为「预处理纠错 → 分词 → 匹配召回 → 排序分层 → 后处理」五阶段流水线，完全消耗优先，修复模糊音抢精确词**
   - 模糊音规则表去掉 `l/n` 与 `f/h`（原先 `l/n` 属于误加规则、`f/h` 未在文档声明），只保留平翘舌（zh/z、ch/c、sh/s）与前后鼻音（an/ang、en/eng、in/ing）。开启模糊音后，模糊变体召回的词打独立来源标记（`fuzzy_only` + `RecallTag`），**严格排在原串拼音词之后**，不再与精确词同层按词频竞争：修复 `li` 首选变成「你」（ni）、`hang` 首页全是「反/放/方」（fan/fang）、`shiji` 混入「司机」（si）、`nihap` 混入「立法」（li'fa）等问题。开启模糊音后 `full` 首选率从 70.2% 恢复到 79.1%（与关闭模糊音持平），`tail1` 首选率从 39.6% 提升至 44.6%。
   - 新增 `crates/chaoset-engine/src/session/pipeline.rs` 承载阶段 1 预处理与阶段 4 排序：候选来源通道用显式 `RecallTag` 枚举记录（精确、简拼、续接、前缀、回退、纠错、拼接、单字兜底），不再靠数值 rank 猜通道（修复 `RANK_CONTINUATION_LEAD=6` 与 `RANK_BACKOFF+1=6` 数值撞车导致的误判）。

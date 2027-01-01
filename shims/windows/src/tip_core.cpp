@@ -12,6 +12,7 @@
 // 线程注册表原语；不 include win32.cpp / 其它 tip_*.cpp。
 
 #include "tip.hpp"
+#include "tip_display.hpp"
 
 using namespace chaoset::win;
 
@@ -89,6 +90,8 @@ HRESULT STDMETHODCALLTYPE ChaosetTIP::QueryInterface(REFIID riid, void** ppv) {
     } else if (riid == IID_ITfInputProcessorProfileActivationSink) {
         // TSF AdviseSink 会 QI 该接口（2026-11-13 托盘常显收口新增的第三个 sink）。
         *ppv = static_cast<ITfInputProcessorProfileActivationSink*>(this);
+    } else if (riid == IID_ITfDisplayAttributeProvider) {
+        *ppv = static_cast<ITfDisplayAttributeProvider*>(this);
     } else {
         *ppv = nullptr;
         return E_NOINTERFACE;
@@ -448,6 +451,7 @@ ITfComposition* pComposition) {
                     cleaned = SUCCEEDED(range->SetText(ec, 0, keep.c_str(),
                                                        static_cast<LONG>(keep.size())));
                 }
+                if (cleaned) clearPreeditDisplayAttributes(nullptr, ec, range);
                 range->Release();
                 if (diagBudget()) {
                     diagPrintf(L"tsf.log",
