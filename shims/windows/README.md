@@ -13,6 +13,8 @@ src/win32.cpp               DLL 生命周期编排：类厂、ChaosetRunUi 导�
 src/tip.hpp                 TIP 主体 class ChaosetTIP 声明 + kVk*/kPageSize 常量 +
                              ITfTextInputProcessorEx 补声明。
 src/tip_core.cpp            TIP 生命周期/激活状态机/中英模式/前台钩子/worker 回投。
+src/tip_display.cpp|hpp     预编辑分层显示属性（ITfDisplayAttributeProvider +
+                             TF_DISPLAYATTRIBUTE：剩余拼音品牌蓝点状下划线 / 已确认段实线）。
 src/tip_keys.cpp            ITfKeyEventSink 五入口、Shift 状态机、键位映射/按键路由。
 src/tip_composition.cpp     EditSession、预编辑渲染、光标/提交/结束合成、双拼会话收尾。
 src/tip_candidates.cpp      候选点选/删除/翻页、showToast、设置中心入口、联想面板。

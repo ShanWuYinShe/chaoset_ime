@@ -61,21 +61,8 @@ extension ChaosetController {
                 if event.timestamp - shiftDownAt > 0.6 {
                     return false
                 }
-                let nextEnglish = ModeState.toggle(bundleId: currentBundleId)
-                // 切到英文模式时收起联想窗（英文模式不展示中文联想）
-                if nextEnglish {
-                    exitAssociate()
-                }
-                // 异步管线：本地立即丢弃组词并让引擎复位（不等待）。
-                if isComposingOptimistic() || hasDpPending() || !pendingOps.isEmpty {
-                    resetEnginePipeline(keepLearning: true)
-                }
-                current = nil
-                // 已确认段随模式切换落盘：用户确认过的字不能丢（旧实现里这些
-                // 段早已写入文档，此处保持净效果一致）
-                flushConfirmed(client)
-                showToast(nextEnglish ? "英文模式" : "中文模式", client: client)
-                refresh(client)
+                // 中英切换语义统一在 toggleEnglishMode（与输入法菜单同入口）。
+                toggleEnglishMode(client: client)
             }
             return false // 放行 Shift 释放事件，绝不吞掉宿主应用的按键状态机
         }

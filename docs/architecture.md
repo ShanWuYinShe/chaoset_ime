@@ -161,11 +161,12 @@ Windows 只有 `chaosetctl.exe`。）
 | 文件 | 职责 | 依赖 | 预算 |
 | :--- | :--- | :--- | :--- |
 | `win32.cpp` | DLL 生命周期编排：ChaosetFactory、ChaosetRunUi 导出、DllMain/DllGetClassObject/DllCanUnloadNow（worker 线程以句柄 signaled 判定退出）、g_liveObjects 存活计数 | 全部 Windows 壳模块（含 tip.hpp） | ≤1200（当前 132；≤2000 目标已达成） |
-| `tip.hpp` | TIP 主体 class ChaosetTIP 完整声明（成员/嵌套 ContextRef/继承接口与 TipThreadSink/UiElementHost）、kVk*/kPageSize 常量、UILess 协商成员、异步管线成员、右键菜单期间退场推迟标志（`menuRetirePending_`） | candidate_window, mode_toast, engine_pump, tip_thread, tip_ids, shell_worker, winutil, config, transport, daemon, diagnostics, core | ≤510 |
-| `tip_core.cpp` | TIP 生命周期/激活状态机/中英模式/前台钩子/worker 回投入口 | tip.hpp | ≤1100（当前 ~955） |
+| `tip.hpp` | TIP 主体 class ChaosetTIP 完整声明（成员/嵌套 ContextRef/继承接口含 ITfDisplayAttributeProvider 与 TipThreadSink/UiElementHost）、kVk*/kPageSize 常量、UILess 协商成员、异步管线成员、右键菜单期间退场推迟标志（`menuRetirePending_`） | candidate_window, mode_toast, engine_pump, tip_thread, tip_ids, shell_worker, winutil, config, transport, daemon, diagnostics, core | ≤525 |
+| `tip_core.cpp` | TIP 生命周期/激活状态机/中英模式/前台钩子/worker 回投入口；QueryInterface 暴露 ITfDisplayAttributeProvider，外部终止合成时清理显示属性 | tip.hpp, tip_display | ≤1120（当前 ~1101） |
+| `tip_display.cpp` `.hpp` | 预编辑分层显示属性：ITfDisplayAttributeProvider / ITfDisplayAttributeInfo / IEnumTfDisplayAttributeInfo 实现，`ITfCategoryMgr::RegisterGUID` atom、`GUID_PROP_ATTRIBUTE` 按段设属性与清理（剩余拼音品牌蓝点状下划线 / 已确认段宿主正文色实线下划线） | tip.hpp | ≤320 / ≤60 |
 | `tip_profiles.cpp` | TSF 信号 sink：ITfThreadFocusSink/ITfActiveLanguageProfileNotifySink/ITfInputProcessorProfileActivationSink（键盘布局切换只有它通知，托盘隐藏权威事件）的挂载与回调、isActiveTip 激活档案查询 | tip.hpp | ≤300 |
 | `tip_keys.cpp` | ITfKeyEventSink 五入口、Shift 状态机、修饰键/键位映射、wouldHandle/handleKey | tip.hpp | ≤1100 |
-| `tip_composition.cpp` | EditSession + focusContext/can*/render/光标/预编辑/提交/结束合成/双拼方案与会话收尾；UILess 官方协商（BeginUIElement/UpdateUIElement/EndUIElement） | tip.hpp, core | ≤900 |
+| `tip_composition.cpp` | EditSession + focusContext/can*/render/光标/预编辑（含分层显示属性应用）/提交（清理显示属性）/结束合成/双拼方案与会话收尾；UILess 官方协商（BeginUIElement/UpdateUIElement/EndUIElement） | tip.hpp, tip_display, core | ≤900 |
 | `tip_candidates.cpp` | 候选点选/删除/翻页、showToast、设置窗入口、联想面板与 CandidateWindowHost 转发、右键菜单跟踪期间退场的推迟与菜单关闭后按当前状态补做（`setContextMenuTracking`） | tip.hpp | ≤500 |
 | `tip_desync.cpp` | 与引擎无关的本地编辑原语（`backspaceLocally`）：异步管线的乐观预编辑回放复用（旧的同步超时失步状态机已随 issue #149 删除） | tip.hpp | ≤300 |
 | `tip_async.cpp` | 异步引擎管线（issue #149）：操作入队/乐观预编辑回放（`optimisticComp`）/loading 状态判定、结果按 seq 应用（失败不弹出乐观项、纪元不匹配丢弃）、失联整串重建、显式选词兜底 | tip.hpp, shell_worker | ≤600 |
@@ -197,7 +198,7 @@ Windows 只有 `chaosetctl.exe`。）
 
 | 文件 | 职责 | 预算 |
 | :--- | :--- | :--- |
-| `ChaosetController.swift` | IMK 输入控制器核心/生命周期 | ≤900 |
+| `ChaosetController.swift` | IMK 输入控制器核心/生命周期；富文本预编辑分层（已确认段 / 剩余拼音）与标准输入法菜单 `IMKInputController.menu()`（中英切换 / 打开设置 / 关于） | ≤900 |
 | `KeyRouter.swift` | 按键路由/修饰键/退格/翻页语义 | ≤700 |
 | `CandidatePanel.swift` | 候选面板对外 controller/API 薄壳 | ≤400 |
 | `CandidatePanelView.swift` | NSView 布局/绘制/鼠标命中 | ≤900 |
@@ -206,7 +207,7 @@ Windows 只有 `chaosetctl.exe`。）
 | `CandidateSettings.swift` | 联想开关热路径模型（其余设置由设置中心写同一 UserDefaults 域） | ≤200 |
 | `EngineClient.swift` | 引擎 IPC 对外 API | ≤600 |
 | `DaemonTransport.swift` | Unix socket 连接/帧读写/重连（无界 poll 严格处理 wake 与 POLLNVAL，禁止失效 fd 空转） | ≤500 |
-| `SettingsLauncher.swift` | 设置入口：拉起 app 内 `Contents/Resources/ChaosetSettings.app/Contents/MacOS/chaoset-settings`（找不到/启动失败只弹错误，不回退旧窗） | ≤200 |
+| `SettingsLauncher.swift` | 设置入口：拉起 app 内 `Contents/Resources/ChaosetSettings.app/Contents/MacOS/chaoset-settings`，支持 `--page input\|dict\|about`（输入法菜单直达关于页；找不到/启动失败只弹错误，不回退旧窗） | ≤200 |
 | `main.swift` | 入口 | ≤100 |
 
 （若实际拆分与上表不同，以本表为准更新；`checkuiparity` 断言上表文件存在且单文件不超过上表预算。）

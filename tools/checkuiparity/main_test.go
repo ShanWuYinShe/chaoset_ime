@@ -1254,3 +1254,82 @@ func TestCheckLetterCaseComposition(t *testing.T) {
 		"guard let chars = event.characters,",
 		"guard let chars = event.charactersIgnoringModifiers,")
 }
+
+// TestCheckPreeditStyleAndMacMenu 锁住预编辑分层样式（macOS 富文本 / Windows TSF
+// display attribute）与 macOS 标准输入法菜单（IMKInputController.menu()）契约，并做变异：
+// 去掉 QI provider、点状下划线退化、提交前不清显示属性、macOS 回退纯文本预编辑、
+// menu() 内直接拉起设置中心、设置中心去掉 --page 都必须被捕获。
+func TestCheckPreeditStyleAndMacMenu(t *testing.T) {
+	winText := string(readRepo(t, winShell))
+	macText := string(readRepo(t, macController))
+	launcherText := string(readRepo(t, macLauncher))
+	keyText := string(readRepo(t, macKeyTest))
+	docText := string(readRepo(t, uiParityDoc))
+	makeFS := func(win, mac, launcher, key, doc string) fstest.MapFS {
+		return fstest.MapFS{
+			winShell:      &fstest.MapFile{Data: []byte(win)},
+			macController: &fstest.MapFile{Data: []byte(mac)},
+			macLauncher:   &fstest.MapFile{Data: []byte(launcher)},
+			macKeyTest:    &fstest.MapFile{Data: []byte(key)},
+			uiParityDoc:   &fstest.MapFile{Data: []byte(doc)},
+		}
+	}
+	var problems []string
+	checkPreeditStyle(makeFS(winText, macText, launcherText, keyText, docText), &problems)
+	if len(problems) != 0 {
+		t.Fatalf("真实仓库未通过预编辑分层契约：%v", problems)
+	}
+	problems = nil
+	checkMacInputMenu(makeFS(winText, macText, launcherText, keyText, docText), &problems)
+	if len(problems) != 0 {
+		t.Fatalf("真实仓库未通过 macOS 输入法菜单契约：%v", problems)
+	}
+
+	expect := func(name, win, mac, launcher, key, doc string, fn func(fs.FS, *[]string)) {
+		t.Helper()
+		var ps []string
+		fn(makeFS(win, mac, launcher, key, doc), &ps)
+		if len(ps) == 0 {
+			t.Fatalf("变异「%s」应被捕获，实际通过", name)
+		}
+	}
+	// 1) Windows QI 不再暴露 ITfDisplayAttributeProvider。
+	mutWin := strings.Replace(winText, "IID_ITfDisplayAttributeProvider", "IID_RemovedDisplayAttrProvider", 1)
+	if mutWin == winText {
+		t.Fatal("变异未生效：winShell 里找不到 IID_ITfDisplayAttributeProvider")
+	}
+	expect("Windows QI 去掉显示属性 provider", mutWin, macText, launcherText, keyText, docText, checkPreeditStyle)
+	// 2) 剩余拼音点状下划线退化为无样式。
+	mutWin = strings.Replace(winText, "da.lsStyle = TF_LS_DOT;", "da.lsStyle = TF_LS_NONE;", 1)
+	if mutWin == winText {
+		t.Fatal("变异未生效：找不到 da.lsStyle = TF_LS_DOT;")
+	}
+	expect("Windows 剩余拼音失去点状下划线", mutWin, macText, launcherText, keyText, docText, checkPreeditStyle)
+	// 3) 提交/取消/外部终止前不清显示属性（样式残留到落盘正文）。
+	mutWin = strings.ReplaceAll(winText, "clearPreeditDisplayAttributes(", "clearNothing(")
+	if mutWin == winText {
+		t.Fatal("变异未生效：找不到 clearPreeditDisplayAttributes(")
+	}
+	expect("Windows 提交/取消前不清除显示属性", mutWin, macText, launcherText, keyText, docText, checkPreeditStyle)
+	// 4) macOS 预编辑回退为纯 String（失去分层样式）。
+	mutMac := strings.Replace(macText,
+		"Self.preeditAttributedString(confirmed: confirmedText, pinyin: remaining)", "marked", 1)
+	if mutMac == macText {
+		t.Fatal("变异未生效：macOS refresh 里找不到富文本调用")
+	}
+	expect("macOS 预编辑回退纯文本", winText, mutMac, launcherText, keyText, docText, checkPreeditStyle)
+	// 5) menu() 内直接拉起设置中心（菜单绘制期阻塞/副作用）。
+	mutMac = strings.Replace(macText,
+		"let english = ModeState.english(bundleId: currentBundleId)",
+		"let english = ModeState.english(bundleId: currentBundleId)\n        SettingsLauncher.open()", 1)
+	if mutMac == macText {
+		t.Fatal("变异未生效：menu() 里找不到状态读取行")
+	}
+	expect("menu() 内直接拉起设置中心", winText, mutMac, launcherText, keyText, docText, checkMacInputMenu)
+	// 6) 设置中心不再接受 --page（关于菜单无法直达关于页）。
+	mutLauncher := strings.Replace(launcherText, `["--page", page.rawValue]`, `["--no-page", page.rawValue]`, 1)
+	if mutLauncher == launcherText {
+		t.Fatal("变异未生效：SettingsLauncher 里找不到 --page 参数")
+	}
+	expect("设置中心去掉 --page 参数", winText, macText, mutLauncher, keyText, docText, checkMacInputMenu)
+}

@@ -80,4 +80,9 @@ const (
 
 	// macOS 安装/升级：TIS 输入源登记必须幂等（重复注册会累积重复条目）。
 	groupMacTisIdempotent = "macOS 输入源登记幂等"
+
+	// 预编辑分层样式（macOS 富文本 / Windows TSF display attribute）与 macOS
+	// 标准输入法菜单（IMKInputController.menu()）。
+	groupPreeditStyle = "预编辑分层样式"
+	groupMacMenu      = "macOS 输入法菜单"
 )

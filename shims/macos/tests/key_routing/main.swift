@@ -21,6 +21,8 @@ import InputMethodKit
 // （入口文件必须叫 main.swift：与其它文件一起编译时，顶层语句只允许出现在 main.swift）
 final class MockClient: NSObject, IMKTextInput {
     var marked = ""
+    /// 最近一次 setMarkedText 收到的富文本（nil = 纯字符串 / 已清空）。
+    var markedAttributed: NSAttributedString?
     var inserted: [String] = []
     /// 模拟「忽略空插入」的客户端（2026-11-01 用户真机症状）：insertText("")
     /// 不改变 marked 区，客户端继续把最后一个字母显示为下划线预编辑。
@@ -35,17 +37,30 @@ final class MockClient: NSObject, IMKTextInput {
             // 真实 NSTextView 会删掉 marked；忽略空插入的客户端则原样保留，
             // 壳必须靠 markedRange() 探测（IMKTextInput 无 hasMarkedText）
             // + setMarkedText("") 兜底清掉。
-            if !ignoresEmptyInsert { marked = "" }
+            if !ignoresEmptyInsert {
+                marked = ""
+                markedAttributed = nil
+            }
         } else {
             // 非空插入 = 提交，AppKit 客户端此时会清掉 marked 区。
             marked = ""
+            markedAttributed = nil
         }
         inserted.append(s)
     }
     func setMarkedText(_ string: Any!, selectionRange: NSRange, replacementRange: NSRange) {
-        marked = (string as? String) ?? String(describing: string)
+        if let attributed = string as? NSAttributedString {
+            marked = attributed.string
+            markedAttributed = attributed
+        } else {
+            marked = (string as? String) ?? String(describing: string)
+            markedAttributed = nil
+        }
     }
-    func unmarkText() { marked = "" }
+    func unmarkText() {
+        marked = ""
+        markedAttributed = nil
+    }
     func selectedRange() -> NSRange { return NSRange(location: 0, length: 0) }
     func markedRange() -> NSRange {
         return marked.isEmpty ? NSRange(location: NSNotFound, length: 0)
@@ -94,6 +109,14 @@ func pickShortest(in candidates: [Candidate]) -> (String, UInt16)? {
         return nil
     }
     return (String(idx + 1), digitKeyCodes[idx])
+}
+
+/// 品牌蓝 #0066EB 近似比较（sRGB 分量容差，避免不同色彩空间往返误差）。
+func isBrandBlue(_ color: NSColor?) -> Bool {
+    guard let c = color?.usingColorSpace(.sRGB) else { return false }
+    return abs(c.redComponent - 0) < 0.01
+        && abs(c.greenComponent - 102.0 / 255.0) < 0.01
+        && abs(c.blueComponent - 235.0 / 255.0) < 0.01
 }
 
 func ev(_ chars: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
@@ -470,6 +493,21 @@ guard let progressive = pickKey(for: "你好", in: c.current?.candidates ?? []) 
 _ = k(ev(progressive.0, progressive.1), client: m) // 选「你好」→ 已确认段「你好」+ 剩余 shijie
 check("渐进上屏前置于失焦用例：已确认段存在", c.confirmedText == "你好",
       "confirmed=\(c.confirmedText) input=\(c.current?.input ?? "nil")")
+let layered = m.markedAttributed
+let confirmedUnits = ("你好" as NSString).length
+let confirmedUnderline = layered?.attribute(.underlineStyle, at: 0, effectiveRange: nil) as? Int
+let confirmedColor = layered?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+let remainingUnderline = layered?.attribute(.underlineStyle, at: confirmedUnits, effectiveRange: nil) as? Int
+check("预编辑分层：已确认段实线下划线 + 宿主正文色，剩余拼音品牌蓝点状下划线",
+      layered?.string == m.marked && m.marked.hasPrefix("你好")
+      && (m.marked as NSString).length > confirmedUnits
+      && confirmedUnderline == NSUnderlineStyle.single.rawValue
+      && confirmedColor == nil
+      && isBrandBlue(layered?.attribute(.underlineColor, at: 0, effectiveRange: nil) as? NSColor)
+      && remainingUnderline == (NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue)
+      && isBrandBlue(layered?.attribute(.foregroundColor, at: confirmedUnits, effectiveRange: nil) as? NSColor)
+      && isBrandBlue(layered?.attribute(.underlineColor, at: confirmedUnits, effectiveRange: nil) as? NSColor),
+      "marked=\(m.marked) attrs=\(String(describing: layered))")
 let insertedProgressive = m.inserted.count
 ChaosetController.handleFocusLossSignal(pid: 99999)
 check("失焦时已确认段落盘", m.inserted.count >= insertedProgressive + 1
@@ -486,6 +524,14 @@ check("异步：结果未回投时按键立即出现在乐观预编辑里",
       m.marked.contains("n"), "marked=\(m.marked)")
 c.settleEngineForTests()
 check("异步：结果回投后仍保持 n", m.marked.contains("n"), "marked=\(m.marked)")
+let pinyinAttr = m.markedAttributed
+let pinyinUnderline = pinyinAttr?.attribute(.underlineStyle, at: 0, effectiveRange: nil) as? Int
+check("预编辑样式：剩余拼音为品牌蓝文字 + 点状下划线",
+      pinyinAttr?.string == m.marked
+      && isBrandBlue(pinyinAttr?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor)
+      && isBrandBlue(pinyinAttr?.attribute(.underlineColor, at: 0, effectiveRange: nil) as? NSColor)
+      && pinyinUnderline == (NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue),
+      "marked=\(m.marked) attrs=\(String(describing: pinyinAttr))")
 
 // 2) 有序管线：快打 nihao 后立刻空格选词（每个键都不 settle）——选词操作排在
 //    所有输入之后，引擎按完整输入解析，不会只按已应用的 "n" 选。
@@ -809,12 +855,42 @@ check("英文模式下切回显示英文模式提示",
 c.settleEngineForTests()
 ChaosetController.modeSwitchToastClock = { ProcessInfo.processInfo.systemUptime }
 ChaosetController.lastSwitchAwayUptime = nil
+
+// 标准输入法菜单（IMKInputController.menu()）：条目随当前中英状态变化、动作已接线；
+// 打开设置/关于分别落到设置中心 input/about 页；中英切换与 Shift 空按同语义。
+let englishMenu = c.menu()
+let englishTitles = englishMenu?.items.map(\.title) ?? []
+check("输入法菜单：随当前模式显示切换到中文 + 设置/关于且动作接线",
+      englishTitles == ["切换到中文模式", "", "打开设置…", "关于 Chaoset 输入法"]
+      && englishMenu?.items[0].target === c
+      && englishMenu?.items[0].action == #selector(ChaosetController.toggleModeFromMenu(_:))
+      && englishMenu?.items[2].target === c
+      && englishMenu?.items[2].action == #selector(ChaosetController.openSettingsFromMenu(_:))
+      && englishMenu?.items[3].target === c
+      && englishMenu?.items[3].action == #selector(ChaosetController.openAboutFromMenu(_:)),
+      "titles=\(englishTitles)")
+var openedPages: [SettingsLauncher.Page] = []
+SettingsLauncher.openHandlerForTests = { openedPages.append($0) }
+c.openSettingsFromMenu(nil)
+c.openAboutFromMenu(nil)
+SettingsLauncher.openHandlerForTests = nil
+check("输入法菜单：打开设置与关于落到设置中心对应页",
+      openedPages.map(\.rawValue) == ["input", "about"], "pages=\(openedPages.map(\.rawValue))")
+ChaosetController.lastToastTextForTests = nil
+c.toggleModeFromMenu(nil)
+check("输入法菜单：中英切换立即生效并提示模式",
+      !ModeState.english(bundleId: c.currentBundleId)
+      && ChaosetController.lastToastTextForTests == "中文模式",
+      "english=\(ModeState.english(bundleId: c.currentBundleId)) toast=\(ChaosetController.lastToastTextForTests ?? "nil")")
+let chineseTitles = c.menu()?.items.map(\.title) ?? []
+check("输入法菜单：切回中文后条目变为切换到英文模式",
+      chineseTitles.first == "切换到英文模式", "titles=\(chineseTitles)")
 restoreDefaults()
 
 // 断言用例数未减少：删掉一条断言会让回归测试静默变弱（2026-10-31）。
 // 新增/删除断言时同步更新 expectedChecks。
-// 105 = 100 + 全拼输入合并 4（合并/双拼/跨纪元/异类）+ 联想 7/8/9 越界不放行跨页候选 1。
-let expectedChecks = 106
+// 110 = 106 + 预编辑分层样式 2（拼音/已确认段）+ 标准输入法菜单 4。
+let expectedChecks = 112
 if pass != expectedChecks {
     fail += 1
     print("FAIL 用例数量 \(pass) != \(expectedChecks)（删/加断言需同步更新）")

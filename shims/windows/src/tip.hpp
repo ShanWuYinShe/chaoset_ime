@@ -119,6 +119,7 @@ class ChaosetTIP : public ITfTextInputProcessorEx,
                   public ITfThreadFocusSink,
                   public ITfActiveLanguageProfileNotifySink,
                   public ITfInputProcessorProfileActivationSink,
+                  public ITfDisplayAttributeProvider,
                   public chaoset::win::CandidateWindowHost,
                   public chaoset::win::TipThreadSink,
                   public chaoset::win::UiElementHost {
@@ -132,6 +133,11 @@ public:
     HRESULT STDMETHODCALLTYPE ActivateEx(ITfThreadMgr* ptim, TfClientId tid,
                                          DWORD dwFlags) override;
     HRESULT STDMETHODCALLTYPE Deactivate() override;
+    // ITfDisplayAttributeProvider：预编辑分层显示属性（实现在 tip_display.cpp）。
+    HRESULT STDMETHODCALLTYPE EnumDisplayAttributeInfo(
+        IEnumTfDisplayAttributeInfo** ppEnum) override;
+    HRESULT STDMETHODCALLTYPE GetDisplayAttributeInfo(
+        REFGUID guidInfo, ITfDisplayAttributeInfo** ppInfo) override;
     HRESULT STDMETHODCALLTYPE OnSetFocus(BOOL fForeground) override;
     // ITfThreadFocusSink：TSF 线程 UI 焦点（替代 GetForegroundWindow 的 pid
     // 启发式——UWP/ApplicationFrameHost 宿主的前台窗口属于另一个进程）。
