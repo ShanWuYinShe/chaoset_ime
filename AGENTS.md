@@ -29,7 +29,7 @@
   universal 自检 + ZIP + 等价性/视觉一致性/按键路由 + Rust 设置存储单测）、`windows-build`（MSVC/NSIS 安装包，
   经 `shims/windows/package_msvc.sh`）、`settings-windows`（`cargo test -p chaoset-config` 的 Windows 注册表
   存储单测）。**Go 相关步骤只在 lint/test/race 三个 job 出现，其余 job 不装 Go**。
-  各 job 覆盖范围、本地复跑方式与 CI 陷阱见 skill `ime-daemon-lifecycle`「五、CI 相关」。
+  GitHub Actions 通用流程（等待、超时重跑、失败排查）见全局 skill `github-ci-flow`；本项目各 job 覆盖以 `.github/workflows/ci.yml` 与本文件为准。
 - **workflow 加固契约（`make lint-workflows` 机器断言，不得回退）**：全部 `uses:` 固定到完整 commit SHA 并在行尾注释版本（如 `actions/checkout@<sha> # v7`，不用 `@vN` 浮动 tag），新版本由 Dependabot 按周提 PR（`.github/dependabot.yml`）；两个 workflow 顶层 `permissions: contents: read`，只有 `release.yml` 的 release job 在 job 级覆盖 `contents: write`；每个 job 都声明 `timeout-minutes`。`release.yml` 的 test job 在 `CHAOS_VERSION_TAG` 非空（push tag 触发）时执行发版门禁：CHANGELOG.md 必须有 `## vX.Y.Z（日期）` 标题、不得残留 `## 未发布`、tag 提交必须是 `origin/main` 的祖先（checkout 用 `fetch-depth: 0`）；三端 `upload-artifact` 必须 `if-no-files-found: error`，Release 必须 `fail_on_unmatched_files: true`，产物缺件不发。
 - CI 覆盖不到、必须本地/真机验证的：三端真实桌面输入与外观——macOS 系统设置/菜单栏/HUD 的输入源图标实际渲染、
   Windows 在资源管理器/开始菜单等宿主里的托盘与中英切换、Linux 桌面 ibus 集成，以及安装/升级/卸载
