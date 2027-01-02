@@ -2,8 +2,9 @@
 
 本文件记录各阶段的功能、修复与验收结论；README 只保留当前架构、安装与使用文档。
 
-## 未发布
+## v0.7.16（2027-01-02）
 
+- **改进(界面)：精致键帽视觉统一、候选加载稳定与设置中心可访问性**：① 候选窗（macOS / Windows / Slint 预览同源）：浅色冷白键帽 `#F2F5FA` + 黑 alpha 2E 描边、深色 `#223353` + 白 alpha 38，学习星统一 11pt medium 上标，可用翻页箭头与分页胶囊描边三端统一；macOS `NSTrackingArea` / Windows `WM_MOUSEMOVE` 新增候选、可用翻页半区、设置滑杆与齿轮的 8% 淡色 hover 软底 + 手型光标（无全局钩子）。② 打字 loading 改 stale-while-revalidate：已有已应用候选时在飞期间保持旧候选、不闪 `...` 不压高度，仅首屏无候选且首条请求超过 100ms 才显示单条 `...` 占位。③ 修复 Windows GDI 回退中 `!d2d_` 提前返回导致的死循环，GDI 绘制独立为 `candidate_window_gdi.cpp` 并补执行计数断言。④ 修复三端联想态数字 7/8/9 跨页盲选（只接受当前页可见序号，越界收起联想并放行原键）。⑤ 设置中心：三页共享底部 `StatusBanner` 错误/操作反馈（不再覆盖学习统计）；快捷键文案按真实行为修正；控件补 `FocusScope` / 可见焦点环 / 读屏语义，令牌对比度收敛，外观跟随系统实时响应，内容区支持滚动并限制最大宽度，页脚版本号两行完整显示。
 - **改进(macOS/Windows/预编辑)：已确认段与剩余拼音分层显示**：macOS 壳把 `setMarkedText` 从纯文本改为 `NSAttributedString`——已确认段用宿主默认正文色 + 品牌蓝 `#0066EB` 实线下划线，剩余拼音用品牌蓝文字 + 点状下划线（`NSUnderlineStyle.single | .patternDot`）；宿主不支持富文本标记属性时仍退回其默认下划线，提交语义不变。Windows TIP 补齐 `ITfDisplayAttributeProvider` / `ITfDisplayAttributeInfo` / `IEnumTfDisplayAttributeInfo`（`tip_display.cpp`）：两个稳定显示属性 GUID 经 `ITfCategoryMgr::RegisterGUID` 换成进程级 `TfGuidAtom`，在 `applyPreedit` 对合成范围设 `GUID_PROP_ATTRIBUTE`（已确认段 `TF_LS_SOLID` + 宿主正文色，剩余拼音 `TF_LS_DOT` + 品牌蓝），并在提交 / 取消 / 外部终止前清除属性，避免样式残留到落盘正文。
 - **改进(macOS/输入法菜单)：补齐系统标准输入法菜单**：实现 `IMKInputController.menu()`，提供「中英切换 / 打开设置… / 关于 Chaoset 输入法」三项；`menu()` 只构建菜单（零阻塞，不访问 client、不拉起进程），点击才执行动作；中英切换与 Shift 空按同语义，设置 / 关于分别直达 Slint 设置中心 input / about 页（`SettingsLauncher` 支持 `--page`）；同步修正 `docs/ui-parity.md` 过时的「齿轮 hover 无」行与预编辑分层契约、`checkuiparity` 两组静态断言及变异测试、`key_routing` 106→112 项断言。
 - **改进(拼音引擎)：改为「预处理纠错 → 分词 → 匹配召回 → 排序分层 → 后处理」五阶段流水线，完全消耗优先，修复模糊音抢精确词**
