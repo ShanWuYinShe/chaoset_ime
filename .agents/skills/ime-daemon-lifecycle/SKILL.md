@@ -332,8 +332,11 @@ gh run view <旧id> --json conclusion --jq .conclusion    # cancelled = 被取�
 ### 限制：macOS runner 排队
 
 GitHub 会提示 "Due to capacity constraints, jobs targeting macOS arm64 runners
-may experience longer queue times"。macos-build 排队几分钟是正常现象，
-不要因为「怎么还不开始」去改 workflow。
+may experience longer queue times"。macos-build 排队是常态，不要因此去改 workflow；
+但按 `github-ci-flow` 的通用规则：job 前置依赖已满足却处于 queued/waiting 超过 1 分钟
+仍无 runner 获取（runner_name 为空、无 steps）时，直接重跑该 job
+（`gh run view <run-id> --json jobs` 取 databaseId，再
+`gh run rerun <run-id> --job <databaseId>`），重跑后继续跟踪当前 head 的 checks。
 
 ### linux-e2e 用 test-ci.sh（不用 test.sh）
 
