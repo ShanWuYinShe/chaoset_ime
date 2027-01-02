@@ -292,72 +292,7 @@ cd shims/macos
 ./build/tis dedupe             # TIS 重复实例尽力合并（无效则注销重登）
 ```
 
-## 五、CI 相关
-
-### 本地只跑轻量项，重活交给 CI
-
-提交前本地只需 `gofmt -l $(git ls-files '*.go')`（应无输出；剩余 Go = `cmd/chaoset-dictgen` 与
-`tools/check*`）、`go build ./...` 与 `make vet`（静态契约检查，均秒级）；
-`make build` 是 Go-free 的 Rust 构建（CLI + daemon + dictc），词库生成器另用 `make build-tools`。
-本地跑测试会占用 CPU 影响正常使用电脑。其余由 CI 的并行 job 覆盖（各 job 结论与耗时以 `gh run view` 现取；
-本地/CI 分工见项目 AGENTS.md「CI 门禁与本地验证分工」）：
-
-| CI job | 覆盖内容 | 为什么不在本地跑 |
-|---|---|---|
-| lint | gofmt / go vet / workflow 结构 / 版本检查 / Windows GDI 契约 / 三端 UI 一致性（`check-uiparity`，含 Rust CLI 发行面）/ `make build`（Rust CLI+daemon+dictc） | 快，但统一在 CI 跑保证一致 |
-| test | `go test ./...`（剩余 Go = dictgen + checker）+ `cargo test`（crates 与 Slint 设置中心）+ core_test（真实 Rust daemon） | 以 CI 实测为准 |
-| race | `go test -race ./...`（剩余 Go 单测） | 最重的一项，本机耗时以 `time` 现测为准 |
-| linux-e2e | 真实 ibus-daemon 下的组词/上屏/多实例隔离/中英切换/翻页；Linux 安装包自检（tar.gz/deb 必含设置窗模块与 `chaosetctl`） | 需要 dbus + ibus，占资源 |
-| macos-build | Rust universal 构建（chaosetd/chaosetctl/chaoset-import）+ macOS 壳 + ZIP 安装包 + 等价性 + 双端视觉一致性 + Rust 设置存储单测 | swiftc/cargo 构建 2-3 分钟 |
-| windows-build | `package_msvc.sh`（MSVC 编译 DLL/UI 宿主/`chaosetctl.exe` + NSIS 安装包 + ZIP 自检）；Go 无参与 | 需要 Windows runner + MSVC/NSIS，本机不装；每次提交都验证（不只在打 tag 时） |
-| settings-windows | `windows-latest` 上真实运行 Rust `chaoset-config` 的 Windows 注册表存储单测（DWORD/REG_SZ 往返、类型损坏回退，测试后恢复键值）：`cargo test -p chaoset-config windows_store` | 需要真实 Windows runner，交叉编译验证不了注册表行为 |
-
-本地真需要跑完整验证时，`make test`、`shims/linux/test-ci.sh`、
-`shims/macos/tests/equivalence.sh` 都能直接执行（与 CI 同一套脚本）。
-词库重新生成仍走 Go：`go run ./cmd/chaoset-dictgen ...`（`make build-tools` 只产出 `bin/chaoset-dictgen`）；
-CLI 侧统一用 `chaosetctl version`（单行：版本/平台/rev/构建时间，工作区脏时带 dirty；daemon 侧 `chaosetd -version` 同口径）/ `chaosetctl client` / `chaosetctl userdict`。
-
-### 陷阱：concurrency 的 cancel-in-progress 会取消正在跑的旧流水
-
-`ci.yml` 里配了 `concurrency: group: ci-${{ github.ref }}, cancel-in-progress: true`。
-连续 push 时**上一个运行会被标记 cancelled**——看到 Linux E2E 报
-`##[error]The operation was canceled.` 时，先确认是不是被新 push 顶掉的，
-不要当成代码失败去排查：
-
-```bash
-gh run list --limit 3                                   # 是否同一分支连续两次
-gh run view <旧id> --json conclusion --jq .conclusion    # cancelled = 被取消，非失败
-```
-
-### 限制：macOS runner 排队
-
-GitHub 会提示 "Due to capacity constraints, jobs targeting macOS arm64 runners
-may experience longer queue times"。macos-build 排队是常态，不要因此去改 workflow；
-但按 `github-ci-flow` 的通用规则：job 前置依赖已满足却处于 queued/waiting 超过 1 分钟
-仍无 runner 获取（runner_name 为空、无 steps）时，直接重跑该 job
-（`gh run view <run-id> --json jobs` 取 databaseId，再
-`gh run rerun <run-id> --job <databaseId>`），重跑后继续跟踪当前 head 的 checks。
-
-### linux-e2e 用 test-ci.sh（不用 test.sh）
-
-`test.sh` 假设已经用 `setup-container.sh` 起好 docker 容器、经 `docker exec` 操作；
-GitHub runner 本身就是一次性 VM，再套 docker 要多花时间拉镜像、装 ibus。
-`test-ci.sh` 直接在 runner 上起 dbus + ibus-daemon 跑同样的断言。
-
-常规 linux-e2e 交 CI 跑（runner 上直接起 dbus + ibus，无需套容器）。
-本地要预演 `setup-container.sh` 时先看它的挂载方式——`docker run -v "$ROOT":/src`
-是**本机绝对路径**的 bind mount，容器必须能按同一路径看到源码，所以：
-
-- **本机 OrbStack**：Docker 默认按 `docker-workflow` 的远端执行口径，本机 OrbStack
-  只在远端不可用时兜底，需手动打开、用完退出；它直连本机文件系统，脚本可直接跑。
-- **默认远端 Docker（WSL over SSH）**：`-v` 里的 macOS 路径在远端不存在，容器会挂到
-  空目录、构建必然失败——先 `offloadctl sync <仓库目录>` 同步到远端工作区，在远端用
-  `offloadctl` 对应的工作区路径执行同一脚本（与 `docker-workflow`
-  「compose 带 bind mount 时必须在远端执行」同口径）。
-
-预演完清理容器（`docker rm -f chaoset-ibus`），不作为常规验证路径。
-
-## 六、输入源置灰 / 无法选择
+## 五、输入源置灰 / 无法选择
 
 **现象**：菜单栏输入法列表里 Chaoset 变灰，点不过去；系统设置仍能看到条目，
 tis list 也显示 enabled。先不要重装输入法，也不要反复重启 daemon——这大概率是
